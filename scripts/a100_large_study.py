@@ -758,7 +758,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-data", action="store_true")
     parser.add_argument("--write-environment-lock", action="store_true")
-    parser.add_argument("--plan", choices=("baselines", "candidates"))
+    parser.add_argument("--plan", choices=("baselines", "candidates", "confirm"))
     parser.add_argument("--preflight", action="store_true")
     parser.add_argument("--run", type=Path)
     parser.add_argument("--evaluate", action="store_true")
@@ -773,12 +773,14 @@ def main() -> int:
         check_data()
         return 0
     if args.plan:
-        (plan_baselines if args.plan == "baselines" else plan_candidates)()
+        {"baselines": plan_baselines, "candidates": plan_candidates, "confirm": plan_confirm}[args.plan]()
         return 0
     if args.preflight:
-        plans = [runs_root() / "plans" / "baselines.json"]
-        if (runs_root() / "plans" / "candidates.json").is_file():
-            plans.append(runs_root() / "plans" / "candidates.json")
+        plans = [
+            path
+            for name in ("baselines", "candidates", "confirm")
+            if (path := runs_root() / "plans" / f"{name}.json").is_file()
+        ]
         preflight(plans)
         return 0
     if args.run:
