@@ -40,10 +40,11 @@ def root() -> Path:
     return Path(os.environ.get("RESCENE_ROOT", Path.cwd())).resolve()
 
 
-def extract(archive: Path, destination: Path, scene: str) -> None:
+def extract(archive: Path, destination: Path, scene: str, marker: str) -> None:
+    """Extract one archive; `marker` is the directory that archive must provide."""
     scene_dir = destination / scene
-    if (scene_dir / "images").is_dir() and (scene_dir / "rig_calibration_undistorted").is_dir():
-        emit({"scene": scene, "extract": "cached"})
+    if (scene_dir / marker).is_dir():
+        emit({"scene": scene, "archive": archive.name, "extract": "cached"})
         return
     started = time.monotonic()
     completed = subprocess.run(
@@ -51,9 +52,9 @@ def extract(archive: Path, destination: Path, scene: str) -> None:
     )
     if completed.returncode != 0:
         raise RuntimeError(f"7z failed for {archive.name}: {completed.stderr.strip()[-2000:]}")
-    if not (scene_dir / "images").is_dir():
-        raise RuntimeError(f"{archive.name} did not extract {scene}/images")
-    emit({"scene": scene, "extract": "ok", "seconds": round(time.monotonic() - started, 1)})
+    if not (scene_dir / marker).is_dir():
+        raise RuntimeError(f"{archive.name} did not extract {scene}/{marker}")
+    emit({"scene": scene, "archive": archive.name, "extract": "ok", "seconds": round(time.monotonic() - started, 1)})
 
 
 def freeze(scene: str, unpacked: Path, ready: Path, sizes: list[int], validation_count: int) -> dict:
@@ -120,11 +121,11 @@ def main() -> int:
     ready.mkdir(parents=True, exist_ok=True)
     reference.mkdir(parents=True, exist_ok=True)
     for scene in args.scenes:
-        for kind in ("undistorted", "scan_eval"):
+        for kind, marker in (("undistorted", "images"), ("scan_eval", "rig_scan_eval")):
             archive = archives / f"{scene}_rig_{kind}.7z"
             if not archive.is_file():
                 raise FileNotFoundError(f"Missing verified archive: {archive}")
-            extract(archive, unpacked, scene)
+            extract(archive, unpacked, scene, marker)
         freeze(scene, unpacked, ready, args.sizes, args.validation_count)
         link_reference(scene, unpacked, reference)
     emit({"staged": list(args.scenes), "eth3d_root": str(args.eth3d_root)})

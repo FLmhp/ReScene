@@ -1,7 +1,8 @@
 # A100 大数据集训练报告（ETH3D low-res many-view）
 
-状态：进行中。本文件在 A 的 14 条基线与 B 的 MV-DUSt3R+ 对照完成后补全结果表；已验证的
-环境、数据与流程先记录在此，避免只保留在会话里。
+状态：进行中（2026-11-28，UTC+8）。本文件在 A 的 14 条基线与 B 的 MV-DUSt3R+ 对照
+完成后补全结果表；已验证的环境、数据、流程与阻塞证据先记录在此，避免只保留在会话里。
+所有数字均来自 A100 实跑产物，历史（503/5090）结果单独标注。
 
 ## 1. 提交与设备
 
@@ -30,11 +31,11 @@
 | `delivery_area_rig_undistorted.7z` | 278,900,786 | 待补 |
 | `playground_rig_undistorted.7z` | 318,777,128 | 待补 |
 | `terrains_rig_undistorted.7z` | 204,637,046 | 待补 |
-| `forest_rig_undistorted.7z` | 450,703,000 | 待补 |
+| `forest_rig_undistorted.7z` | 450,656,022 | 待补 |
 | `delivery_area_rig_scan_eval.7z` | 36,142,207 | 已验证 SHA-256 |
 | `playground_rig_scan_eval.7z` | 54,062,090 | 待补 |
 | `terrains_rig_scan_eval.7z` | 25,424,754 | 待补 |
-| `forest_rig_scan_eval.7z` | 75,000,000 | 待补 |
+| `forest_rig_scan_eval.7z` | 75,049,790 | 待补 |
 
 传输实测（会话内）：工作站→A100 上行约 5–30 KB/s，`eth3d.ethz.ch` 单连接约 11 KB/s，
 16 路 Range 并发约 200–270 KB/s。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
@@ -49,7 +50,34 @@
 160、QUALITY 250；terrains / forest 各 FAST 80、BALANCED 80、QUALITY 250。QUALITY 统一
 `colmap_mvs_iterations=3`，与 5090 质量研究一致；`keep_artifacts=false`。
 
-结果表待补（`summary-baseline.md` 生成后粘贴）。
+### 3.1 A100 实跑进度（2026-11-28）
+
+工具链已逐环验证，基线矩阵仍在采集：
+
+| 环节 | 证据 |
+|---|---|
+| 归档下载 | 16 路并行 range + 逐块 SHA-256；`terrains`/`forest`/`playground` 的 scan_eval 与 `terrains` undistorted 已完成 |
+| staging | `terrains` 15.6 s：解压 4.4 s + 0.8 s、冻结 10.3 s（322 帧 eligible，80/160/250 子集，8 验证视角）、参考模型链接 |
+| GPU 冒烟 | `terrains` FAST 80 帧 100 步：`photometric_step=99`、`spz=1.17 MB`、`total_seconds=48.1`、geometry 峰值 19,422 MiB |
+| 官方评估 | 两个冒烟试次均 `available=true`、`point_metric_method=eth3d_official`（`point_fscore` 有值） |
+
+冒烟试次 `valid=false`，原因 `frozen_views_missing`：FAST（无 BA）的 VGGT 稀疏点只覆盖
+15/80 帧，8 个冻结验证视角仅 1 个有点（`validation_registration_rate=0.125`）；同一场景
+BALANCED（含 BA）为 8/8。`vggt_query_coverage` 被 `ProfileConfig` 归为 BA 专属，
+FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足冻结验证门禁**，其失败按
+`trial_failure=frozen_views_missing` 记录并继续队列，不作为环境问题。
+
+#### 已完成试次
+
+| 场景 | 路由 | 帧 | valid | PSNR | SSIM | LPIPS | 注册率 | 验证注册率 | 用时 s | 峰值 MiB | F1（0.02 m） | ATE | 旋转误差 ° |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| terrains | BALANCED | 80 | true | 23.449 | 0.8573 | 0.2351 | 1.00 | 1.00 | 520.7 | 28,018 | 0.0086 | 0.1009 | 20.14 |
+
+`terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
+`ply=255.7 MB`、`spz=19.2 MB`、`reprojection_error=0.64 px`、`degraded=null`；官方评估
+`point_accuracy=0.0049`、`point_completeness=0.0356`（点云来自 gsplat 最终 PLY，未做 dense MVS）。
+
+剩余试次随队列推进追加（`runs/summary-baselines.json`、`runs/plan-status/`）。
 
 ## 4. A：三条候选与门禁
 
@@ -87,3 +115,11 @@
 - 官方 F1 依赖 `third_party/multi-view-evaluation/build/ETH3DMultiViewEvaluation`
   与 `rig_scan_eval/scan_alignment.mlp`；缺失时写 `available=false`。
 - 默认 `ProfileConfig` 未被修改；晋级建议只在门禁通过后写入结论。
+- FAST 臂在 rig 场景上的验证门禁不可满足，候选对比只在 BALANCED / QUALITY 两个方向上有效。
+- rig 序列上的位姿误差偏大：`terrains` BALANCED 与 ETH3D 参考模型 sim3 对齐后
+  `pose_ate=0.101`、`pose_rotation_error=20.14°`。4 相机 rig 的刚体相对位姿未在 VGGT 中约束，
+  逐帧自由位姿的旋转残差因此显著；该数字只作观测记录，不作质量结论。
+- 本轮 A100 上 `pytorch3d 0.7.8` 的 CUDA 扩展编译因工具链不匹配失败
+  （`nvcc 13.4` vs `torch 2.5.1+cu124`，`CUDA_MISMATCH_MESSAGE`），未再尝试 CPU-only 构建；
+  B 的 `MVDp_s2.pth`（7.9 GB）分块下载持续速率跌至约 1 KB/s 并频繁 `curl: (56)` 连接重置，
+  因此 **B 记为 blocked**，保留 `p3d-build.log` 与 `weights-fetch.log` 作为证据。
