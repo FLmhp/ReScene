@@ -65,6 +65,18 @@ staging 等待，另起第二个 16 路下载器并行预取 playground / forest
 
 ## 3. A：四场景基线
 
+```mermaid
+flowchart LR
+  A["ETH3D 归档 ×8<br/>SHA-256 固定"] --> B["a100_stage_data<br/>解压 · 冻结 80/160/250 · 参考软链"]
+  B --> C["check-data<br/>字节数 · 软链 · 评估器"]
+  C --> D["plan<br/>14 条试次"]
+  D --> E["run<br/>VGGT: SIFT → BA → gsplat"]
+  E --> F["evaluate<br/>官方位姿 / QUALITY 加 dense F1"]
+  F --> G["summarize → 门禁 → 候选"]
+```
+
+
+
 矩阵（14 条，seed 42）：delivery_area / playground 各 FAST 80、BALANCED 80、QUALITY
 160、QUALITY 250；terrains / forest 各 FAST 80、BALANCED 80、QUALITY 250。QUALITY 统一
 `colmap_mvs_iterations=3`，与 5090 质量研究一致；`keep_artifacts=false`。
