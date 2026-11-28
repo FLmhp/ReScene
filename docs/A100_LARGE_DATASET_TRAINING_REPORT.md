@@ -12,9 +12,13 @@
 | 设备 | NVIDIA A100-PCIE-40GB（40960 MiB），16 vCPU，`/home/loch` 剩余约 114 GB |
 | 驱动 / CUDA runtime | 580.178.04 / CUDA 13.0 |
 | Python / torch / torchvision | 3.11.17 / 2.12.0+cu130 / 0.27.0+cu130 |
-| pycolmap / gsplat / spz / plyfile | 4.2.1 / 1.6.0 / 1.1.0 / 1.1.5 |
-| numpy / scipy / Pillow | 1.26.4 / 1.17.1 / 13.0.0 |
+| pycolmap / gsplat / spz / plyfile | 4.2.1 / 1.6.0 / 1.1.0 / 1.1.5（实测 `numpy 2.4.6`、`setuptools 81.0.0`） |
+| numpy / scipy / Pillow | 2.4.6 / 1.17.1 / 13.0.0 |
 | 环境中立性 | `rescene.pipeline._environment()` 写入归档 `environment-lock.json`，逐 trial 校验 SHA-256 |
+
+环境偏差说明：`third_party/vggt` 的 `requirements.txt` 声明 `numpy<2`，A100 上实际为
+`numpy 2.4.6`；`terrains` BALANCED 在該环境下完成 20,000 步训练、spz 导出与官方评估，
+说明本仓库用到的路径可用，但跨主机（5090 用 1.26.4）比较需按“历史/本轮分开”口径处理。
 
 源码以 `git archive` 快照解压到 `/home/loch/rescene-stage-b979710`，`.venv`、`.cache`、
 `third_party`、`.tools`、`.compat`、`data` 软链到既有 `/home/loch/ReScene`，旧代码与旧
