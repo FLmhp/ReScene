@@ -161,3 +161,44 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
   （`nvcc 13.4` vs `torch 2.5.1+cu124`，`CUDA_MISMATCH_MESSAGE`），未再尝试 CPU-only 构建；
   B 的 `MVDp_s2.pth`（7.9 GB）分块下载持续速率跌至约 1 KB/s 并频繁 `curl: (56)` 连接重置，
   因此 **B 记为 blocked**，保留 `p3d-build.log` 与 `weights-fetch.log` 作为证据。
+
+## 7. 复现步骤（A100，`/home/loch`）
+
+环境：`git archive` 快照解压到 `/home/loch/rescene-stage-<sha>`，Python 3.11 虚拟环境；
+`third_party/vggt`、`.cache`、`.compat` 软链到既有 `/home/loch/ReScene`。
+
+```bash
+# 1) 下载原始归档（Range 并发 + 逐档 SHA-256；中断后重跑即断点续传）
+.venv/bin/python scripts/a100_fetch_eth3d.py \
+  --output /home/loch/rescene-data/eth3d/archives \
+  --manifest /home/loch/eth3d-rig-archives.json --workers 24 --chunks 64
+
+# 2) 解压 + 冻结 80/160/250 子集 + 参考模型软链（幂等，可反复执行）
+.venv/bin/python scripts/a100_stage_data.py \
+  --eth3d-root /home/loch/rescene-data/eth3d --sizes 80 160 250
+
+# 3) 环境锁与预检（字节数、软链、官方评估二进制）
+.venv/bin/python scripts/a100_large_study.py --write-environment-lock
+.venv/bin/python scripts/a100_large_study.py --check-data
+.venv/bin/python scripts/a100_large_study.py --preflight
+
+# 4) 基线：生成计划 -> 串行执行 -> 官方评估 -> 汇总
+.venv/bin/python scripts/a100_large_study.py --plan baselines
+.venv/bin/python scripts/a100_large_study.py --run --plan baselines --json
+.venv/bin/python scripts/a100_large_study.py --evaluate --stage baselines
+.venv/bin/python scripts/a100_large_study.py --summarize --stage baselines
+
+# 5) 候选（仅在基线可用后）
+.venv/bin/python scripts/a100_large_study.py --candidates
+.venv/bin/python scripts/a100_large_study.py --plan candidates
+.venv/bin/python scripts/a100_large_study.py --run --plan candidates --json
+.venv/bin/python scripts/a100_large_study.py --evaluate --stage candidates
+.venv/bin/python scripts/a100_large_study.py --summarize --stage candidates
+.venv/bin/python scripts/a100_large_study.py --plan-confirm        # 仅对有通过门禁的候选
+```
+
+本轮的 `baselines` 计划为 14 条试次，`--run` 会自动跳过已有 `benchmark.json` 的目录，
+因此中断后直接重跑即可；计划与状态分别落在 `runs/plan-baselines.json` 与 `runs/plan-status/`。
+单条试次的独立复核：`runs/<trial>/metrics.json`、`colmap-phases.json`、
+`evaluation/official.json`（非 QUALITY 为 `--pose-only`）。
+
