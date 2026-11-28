@@ -243,6 +243,7 @@ def evaluate_run(
     official_evaluator: Path | None = None,
     *,
     reference_image_prefix: str = "",
+    source_to_reference: dict[str, str] | None = None,
     persist: bool = True,
 ) -> dict[str, object]:
     metrics_path = run_dir / "metrics.json"
@@ -279,10 +280,20 @@ def evaluate_run(
         predicted = pycolmap.Reconstruction(sparse)
         target = pycolmap.Reconstruction(ground_truth_sparse)
         target_images = {image.name: image for image in target.images.values()}
+        if source_to_reference is None:
+
+            def reference_name(source_id: str) -> str:
+                return reference_image_prefix + source_id
+
+        else:
+
+            def reference_name(source_id: str) -> str:
+                return source_to_reference.get(source_id, "")
+
         pairs = [
-            (image, target_images[reference_image_prefix + source_names[image.name]])
+            (image, target_images[reference_name(source_names[image.name])])
             for image in predicted.images.values()
-            if image.name in source_names and reference_image_prefix + source_names[image.name] in target_images
+            if image.name in source_names and reference_name(source_names[image.name]) in target_images
         ]
         if len(pairs) < 3:
             raise ValueError(f"Only {len(pairs)} camera poses match the reference model")

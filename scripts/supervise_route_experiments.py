@@ -14,10 +14,10 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path("/root/ReScene")
+ROOT = Path(os.environ.get("RESCENE_ROOT", "/root/ReScene"))
 SOURCE = Path(os.environ.get("RESCENE_EXPERIMENT_SOURCE", ROOT))
-DATA = Path("/root/autodl-tmp/rescene")
-SHARED = Path("/root/autodl-fs")
+DATA = Path(os.environ.get("RESCENE_DATA_ROOT", "/root/autodl-tmp/rescene"))
+SHARED = Path(os.environ.get("RESCENE_SHARED_ROOT", "/root/autodl-fs"))
 RUNS = Path(os.environ.get("RESCENE_DELIVERY_ROOT", DATA / "delivery-v4"))
 # A quality trial on 250 1600px views measured 5,446s of geometry alone (4,724s of it
 # MVS patch-match), so dense large-scene trials need well over the old 9,000s ceiling.
@@ -190,10 +190,14 @@ def sha256_spec(trial: dict) -> str:
 
 def require_archive_mount() -> None:
     if archive := os.environ.get("RESCENE_EXPERIMENT_ARCHIVE"):
-        shared = SHARED.resolve()
         target = Path(archive).resolve()
+        if os.environ.get("RESCENE_ARCHIVE_LOCAL") == "1":
+            target.mkdir(parents=True, exist_ok=True)
+            return
+        shared = SHARED.resolve()
         if not target.is_relative_to(shared) or not shared.is_mount():
-            raise RuntimeError("Experiment archive requires the mounted /root/autodl-fs volume")
+            raise RuntimeError(f"Experiment archive requires the mounted {SHARED} volume: {target}")
+        target.mkdir(parents=True, exist_ok=True)
 
 
 def trial_command(trial: dict) -> list[str]:
