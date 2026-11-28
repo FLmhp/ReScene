@@ -190,6 +190,8 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 
 ## 6. 未评估与限制
 
+- `CHANGELOG.md` 与 `VERSION` 未改动：本批改动是实验工具与文档，不涉及用户可见契约，
+  也无发布动作；若后续把驱动/下载器纳入常规发布，再按 `scripts/bump-version.mjs` 走版本流程。
 - 503/5090 历史结果与本次 A100 实测分开标注，不混用。
 - 官方 F1 依赖 `third_party/multi-view-evaluation/build/ETH3DMultiViewEvaluation`
   与 `rig_scan_eval/scan_alignment.mlp`；缺失时写 `available=false`。
