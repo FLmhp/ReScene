@@ -27,7 +27,8 @@
 代码一致性核对（本轮实录）：`scripts/a100_stage_data.py`、`a100_large_study.py`、
 `evaluate_large_study.py`、`supervise_route_experiments.py`、`a100_fetch_eth3d.py`
 在 A100 树与分支 HEAD 内容一致（去掉 CRLF 后 SHA-256 相同；`a100_stage_data.py`
-仅行尾为 CRLF）。
+仅行尾为 CRLF）。该核对在续传与 F1 修复（`21d9ac4adf`）上传 A100 后重跑一次，
+五个文件仍逐字节一致，因此队列后续步骤执行的正是已提交的代码。
 
 ## 2. 数据来源与完整性
 
