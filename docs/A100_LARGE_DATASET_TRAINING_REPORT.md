@@ -149,8 +149,8 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 错配主导了均值；这是密集化后 photometric 均值低于 80 帧 BALANCED（23.449）的直观原因，
 在把 QUALITY 当作“更高质量”之前需要按视角检查，不能只看均值。
 
-队列：`terrains` 三条试次已全部落地；其余 11 条基线与 6 条候选由
-`/home/loch/orchestrate.sh` 串行推进（FAST → BALANCED → QUALITY，先出比较相关的数据），
+队列：`terrains` 三条试次已全部落地；剩余基线按场景由 `/home/loch/orchestrate.sh`
+串行推进（每场景内 FAST → BALANCED → QUALITY，先出比较相关的数据），
 归档已全部就位，编排器 `/home/loch/orchestrate.sh` 按场景分批执行
 （`plans/<scene>-baselines.json`），`delivery_area` 的四条基线于 00:11（CST）开跑；日志
 `/home/loch/launcher.log` 与 `runs/plan-status/` 可跟踪进度，产物写入
