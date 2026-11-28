@@ -8,7 +8,7 @@
 
 | 项 | 值 |
 |---|---|
-| 源码提交 | `519a7dc7fa`（分支 `codex/a100-large-study`，基于 `b979710` 0.6.1） |
+| 源码提交 | A100 树来自 `519a7dc7fa` 快照（并含本轮 `a100_stage_data.py` 解压校验修复，后提交为 `c33969b37d`）；分支 `codex/a100-large-study`，基于 `b979710` 0.6.1 |
 | 设备 | NVIDIA A100-PCIE-40GB（40960 MiB），16 vCPU，`/home/loch` 剩余约 114 GB |
 | 驱动 / CUDA runtime | 580.178.04 / CUDA 13.0 |
 | Python / torch / torchvision | 3.11.17 / 2.12.0+cu130 / 0.27.0+cu130 |
@@ -89,13 +89,17 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 `terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
 `ply=255.7 MB`、`spz=19.2 MB`、`reprojection_error=0.64 px`、`degraded=null`；官方评估
 `point_accuracy=0.0049`、`point_completeness=0.0356`（点云来自 gsplat 最终 PLY，未做 dense MVS）。
+该 F1 记录另存为 `evaluation/official-f1-gsplat.json`，因为批量 `--evaluate` 对非 QUALITY
+路由统一使用 `--pose-only`（QUALITY 才用 dense 点云做官方 F1）。
 
 `terrains` FAST 在几何阶段即判 `frozen_views_missing`（`missing_sparse_support=7/8`），
 未进入训练；因此 FAST 行的 PSNR/SSIM/LPIPS 与官方位姿均无值。
 
-队列：`terrains` QUALITY 250 已启动（SIFT 建库中），其余 11 条基线与 6 条候选由
-`/home/loch/orchestrate.sh` 串行推进，产物写入 `runs/summary-baselines.json`、
-`runs/plan-status/`、`runs/evaluation/official.json`。
+队列：`terrains` QUALITY 250 已在 A100 上跑通 SIFT 建库（GPU SIFT，`pycolmap 4.2.1`）
+与增量建图，进入 COLMAP dense MVS（`depth_maps` 计数实测约 3.9 s/帧，250 帧约 16 min，
+非 GPU 瓶颈）。其余 11 条基线与 6 条候选由 `/home/loch/orchestrate.sh` 串行推进，
+顺序为 FAST → BALANCED → QUALITY（先出比较相关数据），产物写入
+`runs/summary-baselines.json`、`runs/plan-status/`、`runs/evaluation/official.json`。
 
 ## 4. A：三条候选与门禁
 
