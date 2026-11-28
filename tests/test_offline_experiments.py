@@ -307,6 +307,10 @@ def test_experimental_geometry_reloads_in_real_pycolmap(tmp_path: Path):
     )
     result = export_geometry(predictions, tmp_path)
     assert result["registered"] == 2 and result["points"] == 8
+    binary = tmp_path / "sparse" / "0" / "points3D.bin"
+    assert binary.is_file(), "the pipeline gates training on points3D.bin"
+    reloaded = pycolmap.Reconstruction(tmp_path / "sparse" / "0")
+    assert reloaded.num_reg_images() == 2 and reloaded.num_points3D() == 8
 
 
 def test_global_mapping_reconstructs_a_synthetic_database_on_cpu(tmp_path: Path):

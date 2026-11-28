@@ -106,6 +106,13 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
     reconstruction = pycolmap.Reconstruction(sparse)
     if reconstruction.num_reg_images() != len(names) or reconstruction.num_points3D() != len(points):
         raise ValueError("COLMAP reload did not preserve geometry")
+    # The pipeline gates the training stage on points3D.bin, so publish the binary model too.
+    if hasattr(reconstruction, "write_binary"):
+        reconstruction.write_binary(sparse)
+    else:
+        reconstruction.write(sparse)
+    if not (sparse / "points3D.bin").is_file():
+        raise ValueError("Binary sparse model was not written")
     return {"registered": len(names), "points": len(points), "views": per_view}
 
 

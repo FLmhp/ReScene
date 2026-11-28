@@ -17,10 +17,9 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -51,25 +50,44 @@ def chunk_ranges(total: int, count: int) -> list[tuple[int, int]]:
     return ranges
 
 
-def fetch_chunk(url: str, start: int, stop: int, path: Path, attempts: int = 30) -> None:
+def fetch_chunk(url: str, start: int, stop: int, path: Path, attempts: int = 8) -> None:
+    """Download one byte range with curl, which reaches ~13 KB/s per connection here."""
     expected = stop - start + 1
     if path.is_file() and path.stat().st_size == expected:
         return
+    path.parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(1, attempts + 1):
-        try:
-            request = urllib.request.Request(url, headers={"Range": f"bytes={start}-{stop}"})
-            with urllib.request.urlopen(request, timeout=120) as response:
-                data = response.read()
-            if len(data) != expected:
-                raise OSError(f"chunk {start}-{stop} returned {len(data)} bytes")
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+        completed = subprocess.run(
+            [
+                "curl",
+                "-sS",
+                "--fail",
+                "--location",
+                "--retry",
+                "3",
+                "--retry-delay",
+                "2",
+                "--connect-timeout",
+                "30",
+                "--max-time",
+                "3600",
+                "--range",
+                f"{start}-{stop}",
+                "--output",
+                str(path),
+                url,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if completed.returncode == 0 and path.is_file() and path.stat().st_size == expected:
             return
-        except (urllib.error.URLError, OSError, TimeoutError) as error:
-            if attempt == attempts:
-                raise
-            print(json.dumps({"retry": path.name, "attempt": attempt, "error": str(error)}), flush=True)
-            time.sleep(min(30, 2 * attempt))
+        detail = completed.stderr.strip()[-300:]
+        if attempt == attempts:
+            raise RuntimeError(f"chunk {start}-{stop} failed after {attempts} attempts: {detail}")
+        print(json.dumps({"retry": path.name, "attempt": attempt, "error": detail}), flush=True)
+        time.sleep(min(30, 2 * attempt))
 
 
 def fetch(entry: dict, output: Path, workers: int, chunks: int) -> dict:
@@ -82,6 +100,7 @@ def fetch(entry: dict, output: Path, workers: int, chunks: int) -> dict:
     ranges = chunk_ranges(entry["bytes"], chunks)
     url = f"{BASE}/{entry['file']}"
     started = time.monotonic()
+    done = 0
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [
             pool.submit(fetch_chunk, url, start, stop, parts / f"{index:04d}")
@@ -89,6 +108,9 @@ def fetch(entry: dict, output: Path, workers: int, chunks: int) -> dict:
         ]
         for future in futures:
             future.result()
+            done += 1
+            if done % 8 == 0 or done == len(ranges):
+                print(json.dumps({"archive": entry["file"], "chunks": f"{done}/{len(ranges)}"}), flush=True)
     staging = output / f".{entry['file']}.concat"
     with staging.open("wb") as stream:
         for index in range(len(ranges)):
@@ -114,7 +136,7 @@ def main() -> int:
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--workers", type=int, default=16)
-    parser.add_argument("--chunks", type=int, default=48)
+    parser.add_argument("--chunks", type=int, default=64)
     parser.add_argument("--skip-scan-eval", action="store_true")
     parser.add_argument("--only", action="append")
     args = parser.parse_args()
