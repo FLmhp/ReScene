@@ -284,7 +284,7 @@ def test_experimental_pose_projection_rejects_reflections_and_accepts_valid_pose
 
 
 def test_experimental_geometry_reloads_in_real_pycolmap(tmp_path: Path):
-    pytest.importorskip("pycolmap")
+    pycolmap = pytest.importorskip("pycolmap")
     images = tmp_path / "images"
     images.mkdir()
     names = ["000000.jpg", "000001.jpg"]

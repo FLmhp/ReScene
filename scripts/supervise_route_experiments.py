@@ -196,7 +196,7 @@ def require_archive_mount() -> None:
             return
         shared = SHARED.resolve()
         if not target.is_relative_to(shared) or not shared.is_mount():
-            raise RuntimeError(f"Experiment archive requires the mounted {SHARED} volume: {target}")
+            raise RuntimeError(f"Experiment archive requires the mounted {SHARED.as_posix()} volume: {target}")
         target.mkdir(parents=True, exist_ok=True)
 
 
