@@ -176,6 +176,10 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 `balanced-track64k` 与 `quality-global` 两条。候选试次仍会执行并留下 metrics，便于将来在
 非 rig 数据上复核。
 
+三条候选的 overrides 已用 `ProfileConfig.with_overrides` 逐条校验（值原样保留：
+`vggt_depth_confidence=1.5`、`vggt_track_observation_limit=65536`、
+`colmap_mapper=global` + `colmap_mvs_iterations=3`），配置层不会在开跑前拒绝。
+
 `quality-global` 的“复用基线匹配库”前置条件已在真实基线上验证：`prepare_matching_db
 ("terrains", 250)` 把 142,815,232 B 的 `database.db` 复制到
 `<archive>/matching/terrains-250.db` 并校验 SHA-256，第二次调用命中缓存直接返回；
