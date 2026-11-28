@@ -24,6 +24,11 @@
 `third_party`、`.tools`、`.compat`、`data` 软链到既有 `/home/loch/ReScene`，旧代码与旧
 `.venv` 未被覆盖；`plyfile`、`numpy` 的实际版本以上表实测为准。
 
+代码一致性核对（本轮实录）：`scripts/a100_stage_data.py`、`a100_large_study.py`、
+`evaluate_large_study.py`、`supervise_route_experiments.py`、`a100_fetch_eth3d.py`
+在 A100 树与分支 HEAD 内容一致（去掉 CRLF 后 SHA-256 相同；`a100_stage_data.py`
+仅行尾为 CRLF）。
+
 ## 2. 数据来源与完整性
 
 原始数据从 `https://eth3d.ethz.ch/data` 下载，逐档 SHA-256 由
