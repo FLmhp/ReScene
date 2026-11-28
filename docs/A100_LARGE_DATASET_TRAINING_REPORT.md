@@ -111,7 +111,8 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 | terrains | BALANCED | 80 | true | 23.449 | 0.8573 | 0.2351 | 1.00 | 1.00 | 520.7 | 28,018 | 0.0086 | 0.1009 | 20.14 |
 | terrains | FAST | 80 | false | — | — | — | 1.00 | 0.125 | 186.1 | 19,422 | — | — | — |
 | terrains | QUALITY | 250 | true | 21.148 | 0.8798 | 0.2680 | 1.00 | 1.00 | 3249.4 | 1,504 | —（评估待跑） | — | — |
-| delivery_area | FAST | 80 | false | — | — | — | 1.00 | 1.00 | — | — | — | — | — |
+| delivery_area | BALANCED | 80 | true | 22.119 | 0.8312 | 0.2713 | 1.00 | 1.00 | 496.1 | 1,937 | —（评估待跑） | — | — |
+| delivery_area | FAST | 80 | false | (22.061) | (0.8684) | (0.2593) | 1.00 | 1.00 | 280.5 | 1,250 | — | — | — |
 
 `terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
 `ply=255.7 MB`、`spz=19.2 MB`、`reprojection_error=0.64 px`、`degraded=null`；官方评估
@@ -128,6 +129,11 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 “出现过降级”的试次记为失败（`trial_failure={"reason":"degraded"}`），不进入训练与门禁。
 两种失败模式合起来说明：**FAST（7k 步、8 个 query 帧、无 BA）在 4 相机 rig 序列上不可用**，
 既有稀疏支撑不足，也有空重建，不能只按“验证视角缺失”一种口径解释。
+
+`delivery_area` 两条 80 帧试次的差异（BALANCED 22.119/0.8312，FAST 回退后 22.061/0.8684）说明：
+FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gaussian_count=768,712`、
+`reprojection_error=1.11 px`），不能当作 FAST 路线的成绩与 BALANCED 比较；表中保留数值只为
+记录降级路径确实跑通，门禁不采用。
 
 `terrains` QUALITY 250 明细：注册 250/250、验证 8/8，`mapping=385 s`、`bundle_adjustment=31 s`、
 `patchmatch=2347 s`、`fusion=20 s`、`meshing=7 s`、`training=436 s`（合计 3249 s，54 min）；
