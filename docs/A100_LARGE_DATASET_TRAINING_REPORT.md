@@ -118,8 +118,9 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 未进入训练；因此 FAST 行的 PSNR/SSIM/LPIPS 与官方位姿均无值。
 
 队列：`terrains` QUALITY 250 已在 A100 上跑通 SIFT 建库（GPU SIFT，`pycolmap 4.2.1`）
-与增量建图，进入 COLMAP dense MVS（`depth_maps` 计数实测约 3.9 s/帧，250 帧约 16 min，
-非 GPU 瓶颈）。其余 11 条基线与 6 条候选由 `/home/loch/orchestrate.sh` 串行推进，
+与增量建图，进入 COLMAP dense MVS。该试次实测 `patchmatch_seconds=2347`（250 帧，约
+9.4 s/帧，CPU 32 线程）、`fusion_seconds=20`、`meshing_seconds=7`，dense 是 QUALITY 路由
+的主要耗时项。其余 11 条基线与 6 条候选由 `/home/loch/orchestrate.sh` 串行推进，
 顺序为 FAST → BALANCED → QUALITY（先出比较相关数据），产物写入
 `runs/summary-baselines.json`、`runs/plan-status/`、`runs/evaluation/official.json`。
 
