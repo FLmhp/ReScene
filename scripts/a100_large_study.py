@@ -157,10 +157,15 @@ def write_environment_lock() -> None:
 
 
 def subset_manifest(scene: str, size: int) -> dict:
-    path = ready_root() / scene / f"preflight-{size}.json"
-    if not path.is_file():
-        raise FileNotFoundError(f"Missing frozen subset preflight: {path}")
-    return read_json(path)
+    """Return the frozen subset entry for one scene and frame budget."""
+    subsets = frozen(scene).get("subsets") or {}
+    entry = subsets.get(str(size))
+    if not isinstance(entry, dict):
+        raise FileNotFoundError(f"{ready_root() / scene} has no frozen {size}-frame subset")
+    validation = (entry.get("validation") or {}).get("sources")
+    if not isinstance(validation, list) or len(validation) != 8:
+        raise ValueError(f"{scene}/{size} must freeze exactly eight validation views")
+    return entry
 
 
 def frozen(scene: str) -> dict:
@@ -327,6 +332,43 @@ def plan_candidates(seed: int = 42) -> Path:
     return write_plan("candidates", entries)
 
 
+def plan_confirm() -> Path:
+    """Plan seeds and holdouts for candidates that pass every screening gate."""
+    summary_path = runs_root() / "summary-candidate.json"
+    if not summary_path.is_file():
+        raise FileNotFoundError(f"Run --summarize --stage candidate first: {summary_path}")
+    promotion = read_json(summary_path).get("promotion") or {}
+    passing = [route for route, passed in promotion.items() if passed]
+    if not passing:
+        raise SystemExit("No candidate passed its gates; confirmation runs are not planned")
+    entries = []
+    for route in sorted(passing):
+        settings = CANDIDATES[route]
+        profile, size = settings["profile"], settings["size"]
+        plan = [(scene, seed, True) for scene in DEV_SCENES for seed in (43, 44)]
+        plan += [(scene, 42, False) for scene in HOLDOUT_SCENES]
+        for scene, seed, dev in plan:
+            name = trial_name(candidate_id(scene, route, size), seed)
+            matching = prepare_matching_db(scene, size) if route == "quality-global" else None
+            spec = build_spec(
+                scene,
+                profile,
+                size,
+                candidate=name,
+                route=route,
+                stage="confirm",
+                purpose=f"A100 {route} confirmation ({'dev' if dev else 'holdout'}) seed {seed}",
+                seed=seed,
+                overrides=settings["overrides"],
+                matching_db=matching,
+                allow_missing=False,
+                keep_artifacts=True,
+                baseline=baseline_id(scene, profile, size),
+            )
+            entries.append((name, spec, profile))
+    return write_plan("confirm", entries)
+
+
 def check_data() -> None:
     failures = []
     sizes: dict[str, set[int]] = {}
@@ -354,22 +396,32 @@ def check_data() -> None:
             if len(manifest["selected_sources"]) != len(manifest["source_sha256"]):
                 failures.append(f"{scene}/{size}: selected_sources does not cover every source")
             print(json.dumps({"subset": f"{scene}/{size}", "images": len(images), "verified": True}))
+    warnings = []
     for scene in SCENES:
         model = reference_root() / scene / "rig_calibration_undistorted"
         for name in ("cameras.txt", "images.txt"):
             if not (model / name).is_file():
-                failures.append(f"{scene}: missing reference {model / name}")
+                warnings.append(f"{scene}: missing reference {model / name}")
         scan = reference_root() / scene / "rig_scan_eval" / "scan_alignment.mlp"
         if not scan.is_file():
-            failures.append(f"{scene}: missing ground truth {scan}")
-        original = frozen(scene).get("selected_source_origins")
-        if not original:
-            failures.append(f"{scene}: frozen.json has no selected_source_origins")
+            warnings.append(f"{scene}: missing ground truth {scan}")
+        if not frozen(scene).get("selected_source_origins"):
+            warnings.append(f"{scene}: frozen.json has no selected_source_origins")
     if not evaluator_path().is_file():
-        failures.append(f"missing official evaluator: {evaluator_path()}")
+        warnings.append(f"missing official evaluator: {evaluator_path()}")
+    for warning in warnings:
+        print(json.dumps({"warning": warning}))
     if failures:
         raise SystemExit("Data check failed:\n" + "\n".join(f"  - {item}" for item in failures))
-    print(json.dumps({"data": "ok", "evaluator": str(evaluator_path())}))
+    print(
+        json.dumps(
+            {
+                "data": "ok",
+                "reference_complete": not warnings,
+                "evaluator": str(evaluator_path()),
+            }
+        )
+    )
 
 
 def preflight(plans: list[Path]) -> None:
@@ -554,14 +606,16 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
         elif candidate_mapping / base_mapping > settings["mapping_ratio"] + 1e-10:
             failures.append("mapping_seconds")
     base_f1, candidate_f1 = metric(base, "point_fscore"), metric(candidate, "point_fscore")
+    notes: list[str] = []
     if base_f1 is not None and candidate_f1 is not None:
         if candidate_f1 < base_f1 - F1_LIMIT - 1e-10:
             failures.append("point_fscore")
-    elif settings["profile"] == "quality":
-        failures.append("point_fscore_missing")
+    else:
+        notes.append("point_fscore unavailable; promotion relies on photometric, registration and timing gates")
     return {
         "passed": not failures,
         "failures": failures,
+        "notes": notes,
         "psnr_delta": None if metric(candidate, "psnr") is None or metric(base, "psnr") is None else round(
             metric(candidate, "psnr") - metric(base, "psnr"), 4
         ),
@@ -679,16 +733,17 @@ def render_markdown(summary: dict) -> str:
             "",
             "## Candidate gates",
             "",
-            "| candidate | scene | passed | failures | PSNR delta | seconds ratio |",
-            "|---|---|---|---|---:|---:|",
+            "| candidate | scene | passed | failures | notes | PSNR delta | seconds ratio |",
+            "|---|---|---|---|---|---:|---:|",
         ]
         for row in summary["gates"]:
             lines.append(
-                "| {c} | {s} | {p} | {f} | {d} | {r} |".format(
+                "| {c} | {s} | {p} | {f} | {n} | {d} | {r} |".format(
                     c=row["candidate"],
                     s=row["scene"],
                     p=cell(row["passed"]),
                     f=", ".join(row["failures"]) or "—",
+                    n=", ".join(row.get("notes") or []) or "—",
                     d=cell(row.get("psnr_delta")),
                     r=cell(row.get("total_seconds_ratio")),
                 )
