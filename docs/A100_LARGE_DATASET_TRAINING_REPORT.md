@@ -17,13 +17,12 @@
 | 环境中立性 | `rescene.pipeline._environment()` 写入归档 `environment-lock.json`，逐 trial 校验 SHA-256 |
 
 环境偏差说明：`third_party/vggt` 的 `requirements.txt` 声明 `numpy<2`，A100 上实际为
-`numpy 2.4.6`；`terrains` BALANCED 在該环境下完成 20,000 步训练、spz 导出与官方评估，
+`numpy 2.4.6`；`terrains` BALANCED 在该环境下完成 20,000 步训练、spz 导出与官方评估，
 说明本仓库用到的路径可用，但跨主机（5090 用 1.26.4）比较需按“历史/本轮分开”口径处理。
 
 源码以 `git archive` 快照解压到 `/home/loch/rescene-stage-b979710`，`.venv`、`.cache`、
 `third_party`、`.tools`、`.compat`、`data` 软链到既有 `/home/loch/ReScene`，旧代码与旧
-`.venv` 未被覆盖。`plyfile` 补装进共享 `.venv`，`numpy` 保持 1.26.4（`vggt` 与 `rescene`
-均要求 `<2`）。
+`.venv` 未被覆盖。`.venv` 未被覆盖。`plyfile`、`numpy` 的实际版本以上表实测为准。
 
 ## 2. 数据来源与完整性
 
@@ -34,12 +33,12 @@
 |---|---:|---|
 | `delivery_area_rig_undistorted.7z` | 278,900,786 | 待补 |
 | `playground_rig_undistorted.7z` | 318,777,128 | 待补 |
-| `terrains_rig_undistorted.7z` | 204,637,046 | 待补 |
+| `terrains_rig_undistorted.7z` | 204,637,046 | 已验证 SHA-256 |
 | `forest_rig_undistorted.7z` | 450,656,022 | 待补 |
 | `delivery_area_rig_scan_eval.7z` | 36,142,207 | 已验证 SHA-256 |
-| `playground_rig_scan_eval.7z` | 54,062,090 | 待补 |
-| `terrains_rig_scan_eval.7z` | 25,424,754 | 待补 |
-| `forest_rig_scan_eval.7z` | 75,049,790 | 待补 |
+| `playground_rig_scan_eval.7z` | 54,062,090 | 已验证 SHA-256 |
+| `terrains_rig_scan_eval.7z` | 25,424,754 | 已验证 SHA-256 |
+| `forest_rig_scan_eval.7z` | 75,049,790 | 已验证 SHA-256 |
 
 传输实测（会话内）：工作站→A100 上行约 5–30 KB/s，`eth3d.ethz.ch` 单连接约 11 KB/s，
 16 路 Range 并发约 200–270 KB/s。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
