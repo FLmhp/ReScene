@@ -176,6 +176,11 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 `balanced-track64k` 与 `quality-global` 两条。候选试次仍会执行并留下 metrics，便于将来在
 非 rig 数据上复核。
 
+`quality-global` 的“复用基线匹配库”前置条件已在真实基线上验证：`prepare_matching_db
+("terrains", 250)` 把 142,815,232 B 的 `database.db` 复制到
+`<archive>/matching/terrains-250.db` 并校验 SHA-256，第二次调用命中缓存直接返回；
+基线缺库或 `trial_validation` 无效时按场景跳过而不是整批失败。
+
 结果表待补。
 
 ## 5. B：MV-DUSt3R+ 可行性
