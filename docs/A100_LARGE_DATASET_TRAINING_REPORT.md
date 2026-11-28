@@ -197,8 +197,10 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
    439 KB/s，但实际分块作业持续速率跌至约 1 KB/s，并反复出现 `curl: (56) Recv failure`
    连接重置；7.9 GB 在本轮时间窗内不可完成。manifest 与 SHA-256 已固定
    （`configs/datasets/mvdust3r-weights.json`），下载器支持断点续跑。
-2. 环境：`pytorch3d 0.7.8` 的 CUDA 扩展编译在 A100 上失败——`nvcc 13.4` 与
-   `torch 2.5.1+cu124` 的 `CUDA_MISMATCH_MESSAGE`；`FORCE_CUDA=0` 重试仍在同一检查处退出。
+2. 环境：`pytorch3d 0.7.8` 的扩展编译失败，`p3d-build.log` 原文为
+   “detected CUDA version (13.4) mismatches the version used to compile PyTorch (12.4)”。
+   训练用 `.venv` 实测 `torch 2.12.0+cu130`，说明编译期 import 到的是另一个 cu124 的
+   torch（解释器/路径遮蔽），本轮未定位到具体来源；`FORCE_CUDA=0` 重试仍在同一检查处退出。
 3. 桥接与对照脚本已就绪并通过静态检查：`scripts/mvdust3r_infer.py`（含 224 中心裁剪
    的像素/内参回映）与 `scripts/mvdust3r_experiment.py`；待 GPU 环境与权重可用后可直接开跑。
 
@@ -223,8 +225,8 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 - rig 序列上的位姿误差偏大：`terrains` BALANCED 与 ETH3D 参考模型 sim3 对齐后
   `pose_ate=0.101`、`pose_rotation_error=20.14°`。4 相机 rig 的刚体相对位姿未在 VGGT 中约束，
   逐帧自由位姿的旋转残差因此显著；该数字只作观测记录，不作质量结论。
-- 本轮 A100 上 `pytorch3d 0.7.8` 的 CUDA 扩展编译因工具链不匹配失败
-  （`nvcc 13.4` vs `torch 2.5.1+cu124`，`CUDA_MISMATCH_MESSAGE`），未再尝试 CPU-only 构建；
+- 本轮 A100 上 `pytorch3d 0.7.8` 的扩展编译失败（编译期检到的 PyTorch 为 cu124，
+  训练 venv 为 `2.12.0+cu130`；`p3d-build.log` 原文已保留），未再尝试 CPU-only 构建；
   B 的 `MVDp_s2.pth`（7.9 GB）分块下载持续速率跌至约 1 KB/s 并频繁 `curl: (56)` 连接重置，
   因此 **B 记为 blocked**，保留 `p3d-build.log` 与 `weights-fetch.log` 作为证据。
 
