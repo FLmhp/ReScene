@@ -109,7 +109,7 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 | 场景 | 路由 | 帧 | valid | PSNR | SSIM | LPIPS | 注册率 | 验证注册率 | 用时 s | 峰值 MiB | F1（0.02 m） | ATE | 旋转误差 ° |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | terrains | BALANCED | 80 | true | 23.449 | 0.8573 | 0.2351 | 1.00 | 1.00 | 520.7 | 28,018 | 0.0086 | 0.1009 | 20.14 |
-| terrains | FAST | 80 | false | — | — | — | 1.00 | 0.125 | 186.1 | 19,422 | — | — | — |
+| terrains | FAST | 80 | false | (20.967) | (0.7603) | (0.3798) | 1.00 | 0.125 | 184.6 | 1,080 | — | — | — |
 | terrains | QUALITY | 250 | true | 21.148 | 0.8798 | 0.2680 | 1.00 | 1.00 | 3249.4 | 1,504 | —（评估待跑） | — | — |
 | delivery_area | BALANCED | 80 | true | 22.119 | 0.8312 | 0.2713 | 1.00 | 1.00 | 496.1 | 1,937 | —（评估待跑） | — | — |
 | delivery_area | QUALITY | 160 | true | 17.929 | 0.7602 | 0.5293 | 0.99 | 1.00 | 2087.5 | 750 | —（评估待跑） | — | — |
@@ -121,8 +121,10 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 该 F1 记录另存为 `evaluation/official-f1-gsplat.json`，因为批量 `--evaluate` 对非 QUALITY
 路由统一使用 `--pose-only`（QUALITY 才用 dense 点云做官方 F1）。
 
-`terrains` FAST 在几何阶段即判 `frozen_views_missing`（`missing_sparse_support=7/8`），
-未进入训练；因此 FAST 行的 PSNR/SSIM/LPIPS 与官方位姿均无值。
+`terrains` FAST 完成了 7,000 步训练并写出 `metrics.json`（PSNR 20.967、SSIM 0.760、
+LPIPS 0.380、184.6 s、峰值 1,080 MiB），但**冻结视角校验不通过**：8 个验证视角中 7 个缺少
+稀疏支撑（`trial_failure.missing_sparse_support`），因此没有 `trial_validation.json`、
+不计入有效试次；它的 photometric 数值同样来自稀疏覆盖不足的模型，不能与 BALANCED 比较。
 
 `delivery_area` FAST 是另一种失败路径：FAST 首轮（`vggt_query_frames=8`、无 BA）的稀疏
 重建为空点集，流程按设计回退到带 BA 的配置（`degradation.json` 记 `reason=empty_sparse`，
@@ -146,7 +148,9 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 `terrains` QUALITY 250 明细：注册 250/250、验证 8/8，`mapping=385 s`、`bundle_adjustment=31 s`、
 `patchmatch=2347 s`、`fusion=20 s`、`meshing=7 s`、`training=436 s`（合计 3249 s，54 min）；
 `gaussian_count=929,514`、`ply=219.4 MB`、`spz=15.9 MB`、`dense_point_count=1,799,552`、
-`reprojection_error=0.69 px`。逐视角 PSNR 离散度很大（11.5–26.7 dB），说明个别视角被遮挡或
+`reprojection_error=0.69 px`。官方评估：`pose_ate=0.092`、`pose_rotation_error=9.23°`（均优于
+80 帧 BALANCED 的 0.101 / 20.14°），但 `point_fscore=0.00043`（accuracy 0.00024、
+completeness 0.0021）。逐视角 PSNR 离散度很大（11.5–26.7 dB），说明个别视角被遮挡或
 错配主导了均值；这是密集化后 photometric 均值低于 80 帧 BALANCED（23.449）的直观原因，
 在把 QUALITY 当作“更高质量”之前需要按视角检查，不能只看均值。
 
@@ -233,6 +237,11 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
   与 `rig_scan_eval/scan_alignment.mlp`；缺失时写 `available=false`。
 - 默认 `ProfileConfig` 未被修改；晋级建议只在门禁通过后写入结论。
 - FAST 臂在 rig 场景上的验证门禁不可满足，候选对比只在 BALANCED / QUALITY 两个方向上有效。
+- **官方 F1 的阈值低于本轮的位姿精度**：`max_correspondence_distance=0.02 m`，而
+  `terrains` 的 `pose_ate` 为 0.09–0.10 m，sim3 对齐残差已经把点云推出 2 cm 阈值之外，
+  所以 F1 只有 0.0004（QUALITY 250）与 0.0086（BALANCED 80）这种量级，**主要反映对齐误差
+  而非几何质量**。本轮把 F1 当作弱信号记录；若要用于门禁，需要放宽阈值或先做点云级配准，
+  这属于口径变更，未擅自执行。
 - rig 序列上的位姿误差偏大：`terrains` BALANCED 与 ETH3D 参考模型 sim3 对齐后
   `pose_ate=0.101`、`pose_rotation_error=20.14°`。4 相机 rig 的刚体相对位姿未在 VGGT 中约束，
   逐帧自由位姿的旋转残差因此显著；该数字只作观测记录，不作质量结论。
