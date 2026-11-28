@@ -41,7 +41,9 @@
 | `forest_rig_scan_eval.7z` | 75,049,790 | 已验证 SHA-256 |
 
 传输实测（会话内）：工作站→A100 上行约 5–30 KB/s，`eth3d.ethz.ch` 单连接约 11 KB/s，
-16 路 Range 并发约 200–270 KB/s。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
+16 路 Range 并发约 200–270 KB/s（主下载持续约 55–140 KB/s，服务端限速波动大）；为缩短
+staging 等待，另起第二个 16 路下载器并行预取 playground / forest 的 undistorted 归档，
+完成后原子移动到 `archives/`，主下载器遇到已存在的完整文件会记 `cached`。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
 `scripts/a100_fetch_eth3d.py` 并发下载并校验原始归档，再用
 `scripts/a100_stage_data.py` 解压并调用 `scripts/freeze_manyview.py --eth3d-rig` 生成
 80/160/250 子集。子集因此在 A100 上重新冻结，`source_sha256` 以现场
@@ -129,7 +131,16 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 - 对比：`scripts/mvdust3r_experiment.py` 用同一份预处理图像与 train/val 划分，仅替换几何
   后端，训练步数相同，产出 VGGT vs MV 的 PSNR/SSIM/LPIPS、注册数、耗时与显存。
 
-结果待补；若环境或时间不满足，本节记录为 blocked 并给出实测证据。
+**结论：blocked（本轮未执行）**，阻塞证据：
+
+1. 权重：`MVDp_s2.pth`（7,938,711,245 B）经 `hf-mirror.com` 分块拉取时，8 路探针可到
+   439 KB/s，但实际分块作业持续速率跌至约 1 KB/s，并反复出现 `curl: (56) Recv failure`
+   连接重置；7.9 GB 在本轮时间窗内不可完成。manifest 与 SHA-256 已固定
+   （`configs/datasets/mvdust3r-weights.json`），下载器支持断点续跑。
+2. 环境：`pytorch3d 0.7.8` 的 CUDA 扩展编译在 A100 上失败——`nvcc 13.4` 与
+   `torch 2.5.1+cu124` 的 `CUDA_MISMATCH_MESSAGE`；`FORCE_CUDA=0` 重试仍在同一检查处退出。
+3. 桥接与对照脚本已就绪并通过静态检查：`scripts/mvdust3r_infer.py`（含 224 中心裁剪
+   的像素/内参回映）与 `scripts/mvdust3r_experiment.py`；待 GPU 环境与权重可用后可直接开跑。
 
 ## 6. 未评估与限制
 
