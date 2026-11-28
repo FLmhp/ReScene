@@ -162,6 +162,13 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 0.90/0.90 且 `mapping_seconds` 0.80。官方 F1 仅在两个开发场景、且参考资产可用时作为门禁；
 参考缺失时记 `point_fscore unavailable` 而不伪造。
 
+`fast-depth15` 的门禁在 rig 数据上**结构性不可判定**：`gate()` 先看基线是否
+`valid`，而 `delivery_area` / `playground` 的 FAST 80 基线分别是 `degraded` 与
+`frozen_views_missing`，因此该候选只会得到 `baseline_unusable`。这不按“候选失败”记账，
+而是按数据集的结论记账：**FAST 路线在 4 相机 rig 序列上没有可用基线**，能给出判定的只剩
+`balanced-track64k` 与 `quality-global` 两条。候选试次仍会执行并留下 metrics，便于将来在
+非 rig 数据上复核。
+
 结果表待补。
 
 ## 5. B：MV-DUSt3R+ 可行性
