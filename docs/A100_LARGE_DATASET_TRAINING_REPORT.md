@@ -22,7 +22,7 @@
 
 源码以 `git archive` 快照解压到 `/home/loch/rescene-stage-b979710`，`.venv`、`.cache`、
 `third_party`、`.tools`、`.compat`、`data` 软链到既有 `/home/loch/ReScene`，旧代码与旧
-`.venv` 未被覆盖。`.venv` 未被覆盖。`plyfile`、`numpy` 的实际版本以上表实测为准。
+`.venv` 未被覆盖；`plyfile`、`numpy` 的实际版本以上表实测为准。
 
 ## 2. 数据来源与完整性
 
@@ -46,6 +46,15 @@
 `scripts/a100_stage_data.py` 解压并调用 `scripts/freeze_manyview.py --eth3d-rig` 生成
 80/160/250 子集。子集因此在 A100 上重新冻结，`source_sha256` 以现场
 `ready/<scene>/frozen.json` 为准（与原工作站子集不逐字节对应，属计划允许的替代路径）。
+
+冻结子集（`ready/<scene>/frozen.json`，A100 端重新生成）：
+
+| 场景 | 源帧（4 相机） | eligible | 子集 | 验证视角 |
+|---|---:|---:|---|---:|
+| delivery_area | TBD | TBD | 64 / 80 / 160 / 250 | 8 |
+| playground | TBD | TBD | 80 / 160 / 250 | 8 |
+| terrains | 660（4 × 165） | 322 | 80 / 160 / 250 | 8 |
+| forest | TBD | TBD | 80 / 250 | 8 |
 
 ## 3. A：四场景基线
 
