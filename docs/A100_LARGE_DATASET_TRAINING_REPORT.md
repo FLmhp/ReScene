@@ -36,10 +36,10 @@
 
 | 归档 | 字节 | 状态 |
 |---|---:|---|
-| `delivery_area_rig_undistorted.7z` | 278,900,786 | 待补 |
-| `playground_rig_undistorted.7z` | 318,777,128 | 待补 |
+| `delivery_area_rig_undistorted.7z` | 278,900,786 | 已验证 SHA-256 |
+| `playground_rig_undistorted.7z` | 318,777,128 | 已验证 SHA-256 |
 | `terrains_rig_undistorted.7z` | 204,637,046 | 已验证 SHA-256 |
-| `forest_rig_undistorted.7z` | 450,656,022 | 待补 |
+| `forest_rig_undistorted.7z` | 450,656,022 | 已验证 SHA-256 |
 | `delivery_area_rig_scan_eval.7z` | 36,142,207 | 已验证 SHA-256 |
 | `playground_rig_scan_eval.7z` | 54,062,090 | 已验证 SHA-256 |
 | `terrains_rig_scan_eval.7z` | 25,424,754 | 已验证 SHA-256 |
@@ -51,7 +51,9 @@ staging 等待，另起第二个 16 路下载器并行预取 playground / forest
 完成后原子移动到 `archives/`，主下载器遇到已存在的完整文件会记 `cached`。主下载进程在 22:01 起跑后曾静默退出（日志仅剩首行，无 traceback），部分归档已落地；
 随后改为 `fetch_loop.sh` 守护重试（每次退避 20 s、已完成的归档直接跳过、`.parts` 断点续传），
 delivery_area / playground / forest 三条关键归档由两个 24 路实例并行拉取，完成即原子移入
-`archives/`。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
+`archives/`。8 个归档于 2026-11-29 00:10（CST）全部落盘并逐一通过 SHA-256 校验，
+`stage_all.sh` 依次解压并冻结 delivery_area / playground / forest / terrains。
+因此放弃上传 785 MB 预打包子集，改为在 A100 上用
 `scripts/a100_fetch_eth3d.py` 并发下载并校验原始归档，再用
 `scripts/a100_stage_data.py` 解压并调用 `scripts/freeze_manyview.py --eth3d-rig` 生成
 80/160/250 子集。子集因此在 A100 上重新冻结，`source_sha256` 以现场
@@ -61,10 +63,10 @@ delivery_area / playground / forest 三条关键归档由两个 24 路实例并�
 
 | 场景 | 源帧（4 相机） | eligible | 子集 | 验证视角 |
 |---|---:|---:|---|---:|
-| delivery_area | TBD | TBD | 64 / 80 / 160 / 250 | 8 |
-| playground | TBD | TBD | 80 / 160 / 250 | 8 |
-| terrains | 660（4 × 165） | 322 | 80 / 160 / 250 | 8 |
-| forest | TBD | TBD | 80 / 250 | 8 |
+| delivery_area | 948 | 493 | 80 / 160 / 250 | 8 |
+| playground | 960 | 636 | 80 / 160 / 250 | 8 |
+| terrains | 660 | 322 | 80 / 160 / 250 | 8 |
+| forest | 1028 | 566 | 80 / 160 / 250 | 8 |
 
 ## 3. A：四场景基线
 
@@ -84,7 +86,7 @@ flowchart LR
 160、QUALITY 250；terrains / forest 各 FAST 80、BALANCED 80、QUALITY 250。QUALITY 统一
 `colmap_mvs_iterations=3`，与 5090 质量研究一致；`keep_artifacts=false`。
 
-### 3.1 A100 实跑进度（2026-11-28）
+### 3.1 A100 实跑进度（2026-11-28 起）
 
 工具链已逐环验证，基线矩阵仍在采集：
 
@@ -125,11 +127,9 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 错配主导了均值；这是密集化后 photometric 均值低于 80 帧 BALANCED（23.449）的直观原因，
 在把 QUALITY 当作“更高质量”之前需要按视角检查，不能只看均值。
 
-队列：`terrains` QUALITY 250 已在 A100 上跑通 SIFT 建库（GPU SIFT，`pycolmap 4.2.1`）
-与增量建图，进入 COLMAP dense MVS。该试次实测 `patchmatch_seconds=2347`（250 帧，约
-9.4 s/帧，CPU 32 线程）、`fusion_seconds=20`、`meshing_seconds=7`，dense 是 QUALITY 路由
-的主要耗时项。其余 11 条基线与 6 条候选由 `/home/loch/orchestrate.sh` 串行推进，
-顺序为 FAST → BALANCED → QUALITY（先出比较相关数据），产物写入
+队列：`terrains` 三条试次已全部落地；其余 11 条基线与 6 条候选由
+`/home/loch/orchestrate.sh` 串行推进（FAST → BALANCED → QUALITY，先出比较相关的数据），
+待 `delivery_area` / `playground` 的原始归档下载并校验完成后自动 staging 开跑，产物写入
 `runs/summary-baselines.json`、`runs/plan-status/`、`runs/evaluation/official.json`。
 
 ## 4. A：三条候选与门禁
