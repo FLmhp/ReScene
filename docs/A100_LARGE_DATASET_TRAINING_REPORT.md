@@ -149,11 +149,10 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 错配主导了均值；这是密集化后 photometric 均值低于 80 帧 BALANCED（23.449）的直观原因，
 在把 QUALITY 当作“更高质量”之前需要按视角检查，不能只看均值。
 
-队列：`terrains` 三条试次已全部落地；剩余基线按场景由 `/home/loch/orchestrate.sh`
-串行推进（每场景内 FAST → BALANCED → QUALITY，先出比较相关的数据），
-归档已全部就位，编排器 `/home/loch/orchestrate.sh` 按场景分批执行
-（`plans/<scene>-baselines.json`），`delivery_area` 的四条基线于 00:11（CST）开跑；日志
-`/home/loch/launcher.log` 与 `runs/plan-status/` 可跟踪进度，产物写入
+队列：`terrains` 三条试次已全部落地，其余基线由 `/home/loch/orchestrate.sh` 按场景分批
+执行（每场景内 FAST → BALANCED → QUALITY，先出比较相关的数据；计划写
+`plans/<scene>-baselines.json`）。`delivery_area` 的四条基线于 00:11（CST）开跑，
+进度看 `/home/loch/orchestrate.log` 与 `runs/plan-status/`，产物写入
 `runs/summary-baselines.json`、`runs/evaluation/official.json`。
 
 ## 4. A：三条候选与门禁
@@ -170,8 +169,9 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 参考缺失时记 `point_fscore unavailable` 而不伪造。
 
 `fast-depth15` 的门禁在 rig 数据上**结构性不可判定**：`gate()` 先看基线是否
-`valid`，而 `delivery_area` / `playground` 的 FAST 80 基线分别是 `degraded` 与
-`frozen_views_missing`，因此该候选只会得到 `baseline_unusable`。这不按“候选失败”记账，
+`valid`，而 FAST 80 基线实测已分别得到 `degraded`（`delivery_area`）与
+`frozen_views_missing`（`terrains`），`playground` 的 FAST 试次尚未执行、按同样口径预期
+无效，因此该候选只可能得到 `baseline_unusable`。这不按“候选失败”记账，
 而是按数据集的结论记账：**FAST 路线在 4 相机 rig 序列上没有可用基线**，能给出判定的只剩
 `balanced-track64k` 与 `quality-global` 两条。候选试次仍会执行并留下 metrics，便于将来在
 非 rig 数据上复核。
@@ -182,7 +182,8 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 
 - 权重：`Zhenggang/MV-DUSt3R` 的 `checkpoints/MVDp_s2.pth`，7,938,711,245 字节，
   SHA-256 `418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b`，
-  经 `hf-mirror.com` → Xet bridge 16 路并发下载（实测 2.5 MB/s，单流 108 KB/s）。
+  从 `hf-mirror.com`（→ Xet bridge）拉取：`huggingface.co` 8 路探针 2.5 MB/s，
+  该镜像 8 路探针 439 KB/s，但 16 路分块作业持续速率跌到约 1 KB/s 并反复断连。
 - 仓库：`facebookresearch/mvdust3r` 固定 `5322fcf3acfaad695d4aba1a44563c3a1c8f8979`。
 - 桥接：`scripts/mvdust3r_infer.py` 把 `inference_mv` 的
   `pred1['pts3d']` / `pred2s[i]['pts3d_in_other_view']` 与每帧 `conf` 转成 NPZ，
@@ -252,21 +253,24 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 
 # 4) 基线：生成计划 -> 串行执行 -> 官方评估 -> 汇总
 .venv/bin/python scripts/a100_large_study.py --plan baselines
-.venv/bin/python scripts/a100_large_study.py --run --plan baselines --json
-.venv/bin/python scripts/a100_large_study.py --evaluate --stage baselines
-.venv/bin/python scripts/a100_large_study.py --summarize --stage baselines
+.venv/bin/python scripts/a100_large_study.py --run \
+  "$RESCENE_DELIVERY_ROOT/plans/baselines.json" --deadline-hours 30
+.venv/bin/python scripts/a100_large_study.py --evaluate --stage baseline
+.venv/bin/python scripts/a100_large_study.py --summarize --stage baseline
 
 # 5) 候选（仅在基线可用后）
-.venv/bin/python scripts/a100_large_study.py --candidates
 .venv/bin/python scripts/a100_large_study.py --plan candidates
-.venv/bin/python scripts/a100_large_study.py --run --plan candidates --json
-.venv/bin/python scripts/a100_large_study.py --evaluate --stage candidates
-.venv/bin/python scripts/a100_large_study.py --summarize --stage candidates
-.venv/bin/python scripts/a100_large_study.py --plan-confirm        # 仅对有通过门禁的候选
+.venv/bin/python scripts/a100_large_study.py --run \
+  "$RESCENE_DELIVERY_ROOT/plans/candidates.json" --deadline-hours 10
+.venv/bin/python scripts/a100_large_study.py --evaluate --stage candidate
+.venv/bin/python scripts/a100_large_study.py --summarize --stage candidate
+.venv/bin/python scripts/a100_large_study.py --plan confirm   # 只对通过门禁的候选生成试次
 ```
 
-本轮的 `baselines` 计划为 14 条试次，`--run` 会自动跳过已有 `benchmark.json` 的目录，
-因此中断后直接重跑即可；计划与状态分别落在 `runs/plan-baselines.json` 与 `runs/plan-status/`。
+`--evaluate` / `--summarize` 既接受合并后的 `plans/<stage>.json`，也接受编排器写的
+`plans/<scene>-<stage>.json`（按文件名合并、按名字去重）。本轮的 `baselines` 计划为 14 条
+试次，`--run` 会自动跳过已有 `benchmark.json` 的目录，中断后直接重跑即可；计划落在
+`plans/`，逐试次状态在 `runs/plan-status/`。
 单条试次的独立复核：`runs/<trial>/metrics.json`、`colmap-phases.json`、
 `evaluation/official.json`（非 QUALITY 为 `--pose-only`）。
 
