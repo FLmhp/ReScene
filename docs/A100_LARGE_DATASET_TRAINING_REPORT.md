@@ -112,6 +112,7 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 | terrains | FAST | 80 | false | — | — | — | 1.00 | 0.125 | 186.1 | 19,422 | — | — | — |
 | terrains | QUALITY | 250 | true | 21.148 | 0.8798 | 0.2680 | 1.00 | 1.00 | 3249.4 | 1,504 | —（评估待跑） | — | — |
 | delivery_area | BALANCED | 80 | true | 22.119 | 0.8312 | 0.2713 | 1.00 | 1.00 | 496.1 | 1,937 | —（评估待跑） | — | — |
+| delivery_area | QUALITY | 160 | true | 17.929 | 0.7602 | 0.5293 | 0.99 | 1.00 | 2087.5 | 750 | —（评估待跑） | — | — |
 | delivery_area | FAST | 80 | false | (22.061) | (0.8684) | (0.2593) | 1.00 | 1.00 | 280.5 | 1,250 | — | — | — |
 
 `terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
@@ -129,6 +130,12 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 “出现过降级”的试次记为失败（`trial_failure={"reason":"degraded"}`），不进入训练与门禁。
 两种失败模式合起来说明：**FAST（7k 步、8 个 query 帧、无 BA）在 4 相机 rig 序列上不可用**，
 既有稀疏支撑不足，也有空重建，不能只按“验证视角缺失”一种口径解释。
+
+`delivery_area` QUALITY 160 明显偏低（PSNR 17.929、LPIPS 0.529），原因在点云而不是训练：
+dense MVS 只融合出 `dense_point_count=69,522`（对比 terrains 250 的 1,799,552），
+gsplat 由 69k 点初始化、最终 458,019 个 gaussian，覆盖不足；逐视角 PSNR 为
+25.6/19.9/17.0/18.7/19.1/14.9/10.8/17.4 dB，最差视角 10.8 dB。另外每个子集尺寸有
+**自己的 8 个验证视角**，因此 160 帧与 80 帧的 PSNR 不能直接横比，只能同尺寸内比较。
 
 `delivery_area` 两条 80 帧试次的差异（BALANCED 22.119/0.8312，FAST 回退后 22.061/0.8684）说明：
 FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gaussian_count=768,712`、
