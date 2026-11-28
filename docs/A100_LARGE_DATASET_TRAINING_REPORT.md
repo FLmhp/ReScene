@@ -72,12 +72,18 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 | 场景 | 路由 | 帧 | valid | PSNR | SSIM | LPIPS | 注册率 | 验证注册率 | 用时 s | 峰值 MiB | F1（0.02 m） | ATE | 旋转误差 ° |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | terrains | BALANCED | 80 | true | 23.449 | 0.8573 | 0.2351 | 1.00 | 1.00 | 520.7 | 28,018 | 0.0086 | 0.1009 | 20.14 |
+| terrains | FAST | 80 | false | — | — | — | 1.00 | 0.125 | 186.1 | 19,422 | — | — | — |
 
 `terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
 `ply=255.7 MB`、`spz=19.2 MB`、`reprojection_error=0.64 px`、`degraded=null`；官方评估
 `point_accuracy=0.0049`、`point_completeness=0.0356`（点云来自 gsplat 最终 PLY，未做 dense MVS）。
 
-剩余试次随队列推进追加（`runs/summary-baselines.json`、`runs/plan-status/`）。
+`terrains` FAST 在几何阶段即判 `frozen_views_missing`（`missing_sparse_support=7/8`），
+未进入训练；因此 FAST 行的 PSNR/SSIM/LPIPS 与官方位姿均无值。
+
+队列：`terrains` QUALITY 250 已启动（SIFT 建库中），其余 11 条基线与 6 条候选由
+`/home/loch/orchestrate.sh` 串行推进，产物写入 `runs/summary-baselines.json`、
+`runs/plan-status/`、`runs/evaluation/official.json`。
 
 ## 4. A：三条候选与门禁
 
