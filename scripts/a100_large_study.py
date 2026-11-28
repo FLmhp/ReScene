@@ -473,10 +473,26 @@ def run_directory(name: str) -> Path:
     return runs_root() / "runs" / name
 
 
+def plan_trials(stage: str) -> list[dict]:
+    """Read one combined plan, or the per-scene plans the orchestrator writes."""
+    files = {"baseline": "baselines", "candidate": "candidates", "confirm": "confirm"}
+    directory = runs_root() / "plans"
+    primary = directory / f"{files[stage]}.json"
+    if primary.is_file():
+        return read_json_dict(primary)
+    trials: list[dict] = []
+    seen: set[str] = set()
+    for path in sorted(directory.glob(f"*-{files[stage]}.json")):
+        for trial in read_json_dict(path):
+            name = trial.get("name")
+            if name and name not in seen:
+                seen.add(name)
+                trials.append(trial)
+    return trials
+
+
 def evaluate(stage: str) -> None:
-    plans = {"baseline": "baselines", "candidate": "candidates", "confirm": "confirm"}
-    plan_path = runs_root() / "plans" / f"{plans[stage]}.json"
-    for trial in read_json_dict(plan_path):
+    for trial in plan_trials(stage):
         name = trial["name"]
         run = run_directory(name)
         if not (run / "metrics.json").is_file():
@@ -549,12 +565,13 @@ def metric(record: dict, key: str):
 
 
 def peak_mib(record: dict):
+    """Per-process peak from the trainer; the supervisor sampler reports device-wide usage."""
+    value = metric(record, "peak_vram_mb")
+    if value is not None:
+        return round(value)
     resources = record.get("resources") or {}
     peak = resources.get("peak_owned_gpu_mib_sampled")
-    if isinstance(peak, int) and peak > 0:
-        return peak
-    value = metric(record, "peak_vram_mb")
-    return round(value) if value is not None else None
+    return peak if isinstance(peak, int) and peak > 0 else None
 
 
 def geometry_peak_mib(record: dict):
@@ -632,9 +649,7 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
 
 
 def summarize(stage: str) -> None:
-    files = {"baseline": "baselines", "candidate": "candidates", "confirm": "confirm"}
-    plan_path = runs_root() / "plans" / f"{files[stage]}.json"
-    trials = read_json_dict(plan_path) if plan_path.is_file() else []
+    trials = plan_trials(stage)
     records = []
     for trial in trials:
         spec = read_json(Path(trial["spec"]))
