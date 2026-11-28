@@ -107,6 +107,7 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | terrains | BALANCED | 80 | true | 23.449 | 0.8573 | 0.2351 | 1.00 | 1.00 | 520.7 | 28,018 | 0.0086 | 0.1009 | 20.14 |
 | terrains | FAST | 80 | false | — | — | — | 1.00 | 0.125 | 186.1 | 19,422 | — | — | — |
+| terrains | QUALITY | 250 | true | 21.148 | 0.8798 | 0.2680 | 1.00 | 1.00 | 3249.4 | 1,504 | —（评估待跑） | — | — |
 
 `terrains` BALANCED 明细：`photometric_step=19999`、`training_seconds=463`、`gaussian_count=1,083,548`、
 `ply=255.7 MB`、`spz=19.2 MB`、`reprojection_error=0.64 px`、`degraded=null`；官方评估
@@ -116,6 +117,13 @@ FAST 不能直接启用，因此 **FAST 臂在 80 帧 rig 序列上无法满足�
 
 `terrains` FAST 在几何阶段即判 `frozen_views_missing`（`missing_sparse_support=7/8`），
 未进入训练；因此 FAST 行的 PSNR/SSIM/LPIPS 与官方位姿均无值。
+
+`terrains` QUALITY 250 明细：注册 250/250、验证 8/8，`mapping=385 s`、`bundle_adjustment=31 s`、
+`patchmatch=2347 s`、`fusion=20 s`、`meshing=7 s`、`training=436 s`（合计 3249 s，54 min）；
+`gaussian_count=929,514`、`ply=219.4 MB`、`spz=15.9 MB`、`dense_point_count=1,799,552`、
+`reprojection_error=0.69 px`。逐视角 PSNR 离散度很大（11.5–26.7 dB），说明个别视角被遮挡或
+错配主导了均值；这是密集化后 photometric 均值低于 80 帧 BALANCED（23.449）的直观原因，
+在把 QUALITY 当作“更高质量”之前需要按视角检查，不能只看均值。
 
 队列：`terrains` QUALITY 250 已在 A100 上跑通 SIFT 建库（GPU SIFT，`pycolmap 4.2.1`）
 与增量建图，进入 COLMAP dense MVS。该试次实测 `patchmatch_seconds=2347`（250 帧，约

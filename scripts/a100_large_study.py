@@ -529,6 +529,14 @@ def run_record(name: str) -> dict:
         record[key] = read_json(path) if path.is_file() else None
     resources = runs_root() / "resources" / f"{name}.json"
     record["resources"] = read_json(resources) if resources.is_file() else None
+    metrics, official = record.get("metrics"), record.get("official")
+    if isinstance(metrics, dict) and isinstance(official, dict) and metrics.get("point_fscore") is None:
+        score = official.get("point_fscore")
+        if isinstance(score, (int, float)) and not isinstance(score, bool):
+            merged = dict(metrics)
+            merged["point_fscore"] = score
+            merged.setdefault("point_metric_method", official.get("point_metric_method"))
+            record["metrics"] = merged
     return record
 
 

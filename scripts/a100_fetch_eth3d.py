@@ -51,12 +51,17 @@ def chunk_ranges(total: int, count: int) -> list[tuple[int, int]]:
 
 
 def fetch_chunk(url: str, start: int, stop: int, path: Path, attempts: int = 8) -> None:
-    """Download one byte range with curl, which reaches ~13 KB/s per connection here."""
+    """Download one byte range with curl, resuming inside the chunk after a reset."""
     expected = stop - start + 1
-    if path.is_file() and path.stat().st_size == expected:
-        return
     path.parent.mkdir(parents=True, exist_ok=True)
     for attempt in range(1, attempts + 1):
+        have = path.stat().st_size if path.is_file() else 0
+        if have > expected:
+            path.unlink()
+            have = 0
+        if have == expected:
+            return
+        staging = path.with_suffix(f"{path.suffix}.partial")
         completed = subprocess.run(
             [
                 "curl",
@@ -70,18 +75,26 @@ def fetch_chunk(url: str, start: int, stop: int, path: Path, attempts: int = 8) 
                 "--connect-timeout",
                 "30",
                 "--max-time",
-                "3600",
+                "900",
+                "--speed-limit",
+                "1024",
+                "--speed-time",
+                "90",
                 "--range",
-                f"{start}-{stop}",
+                f"{start + have}-{stop}",
                 "--output",
-                str(path),
+                str(staging),
                 url,
             ],
             capture_output=True,
             text=True,
             check=False,
         )
-        if completed.returncode == 0 and path.is_file() and path.stat().st_size == expected:
+        if staging.is_file() and staging.stat().st_size:
+            with path.open("ab") as stream:
+                stream.write(staging.read_bytes())
+            staging.unlink()
+        if path.is_file() and path.stat().st_size == expected:
             return
         detail = completed.stderr.strip()[-300:]
         if attempt == attempts:
