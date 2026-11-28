@@ -197,6 +197,11 @@ FAST 行的括号数值来自“空稀疏 → 回退 BA”的降级路径（`gau
 
 ## 6. 未评估与限制
 
+- `ba_ratio` 豁免（几何峰值降到基线 0.90 以下即可放宽耗时门禁）依赖同一设备级采样
+  （`resources.phase_gpu.geometry.peak_owned_mib`，`delivery_area` 基线记 28,018 MiB），
+  在共享卡上比值恒 ≈1，该豁免实际不会生效；候选的耗时门禁因此等价于
+  `total_seconds` 比值 ≤0.85/0.90。已在真实记录上验证门禁行为：把 FAST 记录当候选得到
+  `candidate_unusable`，与 §3.1 的“FAST 无可用基线”一致。
 - 显存口径：supervisor 的 `peak_owned_gpu_mib_sampled` 在本机是**设备级**占用
   （`delivery_area` 两条 80 帧试次分别记录 36,538 / 28,018 MiB，而训练器自报
   `peak_vram_mb` 为 1,250 / 1,937 MiB），不能当作单试次显存。门禁与汇总改用训练器的
