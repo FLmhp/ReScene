@@ -314,7 +314,11 @@ def plan_candidates(seed: int = 42) -> Path:
         size = settings["size"]
         for scene in settings["scenes"]:
             name = candidate_id(scene, route, size)
-            matching = prepare_matching_db(scene, size) if route == "quality-global" else None
+            try:
+                matching = prepare_matching_db(scene, size) if route == "quality-global" else None
+            except (FileNotFoundError, ValueError) as error:
+                print(json.dumps({"candidate": route, "scene": scene, "skipped": str(error)}), flush=True)
+                continue
             spec = build_spec(
                 scene,
                 profile,
