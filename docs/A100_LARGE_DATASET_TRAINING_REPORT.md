@@ -48,7 +48,10 @@
 传输实测（会话内）：工作站→A100 上行约 5–30 KB/s，`eth3d.ethz.ch` 单连接约 11 KB/s，
 16 路 Range 并发约 200–270 KB/s（主下载持续约 55–140 KB/s，服务端限速波动大）；为缩短
 staging 等待，另起第二个 16 路下载器并行预取 playground / forest 的 undistorted 归档，
-完成后原子移动到 `archives/`，主下载器遇到已存在的完整文件会记 `cached`。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
+完成后原子移动到 `archives/`，主下载器遇到已存在的完整文件会记 `cached`。主下载进程在 22:01 起跑后曾静默退出（日志仅剩首行，无 traceback），部分归档已落地；
+随后改为 `fetch_loop.sh` 守护重试（每次退避 20 s、已完成的归档直接跳过、`.parts` 断点续传），
+delivery_area / playground / forest 三条关键归档由两个 24 路实例并行拉取，完成即原子移入
+`archives/`。因此放弃上传 785 MB 预打包子集，改为在 A100 上用
 `scripts/a100_fetch_eth3d.py` 并发下载并校验原始归档，再用
 `scripts/a100_stage_data.py` 解压并调用 `scripts/freeze_manyview.py --eth3d-rig` 生成
 80/160/250 子集。子集因此在 A100 上重新冻结，`source_sha256` 以现场
