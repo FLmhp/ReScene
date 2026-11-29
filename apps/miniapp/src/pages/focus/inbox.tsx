@@ -1,5 +1,5 @@
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
-import { ANNOUNCEMENT_LEVEL_LABELS, NOTIFICATION_KIND_LABELS, type AppNotification, type NotificationKind } from "@rescene/schemas";
+import { ANNOUNCEMENT_LEVEL_LABELS, NOTIFICATION_KIND_LABELS, formatDateTime, type AppNotification, type NotificationKind } from "@rescene/schemas";
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -183,7 +183,7 @@ export function NotificationInbox() {
             {!item.read_at ? <Text className="muted">未读</Text> : null}
           </View>
           <Text className="muted">{metaText(item)}</Text>
-          <Text className="muted">{item.created_at}</Text>
+          <Text className="muted">{formatDateTime(item.created_at)}</Text>
         </View>
       ))}
       {nextOffset !== null && !loading && !marking ? (
@@ -219,7 +219,7 @@ function DetailView({
       <Text className="label">{item.title}</Text>
       <Text className="muted">{metaText(item)}</Text>
       <Text>{item.body || ""}</Text>
-      <Text className="muted">{item.created_at}</Text>
+      <Text className="muted">{formatDateTime(item.created_at)}</Text>
       {error ? <Text className="error">{error}</Text> : null}
       {!item.read_at ? (
         <Button className="button" loading={marking} onClick={onMark}>

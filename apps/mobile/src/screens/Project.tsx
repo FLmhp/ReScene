@@ -1,5 +1,5 @@
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
-import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
+import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, formatDateTime, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
 import type { Asset, MemberRole, Profile, ProjectSection, ProjectWorkspace, ProjectMember } from "@rescene/schemas";
 import * as DocumentPicker from "expo-document-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -487,7 +487,7 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
               <Text style={textStyles.body}>{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
               <Text style={job.status === "FAILED" ? textStyles.error : styles.link}>{JOB_STATUS_LABELS[job.status]}</Text>
             </View>
-            <Text style={textStyles.muted}>{new Date(job.created_at).toLocaleString()}</Text>
+            <Text style={textStyles.muted}>{formatDateTime(job.created_at)}</Text>
           </Pressable>)}
           {pageControls("jobs", jobPages, detail.nextJobCursor)}
         </Card> : null}

@@ -1,5 +1,5 @@
 import { explainError } from "@rescene/api-client";
-import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, jobErrorHint, queuedJobHint, stageLabel } from "@rescene/schemas";
+import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Image, Linking, Share, View } from "react-native";
@@ -278,7 +278,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
           <Text selectable style={textStyles.muted}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
         </> : null}
         {job?.status === "QUEUED" ? <Text style={textStyles.muted}>{queuedJobHint(online)}</Text> : null}
-        {job?.error_message || job?.error_code ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || job.error_message || job.error_code}</Text> : null}
+        {job?.status === "FAILED" && (job.error_message || job.error_code) ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || job.error_message || job.error_code}</Text> : null}
         {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => Alert.alert("取消任务", "确定取消此任务？", [{ text: "返回", style: "cancel" }, { text: "取消任务", style: "destructive", onPress: () => void action(async () => setJob(await client.cancelJob(job.id))) }])} /> : null}
         {writer && job?.error_code === "INVALID_INPUT" ? <Button label="更换素材" disabled={busy} onPress={() => void action(async () => onReplaceAssets(await client.getProjectSummary(job.project_id)))} /> : null}
         {writer && job && canRetryJob(job) ? <Button label="重试任务" disabled={busy} onPress={() => void action(async () => {
@@ -322,7 +322,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
           style={{ width: 160, height: 160, backgroundColor: "#fff", borderRadius: 8, marginTop: 12 }}
         /> : null}
         {shares.map((share) => <View key={share.id} style={{ paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderBottomColor: theme.divider }}>
-          <Text style={textStyles.muted}>{share.revoked_at ? "已撤销" : "有效或等待到期"} · 到期：{share.expires_at ? new Date(share.expires_at).toLocaleString() : "无期限"}</Text>
+          <Text style={textStyles.muted}>{share.revoked_at ? "已撤销" : "有效或等待到期"} · 到期：{formatDateTime(share.expires_at) || "无期限"}</Text>
           {!share.revoked_at ? <Button label="撤销分享" disabled={busy} tone="ghost" onPress={() => Alert.alert("撤销分享", "撤销后链接将立即失效。", [{ text: "返回", style: "cancel" }, { text: "撤销", style: "destructive", onPress: () => void action(async () => { await client.revokeShare(share.id); setShares(await client.listShares(job.reconstruction_id!)); if (shareToken) setShareToken(""); }) }])} /> : null}
         </View>)}
       </Card> : null}
@@ -345,7 +345,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         {!logError && logs.length === 0 ? <Text style={textStyles.muted}>{!logReady ? "正在加载运行日志…" : jobStatus && ACTIVE[jobStatus] ? "等待 Worker 输出…" : "暂无运行日志。"}</Text> : logs.map((row) => {
           const attemptText = row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`;
           return (
-            <Text key={row.id} selectable style={LOG_TEXT}>{new Date(row.created_at).toLocaleTimeString()} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</Text>
+            <Text key={row.id} selectable style={LOG_TEXT}>{formatDateTime(row.created_at)} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</Text>
           );
         })}
         {hasEarlier ? <Button disabled={earlierBusy} label="加载更早" tone="ghost" onPress={() => void loadEarlier()} /> : null}

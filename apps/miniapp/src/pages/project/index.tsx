@@ -1,7 +1,7 @@
 import { Screen, WorkspaceEntry } from "../../screen";
 import { AssetThumbnail } from "../../asset-thumbnail";
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
-import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
+import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, formatDateTime, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
 import type { Asset, Job, Profile, ProjectSection, ProjectWorkspace, WorkerStatus } from "@rescene/schemas";
 import { isQueuedMediaMissing, MediaPreflightError, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, type QueueOwner } from "@rescene/uploader";
 import { Button, Text, View } from "@tarojs/components";
@@ -414,7 +414,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     {detail && section !== "materials" ? <View id="jobs-list">
       <Text className="section-heading">{section === "tasks" ? "任务" : "结果"}</Text>
       {section === "results" ? <Text className="muted">结果按任务页显示。</Text> : null}
-      {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title} · {JOB_STATUS_LABELS[item.status]}</Text><Text className="muted">{new Date(item.created_at).toLocaleString()} · {item.id.slice(0, 8)}</Text></Button>)}
+      {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title} · {JOB_STATUS_LABELS[item.status]}</Text><Text className="muted">{formatDateTime(item.created_at)} · {item.id.slice(0, 8)}</Text></Button>)}
       {!displayedJobs.length ? <View><Text className="muted">{section === "results" ? "本页暂无重建结果" : "本页暂无任务"}</Text>{section === "results" ? <Button className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}</View> : null}
       {pageControls("jobs", detail.nextJobCursor)}
     </View> : null}
