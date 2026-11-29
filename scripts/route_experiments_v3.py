@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 from rescene.backends import BackendError
-from rescene.config import ProfileConfig, profile_config
+from rescene.config import ProfileConfig, fast_geometry_config, profile_config
 from rescene.metrics import final_ply_path
 from rescene.pipeline import run_pipeline
 from rescene.preprocess import discover_images, preprocess_input, sha256_file, source_id
@@ -47,7 +47,13 @@ def validation_sources(scene: Path, rule: dict[str, object] | None) -> set[str] 
 
 
 def trial_config(spec: dict) -> ProfileConfig:
-    config = profile_config(spec["profile"])
+    profile = spec["profile"]
+    if "fast_geometry_backend" in spec and str(profile).lower() != "fast":
+        raise ValueError("fast_geometry_backend is only supported by the FAST profile")
+    if str(profile).lower() == "fast":
+        config = fast_geometry_config(spec.get("fast_geometry_backend", "vggt"))
+    else:
+        config = profile_config(profile)
     overrides = dict(spec.get("overrides", {}))
     if "steps" in spec:
         overrides["gsplat_steps"] = spec["steps"]

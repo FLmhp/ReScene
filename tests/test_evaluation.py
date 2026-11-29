@@ -1,5 +1,6 @@
 import json
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -16,6 +17,7 @@ from rescene.evaluation import (
     pose_errors,
     similarity_alignment,
 )
+from scripts import evaluate_large_study as study
 
 
 def test_similarity_alignment_recovers_transform() -> None:
@@ -252,3 +254,336 @@ def test_evaluation_rejects_missing_coordinate_metadata(tmp_path: Path) -> None:
     run_dir = _run_dir_with_cloud(tmp_path)
     with pytest.raises(FileNotFoundError, match="Coordinate frame metadata"):
         artifact_to_colmap(run_dir, run_dir / "dense" / "fused.ply")
+
+
+def _rotation_matrix(axis: tuple[float, float, float], angle: float) -> np.ndarray:
+    vector = np.asarray(axis, dtype=np.float64)
+    vector /= np.linalg.norm(vector)
+    x, y, z = vector
+    cosine, sine = np.cos(angle), np.sin(angle)
+    complement = 1 - cosine
+    return np.asarray(
+        [
+            [cosine + x * x * complement, x * y * complement - z * sine, x * z * complement + y * sine],
+            [y * x * complement + z * sine, cosine + y * y * complement, y * z * complement - x * sine],
+            [z * x * complement - y * sine, z * y * complement + x * sine, cosine + z * z * complement],
+        ]
+    )
+
+
+def _reference_poses(names: list[str]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    centers = np.asarray([[0.0, 0, 0], [2, 0, 0], [0, 3, 0], [1, 1, 1.5]])
+    axes = [(1.0, 0, 0), (0, 1.0, 0), (0, 0, 1.0), (1.0, 1.0, 0)]
+    angles = (0.2, -0.5, 0.8, 0.3)
+    return {name: (centers[index], _rotation_matrix(axes[index], angles[index])) for index, name in enumerate(names)}
+
+
+def _mapping_fixture(tmp_path: Path) -> SimpleNamespace:
+    scene = "delivery_area"
+    sources: list[str] = []
+    origins: dict[str, dict[str, object]] = {}
+    for index in range(4):
+        source = f"{index:020d}_cam{index % 2:02d}.png"
+        sources.append(source)
+        origins[source] = {
+            "camera": index % 2,
+            "timestamp_ns": index,
+            "path": f"images_rig_cam{index % 2:02d}_undistorted/{index:020d}.png",
+        }
+    frozen_root = tmp_path / "frozen"
+    frozen_scene = frozen_root / scene
+    frozen_scene.mkdir(parents=True)
+    subset = {
+        "frame_limit": len(sources),
+        "selected_sources": sources,
+        "validation": {"sources": [0, 1]},
+    }
+    (frozen_scene / "frozen.json").write_text(
+        json.dumps({"subsets": {str(len(sources)): subset}, "selected_source_origins": origins}),
+        encoding="utf-8",
+    )
+    reference = tmp_path / "reference"
+    model = reference / scene / "rig_calibration_undistorted"
+    model.mkdir(parents=True)
+    (model / "cameras.txt").write_text("", encoding="utf-8")
+    lines = ["# Synthetic ETH3D reference model"]
+    for image_id, source in enumerate(sources, start=1):
+        lines.append(f"{image_id} 1 0 0 0 0 0 0 1 {origins[source]['path']}")
+        lines.append("")
+    (model / "images.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    run = tmp_path / "run"
+    (run / "sparse").mkdir(parents=True)
+    image_to_source = {f"{index:08d}.png": source for index, source in enumerate(sources)}
+    for name in ("photometric_selection.json", "photometric_split.json"):
+        (run / name).write_text(json.dumps({"image_to_source_id": image_to_source}), encoding="utf-8")
+    (run / "metrics.json").write_text("{}", encoding="utf-8")
+    pose_names = [str(origins[source]["path"]) for source in sources]
+    return SimpleNamespace(
+        scene=scene,
+        sources=sources,
+        origins=origins,
+        frozen_root=frozen_root,
+        reference=reference,
+        model=model,
+        run=run,
+        image_to_source=image_to_source,
+        poses=_reference_poses(pose_names),
+    )
+
+
+def _frozen_path(fixture: SimpleNamespace) -> Path:
+    return fixture.frozen_root / fixture.scene / "frozen.json"
+
+
+def _fake_reconstruction(images: dict[str, tuple[np.ndarray, np.ndarray]]) -> SimpleNamespace:
+    def image(name: str, center: np.ndarray, rotation: np.ndarray) -> SimpleNamespace:
+        return SimpleNamespace(
+            name=name,
+            projection_center=lambda center=center: np.asarray(center, dtype=np.float64),
+            cam_from_world=lambda rotation=rotation: SimpleNamespace(
+                rotation=SimpleNamespace(matrix=lambda rotation=rotation: np.asarray(rotation, dtype=np.float64))
+            ),
+        )
+
+    return SimpleNamespace(images={index: image(name, *pose) for index, (name, pose) in enumerate(images.items())})
+
+
+def _install_reconstructions(
+    monkeypatch: pytest.MonkeyPatch,
+    fixture: SimpleNamespace,
+    predicted: dict[str, tuple[np.ndarray, np.ndarray]],
+) -> None:
+    def reconstruction(path: Path) -> SimpleNamespace:
+        if Path(path) == fixture.model:
+            return _fake_reconstruction(fixture.poses)
+        if Path(path) == fixture.run / "sparse":
+            return _fake_reconstruction(predicted)
+        raise AssertionError(f"Unexpected reconstruction path: {path}")
+
+    monkeypatch.setitem(sys.modules, "pycolmap", SimpleNamespace(Reconstruction=reconstruction))
+
+
+def test_source_map_uses_only_the_matching_frozen_subset(tmp_path: Path) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    frozen = json.loads(_frozen_path(fixture).read_text(encoding="utf-8"))
+    frozen["selected_source_origins"]["99999999999999999999_cam09.png"] = {
+        "camera": 9,
+        "timestamp_ns": 999,
+        "path": "images_rig_cam09_undistorted/99999999999999999999.png",
+    }
+    _frozen_path(fixture).write_text(json.dumps(frozen), encoding="utf-8")
+
+    mapping = study.source_map(
+        fixture.frozen_root,
+        fixture.scene,
+        run_dir=fixture.run,
+        reference_model_dir=fixture.model,
+    )
+
+    assert mapping == {source: fixture.origins[source]["path"] for source in fixture.sources}
+    assert set(mapping.values()) <= set(fixture.poses)
+
+
+def test_source_map_without_a_run_maps_all_frozen_origins(tmp_path: Path) -> None:
+    fixture = _mapping_fixture(tmp_path)
+
+    mapping = study.source_map(fixture.frozen_root, fixture.scene)
+
+    assert mapping == {source: fixture.origins[source]["path"] for source in fixture.sources}
+
+
+@pytest.mark.parametrize(
+    ("mutate", "message"),
+    [
+        (
+            lambda frozen, fixture: frozen["selected_source_origins"].pop(fixture.sources[-1]),
+            "missing source",
+        ),
+        (
+            lambda frozen, fixture: frozen["selected_source_origins"][fixture.sources[1]].update(
+                path=frozen["selected_source_origins"][fixture.sources[0]]["path"]
+            ),
+            "duplicate reference image",
+        ),
+        (
+            lambda frozen, fixture: frozen["selected_source_origins"][fixture.sources[0]].update(
+                path="images_rig_cam00_undistorted/missing.png"
+            ),
+            "miss reference model images",
+        ),
+        (
+            lambda frozen, fixture: frozen["subsets"][str(len(fixture.sources))].update(frame_limit=99),
+            "inconsistent frame limit",
+        ),
+        (
+            lambda frozen, fixture: frozen["selected_source_origins"][fixture.sources[0]].update(
+                path="../outside.png"
+            ),
+            "escapes the frozen scene",
+        ),
+    ],
+)
+def test_source_map_rejects_incomplete_or_non_injective_mappings(
+    tmp_path: Path, mutate: Callable[[dict, SimpleNamespace], None], message: str
+) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    frozen = json.loads(_frozen_path(fixture).read_text(encoding="utf-8"))
+    mutate(frozen, fixture)
+    _frozen_path(fixture).write_text(json.dumps(frozen), encoding="utf-8")
+
+    with pytest.raises(ValueError, match=message):
+        study.source_map(
+            fixture.frozen_root,
+            fixture.scene,
+            run_dir=fixture.run,
+            reference_model_dir=fixture.model,
+        )
+
+
+def test_source_map_rejects_a_run_outside_the_frozen_subsets(tmp_path: Path) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    split_path = fixture.run / "photometric_selection.json"
+    split = json.loads(split_path.read_text(encoding="utf-8"))
+    split["image_to_source_id"]["extra.png"] = "extra-source"
+    split_path.write_text(json.dumps(split), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="do not match any frozen"):
+        study.source_map(
+            fixture.frozen_root,
+            fixture.scene,
+            run_dir=fixture.run,
+            reference_model_dir=fixture.model,
+        )
+
+
+def test_source_map_rejects_registered_sources_outside_the_frozen_selection(tmp_path: Path) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    split_path = fixture.run / "photometric_split.json"
+    split = json.loads(split_path.read_text(encoding="utf-8"))
+    split["image_to_source_id"]["extra.png"] = "extra-source"
+    split_path.write_text(json.dumps(split), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="source mapping is incomplete"):
+        study.source_map(
+            fixture.frozen_root,
+            fixture.scene,
+            run_dir=fixture.run,
+            reference_model_dir=fixture.model,
+        )
+
+
+def test_evaluate_fails_closed_before_official_scoring(tmp_path: Path) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    frozen = json.loads(_frozen_path(fixture).read_text(encoding="utf-8"))
+    frozen["selected_source_origins"].pop(fixture.sources[-1])
+    _frozen_path(fixture).write_text(json.dumps(frozen), encoding="utf-8")
+    ground_truth = fixture.reference / fixture.scene / "rig_scan_eval" / "scan_alignment.mlp"
+    ground_truth.parent.mkdir(parents=True)
+    ground_truth.write_text("<MeshLabProject/>", encoding="utf-8")
+
+    record = study.evaluate(
+        fixture.run,
+        fixture.reference,
+        fixture.frozen_root,
+        tmp_path / "evaluator",
+        threshold=0.02,
+        pose_only=False,
+        scene=fixture.scene,
+    )
+
+    assert record["available"] is False
+    assert "missing source" in str(record["reason"])
+    assert "point_fscore" not in record
+
+
+def test_evaluate_uses_the_validated_frozen_mapping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    mapping = study.source_map(
+        fixture.frozen_root,
+        fixture.scene,
+        run_dir=fixture.run,
+        reference_model_dir=fixture.model,
+    )
+    ground_truth = fixture.reference / fixture.scene / "rig_scan_eval" / "scan_alignment.mlp"
+    ground_truth.parent.mkdir(parents=True)
+    ground_truth.write_text("<MeshLabProject/>", encoding="utf-8")
+    predicted = {image: fixture.poses[mapping[source]] for image, source in fixture.image_to_source.items()}
+    _install_reconstructions(monkeypatch, fixture, predicted)
+
+    record = study.evaluate(
+        fixture.run,
+        fixture.reference,
+        fixture.frozen_root,
+        tmp_path / "unused-evaluator",
+        threshold=0.02,
+        pose_only=True,
+        scene=fixture.scene,
+    )
+
+    assert record["available"] is True
+    assert record["frozen_source_count"] == len(fixture.sources)
+    assert record["posed"]["evaluation_registered_images"] == len(fixture.sources)
+    assert record["posed"]["pose_ate"] < 1e-9
+    assert record["point_metric_method"] == "pose_only"
+
+
+def test_reference_to_reference_pose_control_uses_frozen_mapping(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    mapping = study.source_map(
+        fixture.frozen_root,
+        fixture.scene,
+        run_dir=fixture.run,
+        reference_model_dir=fixture.model,
+    )
+    predicted = {image: fixture.poses[mapping[source]] for image, source in fixture.image_to_source.items()}
+
+    _install_reconstructions(monkeypatch, fixture, predicted)
+
+    metrics = evaluate_run(
+        fixture.run,
+        fixture.model,
+        None,
+        0.02,
+        None,
+        source_to_reference=mapping,
+    )
+
+    assert metrics["evaluation_registered_images"] == len(fixture.sources)
+    assert metrics["pose_ate"] < 1e-9
+    assert metrics["pose_rotation_error"] < 1e-5
+
+
+def test_known_sim3_pose_control_uses_frozen_mapping(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixture = _mapping_fixture(tmp_path)
+    mapping = study.source_map(
+        fixture.frozen_root,
+        fixture.scene,
+        run_dir=fixture.run,
+        reference_model_dir=fixture.model,
+    )
+    scale = 1.7
+    rotation = _rotation_matrix((1.0, 2.0, -1.0), 0.7)
+    translation = np.asarray([4.0, -2.0, 7.0])
+    predicted = {}
+    for image, source in fixture.image_to_source.items():
+        center, camera_rotation = fixture.poses[mapping[source]]
+        predicted[image] = (scale * (center @ rotation.T) + translation, camera_rotation @ rotation.T)
+
+    _install_reconstructions(monkeypatch, fixture, predicted)
+
+    metrics = evaluate_run(
+        fixture.run,
+        fixture.model,
+        None,
+        0.02,
+        None,
+        source_to_reference=mapping,
+    )
+
+    assert not np.allclose(rotation, np.eye(3))
+    assert scale != 1.0
+    assert metrics["evaluation_registered_images"] == len(fixture.sources)
+    assert metrics["pose_ate"] < 1e-9
+    assert metrics["pose_rotation_error"] < 1e-5

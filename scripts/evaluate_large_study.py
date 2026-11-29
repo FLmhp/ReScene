@@ -2,8 +2,11 @@
 
 Each run is aligned to the scene's `rig_calibration_undistorted` COLMAP model and,
 unless `--pose-only` is given, compared against `rig_scan_eval/scan_alignment.mlp`
-with the official multi-view evaluation binary. Evidence lands in
-`<run>/evaluation/official.json` and is persisted into `metrics.json`.
+with the official multi-view evaluation binary. The frozen source-to-reference
+mapping must be complete and injective before scoring; an incomplete or
+ambiguous mapping marks the run unavailable instead of scoring a subset.
+Evidence lands in `<run>/evaluation/official.json` and is persisted into
+`metrics.json`.
 
 Usage:
   scripts/evaluate_large_study.py --run <run dir> --reference /home/loch/rescene-data/eth3d/reference \
@@ -19,7 +22,7 @@ import json
 import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 MODEL_FILES = ("cameras.txt", "images.txt", "points3D.txt")
 
@@ -63,20 +66,181 @@ def model_digest(directory: Path) -> dict[str, object]:
     return {"files": files, "combined_sha256": combined}
 
 
-def source_map(frozen_root: Path, scene: str) -> dict[str, str]:
-    """Map frozen source IDs to the reference image names in `images.txt`."""
+def _origin_path(origin: object, scene: str, source: str) -> str:
+    """Return the scene-relative reference image path for one frozen source."""
+    if not isinstance(origin, dict):
+        raise ValueError(f"Invalid source origin for {scene}/{source}")
+    relative = origin.get("path")
+    if not isinstance(relative, str) or not relative.strip():
+        raise ValueError(f"Invalid source origin for {scene}/{source}")
+    path = PurePosixPath(relative.strip())
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        raise ValueError(f"Source origin escapes the frozen scene for {scene}/{source}: {relative}")
+    return path.as_posix()
+
+
+def _read_reference_image_names(model: Path) -> set[str]:
+    """Return the image names recorded by a COLMAP reference model."""
+    text = model / "images.txt"
+    if text.is_file():
+        names: set[str] = set()
+        lines = text.read_text(encoding="utf-8").splitlines()
+        index = 0
+        while index < len(lines):
+            line = lines[index].strip()
+            index += 1
+            if not line or line.startswith("#"):
+                continue
+            fields = line.split(maxsplit=9)
+            if len(fields) != 10 or not fields[9].strip():
+                raise ValueError(f"Invalid COLMAP images.txt record: {line}")
+            name = fields[9].strip()
+            if name in names:
+                raise ValueError(f"Duplicate reference image name: {name}")
+            names.add(name)
+            # Every image record is followed by its 2D observation line.
+            index += 1
+        if not names:
+            raise ValueError(f"Reference COLMAP model has no images: {model}")
+        return names
+    binary = model / "images.bin"
+    if binary.is_file():
+        try:
+            import pycolmap
+        except ImportError as error:
+            raise ValueError(f"Reading a binary reference model requires pycolmap: {model}") from error
+        names = {image.name for image in pycolmap.Reconstruction(model).images.values()}
+        if not names:
+            raise ValueError(f"Reference COLMAP model has no images: {model}")
+        return names
+    raise FileNotFoundError(f"No reference image list in COLMAP model: {model}")
+
+
+def _run_source_ids(run_dir: Path) -> set[str]:
+    """Return the frozen source IDs selected by one study run."""
+    for name in ("photometric_selection.json", "photometric_split.json"):
+        path = run_dir / name
+        if not path.is_file():
+            continue
+        data = read_json(path)
+        mapping = data.get("image_to_source_id") if isinstance(data, dict) else None
+        if (
+            not isinstance(mapping, dict)
+            or not mapping
+            or any(
+                not isinstance(image, str)
+                or not image
+                or not isinstance(source, str)
+                or not source
+                for image, source in mapping.items()
+            )
+            or len(set(mapping.values())) != len(mapping)
+        ):
+            raise ValueError(f"Invalid source identity mapping in {path}")
+        return set(mapping.values())
+    raise FileNotFoundError(f"Run has no photometric selection for source mapping: {run_dir}")
+
+
+def _require_registered_sources_mapped(run_dir: Path, mapped: set[str]) -> None:
+    """Reject a run whose registered images use sources outside the frozen map."""
+    path = run_dir / "photometric_split.json"
+    if not path.is_file():
+        return
+    data = read_json(path)
+    mapping = data.get("image_to_source_id") if isinstance(data, dict) else None
+    if not isinstance(mapping, dict) or not mapping:
+        raise ValueError(f"Invalid source identity mapping in {path}")
+    missing = sorted(set(mapping.values()) - mapped)
+    if missing:
+        raise ValueError(f"Run source mapping is incomplete for {path}: {missing}")
+
+
+def _frozen_subset(frozen: dict, source_ids: set[str], scene: str) -> dict:
+    """Return the frozen subset whose selected sources exactly match a run."""
+    subsets = frozen.get("subsets")
+    if not isinstance(subsets, dict) or not subsets:
+        raise ValueError(f"frozen.json has no subsets for {scene}")
+    matches: list[dict] = []
+    for size, entry in subsets.items():
+        if not isinstance(entry, dict):
+            raise ValueError(f"Invalid frozen subset {scene}/{size}")
+        selected = entry.get("selected_sources")
+        if (
+            not isinstance(selected, list)
+            or not selected
+            or any(not isinstance(source, str) or not source for source in selected)
+            or len(set(selected)) != len(selected)
+        ):
+            raise ValueError(f"Invalid selected_sources for frozen subset {scene}/{size}")
+        frame_limit = entry.get("frame_limit")
+        if type(frame_limit) is not int or str(frame_limit) != str(size) or frame_limit != len(selected):
+            raise ValueError(f"Frozen subset {scene}/{size} has an inconsistent frame limit")
+        validation = entry.get("validation")
+        if validation is not None:
+            indexes = validation.get("sources") if isinstance(validation, dict) else None
+            if (
+                not isinstance(indexes, list)
+                or any(type(index) is not int for index in indexes)
+                or len(set(indexes)) != len(indexes)
+                or any(not 0 <= index < len(selected) for index in indexes)
+            ):
+                raise ValueError(f"Frozen subset {scene}/{size} has invalid validation source indexes")
+        if set(selected) == source_ids:
+            matches.append(entry)
+    if not matches:
+        raise ValueError(f"Run sources do not match any frozen {scene} subset")
+    if len(matches) > 1:
+        raise ValueError(f"Run sources match multiple frozen {scene} subsets")
+    return matches[0]
+
+
+def source_map(
+    frozen_root: Path,
+    scene: str,
+    *,
+    run_dir: Path | None = None,
+    reference_model_dir: Path | None = None,
+) -> dict[str, str]:
+    """Map frozen source IDs to distinct reference image names.
+
+    With ``run_dir``, only the frozen subset whose selected sources match the run
+    is mapped. ``reference_model_dir`` additionally requires every mapped name to
+    exist in the reference COLMAP model.
+    """
     path = frozen_root / scene / "frozen.json"
     if not path.is_file():
         raise FileNotFoundError(f"No frozen subset metadata for {scene}: {path}")
-    origins = read_json(path).get("selected_source_origins")
+    frozen = read_json(path)
+    if not isinstance(frozen, dict):
+        raise ValueError(f"Invalid frozen metadata for {scene}: {path}")
+    origins = frozen.get("selected_source_origins")
     if not isinstance(origins, dict) or not origins:
         raise ValueError(f"frozen.json has no selected_source_origins for {scene}")
-    mapping = {}
-    for source, origin in origins.items():
-        relative = origin.get("path") if isinstance(origin, dict) else None
-        if not isinstance(relative, str) or not relative:
-            raise ValueError(f"Invalid source origin for {scene}/{source}")
-        mapping[str(source)] = relative
+    if run_dir is not None:
+        selected = set(_frozen_subset(frozen, _run_source_ids(run_dir), scene)["selected_sources"])
+    else:
+        selected = set(origins)
+    mapping: dict[str, str] = {}
+    targets: dict[str, str] = {}
+    for source in sorted(selected):
+        origin = origins.get(source)
+        if origin is None:
+            raise ValueError(f"frozen selected_source_origins is missing source {scene}/{source}")
+        target = _origin_path(origin, scene, source)
+        if target in targets:
+            raise ValueError(
+                f"Frozen sources map to duplicate reference image for {scene}: "
+                f"{target} ({targets[target]}, {source})"
+            )
+        targets[target] = source
+        mapping[source] = target
+    if run_dir is not None:
+        _require_registered_sources_mapped(run_dir, set(mapping))
+    if reference_model_dir is not None:
+        reference_images = _read_reference_image_names(Path(reference_model_dir))
+        missing = sorted(set(mapping.values()) - reference_images)
+        if missing:
+            raise ValueError(f"Frozen source origins miss reference model images for {scene}: {missing}")
     return mapping
 
 
@@ -111,10 +275,11 @@ def evaluate(
         ground_truth = reference / scene_id / "rig_scan_eval" / "scan_alignment.mlp"
         if not ground_truth.is_file():
             raise FileNotFoundError(f"No ground truth scan alignment for {scene_id}: {ground_truth}")
-        mapping = source_map(frozen_root, scene_id)
-    except (OSError, ValueError) as error:
+        mapping = source_map(frozen_root, scene_id, run_dir=run, reference_model_dir=model)
+    except (OSError, ValueError, RuntimeError) as error:
         record["reason"] = f"reference assets unavailable: {error}"
         return record
+    record["frozen_source_count"] = len(mapping)
     record["reference_model"] = str(model)
     record["reference_model_digest"] = model_digest(model)
     record["ground_truth_mlp"] = str(ground_truth)
