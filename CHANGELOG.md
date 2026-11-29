@@ -1,5 +1,12 @@
 # 更新记录
 
+## 0.7.1 - 2026-11-29
+
+- 位姿评测的相似变换改用相机朝向求旋转：轨迹接近静止时中心点对旋转欠定，连续窗口的旋转误差由 101.24°/24.54° 降至 1.83°/1.42°。该修正会改变任务指标中的旋转误差，不改变几何或渲染结果。
+- Worker 新增受保护的 FAST 几何路由 `RESCENE_FAST_GEOMETRY_ROLLOUT`：默认 `vggt`；`colmap` 或 `canary:<job-id>[,<job-id>…]` 仅用于受控灰度。恢复任务沿用 checkpoint 记录的路线，`metrics.json` 记录 `geometry_route`；COLMAP FAST 在空稀疏点直接失败，不再回退到 VGGT。非法值会让 Worker 在领取任务前退出；生产默认路线不变。
+- 双 GPU FAST 研究与训练优化复核归档：新增 `docs/DUAL_GPU_ROUTE_STUDY.md` §1–§13、`docs/VGGT_TRAINING_OPTIMIZATION_REPORT.md` 与 `artifacts/experiments/dual-gpu-2026-11/` 证据快照（含 SHA-256 清单）。路线比选与训练优化均未晋级，`fast-vggt-v1` 保持默认。
+- 新增连续窗口 fixture、MV 过滤几何、4090 队列与训练优化门禁等实验脚本；Web、桌面、Android、小程序与 Viewer 无功能变更。
+
 ## 0.7.0 - 2026-11-28
 
 - 支持可选用户名、私有头像和账户邮箱验证；迁移 `0012` 保留旧邮箱登录、会话和项目数据。
