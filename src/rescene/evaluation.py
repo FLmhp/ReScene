@@ -39,8 +39,39 @@ def _require_spatial_span(centered: np.ndarray, side: str) -> None:
         raise ValueError(f"{side} camera positions do not span two independent directions")
 
 
-def similarity_alignment(source: np.ndarray, target: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]:
-    """Return the least-squares similarity transform from source to target."""
+def _rotation_mean(predicted_rotations: np.ndarray, target_rotations: np.ndarray) -> np.ndarray:
+    """Return the rotation that best maps predicted orientations onto reference ones."""
+    stacked = np.einsum("nji,njk->ik", target_rotations, predicted_rotations)
+    left, _, right = np.linalg.svd(stacked)
+    rotation = left @ right
+    if np.linalg.det(rotation) < 0:
+        left[:, -1] *= -1
+        rotation = left @ right
+    return rotation
+
+
+def _validate_rotations(rotations: tuple[np.ndarray, np.ndarray], count: int) -> tuple[np.ndarray, np.ndarray]:
+    predicted, target = (np.asarray(value, dtype=np.float64) for value in rotations)
+    for side, value in (("Predicted", predicted), ("Reference", target)):
+        if value.shape != (count, 3, 3) or not np.all(np.isfinite(value)):
+            raise ValueError(f"{side} rotations must be finite 3x3 matrices for every correspondence")
+        if not np.allclose(value @ np.swapaxes(value, 1, 2), np.eye(3), atol=1e-5):
+            raise ValueError(f"{side} rotations must be orthonormal")
+    return predicted, target
+
+
+def similarity_alignment(
+    source: np.ndarray,
+    target: np.ndarray,
+    rotations: tuple[np.ndarray, np.ndarray] | None = None,
+) -> tuple[float, np.ndarray, np.ndarray]:
+    """Return the least-squares similarity transform from source to target.
+
+    Camera orientations resolve the rotation when they are supplied: a rig whose
+    camera centres barely move (a stationary capture) leaves the centre-only
+    rotation underdetermined, and the singular-vector branch then picks an
+    arbitrary symmetry.  The centre layout still supplies the scale.
+    """
     if source.shape != target.shape or source.ndim != 2 or source.shape[1] != 3 or len(source) < 3:
         raise ValueError("At least three paired 3D positions are required")
     source_mean = source.mean(axis=0)
@@ -49,15 +80,18 @@ def similarity_alignment(source: np.ndarray, target: np.ndarray) -> tuple[float,
     target_centered = target - target_mean
     _require_spatial_span(source_centered, "Predicted")
     _require_spatial_span(target_centered, "Reference")
-    covariance = target_centered.T @ source_centered / len(source)
-    left, singular, right = np.linalg.svd(covariance)
-    signs = np.ones(3)
-    signs[-1] = np.sign(np.linalg.det(left @ right))
-    rotation = left @ np.diag(signs) @ right
+    if rotations is None:
+        covariance = target_centered.T @ source_centered / len(source)
+        left, singular, right = np.linalg.svd(covariance)
+        signs = np.ones(3)
+        signs[-1] = np.sign(np.linalg.det(left @ right))
+        rotation = left @ np.diag(signs) @ right
+    else:
+        rotation = _rotation_mean(*_validate_rotations(rotations, len(source)))
     variance = np.sum(source_centered**2) / len(source)
     if variance <= np.finfo(float).eps:
         raise ValueError("Predicted camera positions are degenerate")
-    scale = float(np.sum(singular * signs) / variance)
+    scale = float(np.sum(target_centered * (source_centered @ rotation.T)) / (variance * len(source)))
     if not np.isfinite(scale) or scale <= 0:
         raise ValueError("Similarity scale must be positive and finite")
     translation = target_mean - scale * (rotation @ source_mean)
@@ -70,7 +104,9 @@ def pose_errors(
     predicted_rotations: np.ndarray,
     target_rotations: np.ndarray,
 ) -> tuple[float, float, tuple[float, np.ndarray, np.ndarray]]:
-    scale, rotation, translation = similarity_alignment(predicted_centers, target_centers)
+    scale, rotation, translation = similarity_alignment(
+        predicted_centers, target_centers, rotations=(predicted_rotations, target_rotations)
+    )
     aligned = scale * (predicted_centers @ rotation.T) + translation
     ate = float(np.sqrt(np.mean(np.sum((aligned - target_centers) ** 2, axis=1))))
     aligned_rotations = predicted_rotations @ rotation.T
@@ -243,6 +279,7 @@ def evaluate_run(
     official_evaluator: Path | None = None,
     *,
     reference_image_prefix: str = "",
+    source_to_reference: dict[str, str] | None = None,
     persist: bool = True,
 ) -> dict[str, object]:
     metrics_path = run_dir / "metrics.json"
@@ -279,10 +316,20 @@ def evaluate_run(
         predicted = pycolmap.Reconstruction(sparse)
         target = pycolmap.Reconstruction(ground_truth_sparse)
         target_images = {image.name: image for image in target.images.values()}
+        if source_to_reference is None:
+
+            def reference_name(source_id: str) -> str:
+                return reference_image_prefix + source_id
+
+        else:
+
+            def reference_name(source_id: str) -> str:
+                return source_to_reference.get(source_id, "")
+
         pairs = [
-            (image, target_images[reference_image_prefix + source_names[image.name]])
+            (image, target_images[reference_name(source_names[image.name])])
             for image in predicted.images.values()
-            if image.name in source_names and reference_image_prefix + source_names[image.name] in target_images
+            if image.name in source_names and reference_name(source_names[image.name]) in target_images
         ]
         if len(pairs) < 3:
             raise ValueError(f"Only {len(pairs)} camera poses match the reference model")

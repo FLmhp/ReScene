@@ -1,0 +1,4 @@
+{
+  "detail": "command failed (1); see /root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-100/logs/training.log",
+  "reason": "algorithm"
+}

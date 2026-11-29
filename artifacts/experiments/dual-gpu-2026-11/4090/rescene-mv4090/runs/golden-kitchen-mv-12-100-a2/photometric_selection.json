@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "train_source_ids": [
+    "02.png",
+    "04.png",
+    "06.png",
+    "12.png",
+    "15.png",
+    "18.png",
+    "19.png",
+    "22.png",
+    "23.png"
+  ],
+  "validation_source_ids": [
+    "00.png",
+    "08.png",
+    "24.png"
+  ],
+  "image_to_source_id": {
+    "000000.jpg": "00.png",
+    "000001.jpg": "02.png",
+    "000002.jpg": "04.png",
+    "000003.jpg": "06.png",
+    "000004.jpg": "08.png",
+    "000005.jpg": "12.png",
+    "000006.jpg": "15.png",
+    "000007.jpg": "18.png",
+    "000008.jpg": "19.png",
+    "000009.jpg": "22.png",
+    "000010.jpg": "23.png",
+    "000011.jpg": "24.png"
+  }
+}

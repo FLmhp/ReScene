@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "golden-kitchen",
+  "candidate_id": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+  "config_hash": "6cf0d8ea585f554dc16acfc31e5a62807c856429a6cee70cbb51df769e138595",
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "00.png",
+    "05.png",
+    "11.png"
+  ],
+  "validation_registered_frames": [
+    "00.png",
+    "05.png",
+    "11.png"
+  ],
+  "validation_frames_total": 3,
+  "validation_registered": 3,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.40063004245724954,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 12.012,
+  "total_seconds": 14.41,
+  "psnr": 13.876747131347656,
+  "ssim": 0.4487353463967641,
+  "lpips": 0.8943668007850647,
+  "gaussian_count": 433,
+  "peak_vram_mb": 118.8095703125,
+  "ply_bytes": 103662,
+  "spz_bytes": 7240,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 99,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 12.076177597045898,
+      "ssim": 0.44322624802589417,
+      "lpips": 0.991877555847168,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "05.png",
+      "image_name": "000005.jpg",
+      "psnr": 15.782437324523926,
+      "ssim": 0.4734525680541992,
+      "lpips": 0.803815484046936,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "11.png",
+      "image_name": "000011.jpg",
+      "psnr": 13.771626472473145,
+      "ssim": 0.429527223110199,
+      "lpips": 0.8874073624610901,
+      "scoring_height": 520,
+      "scoring_width": 779
+    }
+  ],
+  "timings": {
+    "preprocess": 0.369,
+    "geometry": 1.947,
+    "training": 12.012,
+    "export": 0.082,
+    "evaluation": 0.097
+  }
+}

@@ -16,6 +16,7 @@ from pathlib import Path
 
 METRICS = ("registration_rate", "reprojection_error", "psnr", "ssim", "lpips", "total_seconds", "peak_vram_mb")
 REQUIRED = {"metrics", "ply", "spz", "report", "manifest"}
+GEOMETRY_ROUTES = ("fast-vggt-v1", "fast-colmap-sparse-v1")
 
 
 class VerificationError(Exception):
@@ -103,13 +104,48 @@ def download_artifact(item: dict) -> bytes | None:
     return b"".join(chunks) if chunks is not None else None
 
 
-def verify_job(api_url: str, token: str | None, project_id: str, job_id: str, max_peak_vram_mb: float | None) -> dict:
+def verify_geometry_evidence(metrics: dict, expected_route: str) -> dict:
+    """Validate FAST route coverage in published metrics and return the evidence."""
+    route = metrics.get("geometry_route")
+    if route != expected_route:
+        raise VerificationError(f"metrics: geometry_route is {route!r}, expected {expected_route!r}")
+    if "degraded" not in metrics or metrics["degraded"] is not None:
+        raise VerificationError("metrics: degraded must be present and null")
+    step = metrics.get("photometric_step")
+    if isinstance(step, bool) or not isinstance(step, int) or step != 6999:
+        raise VerificationError("metrics: photometric_step must be 6999")
+    if metrics.get("photometric_split") != "val":
+        raise VerificationError("metrics: photometric_split must be 'val'")
+    rate = metrics.get("validation_registration_rate")
+    if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not math.isfinite(rate) or rate != 1.0:
+        raise VerificationError("metrics: validation_registration_rate must be 1.0")
+    return {
+        "degraded": metrics["degraded"],
+        "photometric_step": step,
+        "photometric_split": metrics["photometric_split"],
+        "validation_registration_rate": rate,
+    }
+
+
+def verify_job(
+    api_url: str,
+    token: str | None,
+    project_id: str,
+    job_id: str,
+    max_peak_vram_mb: float | None,
+    *,
+    expect_geometry_route: str | None = None,
+) -> dict:
     """Verify a job, its manifests, all artifact bytes and required metrics."""
     job = fetch_api(api_url, f"/v1/jobs/{urllib.parse.quote(job_id, safe='')}", token)
     if job.get("project_id") != project_id:
         raise VerificationError("job does not belong to the specified project")
     if job.get("status") != "SUCCEEDED":
         raise VerificationError(f"job status is {job.get('status')!r}, expected SUCCEEDED")
+    if expect_geometry_route is not None and job.get("profile") != "fast":
+        raise VerificationError(
+            f"job profile is {job.get('profile')!r}, expected 'fast' for geometry route verification"
+        )
     reconstruction_id = job.get("reconstruction_id")
     if not isinstance(reconstruction_id, str) or not reconstruction_id:
         raise VerificationError("succeeded job has no reconstruction ID")
@@ -140,12 +176,16 @@ def verify_job(api_url: str, token: str | None, project_id: str, job_id: str, ma
             raise VerificationError(f"metrics: {field} must be a finite number")
     if max_peak_vram_mb is not None and metrics["peak_vram_mb"] > max_peak_vram_mb:
         raise VerificationError(f"metrics: peak_vram_mb exceeds explicit limit {max_peak_vram_mb}")
-    return {
+    result = {
         "job": job_id,
         "profile": job.get("profile"),
         "artifacts": sorted(artifacts),
         **{field: metrics[field] for field in METRICS},
     }
+    if expect_geometry_route is not None:
+        result["geometry_route"] = expect_geometry_route
+        result["geometry_coverage"] = verify_geometry_evidence(metrics, expect_geometry_route)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -155,6 +195,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--token-file", type=Path, help="file containing a bearer token")
     parser.add_argument("--project-id", required=True)
     parser.add_argument("--max-peak-vram-mb", type=float, help="optional inclusive peak VRAM limit")
+    parser.add_argument(
+        "--expect-geometry-route",
+        choices=GEOMETRY_ROUTES,
+        help="require FAST geometry route coverage in published metrics",
+    )
     parser.add_argument("jobs", nargs="+", help="job IDs")
     args = parser.parse_args(argv)
     parsed_url = urllib.parse.urlsplit(args.api_url)
@@ -180,7 +225,18 @@ def main(argv: list[str] | None = None) -> int:
     failed = False
     for job_id in args.jobs:
         try:
-            print(json.dumps(verify_job(args.api_url, token, args.project_id, job_id, args.max_peak_vram_mb)))
+            print(
+                json.dumps(
+                    verify_job(
+                        args.api_url,
+                        token,
+                        args.project_id,
+                        job_id,
+                        args.max_peak_vram_mb,
+                        expect_geometry_route=args.expect_geometry_route,
+                    )
+                )
+            )
         except VerificationError as exc:
             print(f"job {job_id}: {exc}", file=sys.stderr)
             failed = True

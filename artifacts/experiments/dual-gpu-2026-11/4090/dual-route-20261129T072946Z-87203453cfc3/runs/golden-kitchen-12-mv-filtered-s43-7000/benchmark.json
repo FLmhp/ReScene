@@ -1,0 +1,8 @@
+{
+  "candidate_id": "golden-kitchen-12-mv-filtered-s43-7000",
+  "config_hash": "7f5e6f458b89a83034fc1415646f8c2bb54c8675068dc7e7a56294d9ec082196",
+  "dataset_id": "mvdust3r-comparison",
+  "purpose": "MV-DUSt3R+ geometry with 12 views",
+  "repeat": 1,
+  "scene_id": "golden-kitchen"
+}

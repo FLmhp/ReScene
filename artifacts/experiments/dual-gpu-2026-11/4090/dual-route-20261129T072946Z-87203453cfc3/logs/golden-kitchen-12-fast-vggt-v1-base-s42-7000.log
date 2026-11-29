@@ -1,0 +1,4 @@
+[SPZ] Loading: /root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s42-7000/gsplat/ply/point_cloud_6999.ply
+[SPZ] Loading 599382 points
+[SPZ] loadSpzPacked (NGSP): version=4, numPoints=599382, shDegree=3, numStreams=6, tocByteOffset=32
+TRIAL_VALID /root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s42-7000

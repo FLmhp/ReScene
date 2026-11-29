@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "file": "MVDp_s2.pth",
+  "repo": "Zhenggang/MV-DUSt3R",
+  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+  "url": "https://hf-mirror.com/Zhenggang/MV-DUSt3R/resolve/main/checkpoints/MVDp_s2.pth",
+  "bytes": 7938711245,
+  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+}

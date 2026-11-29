@@ -1,0 +1,373 @@
+{
+  "batch": "dual-route-20261129T062034Z-af7fe330d260",
+  "cells": [
+    {
+      "comparison": null,
+      "evaluation_controls": {
+        "control_ate": 3.5029251864234778e-15,
+        "control_rotation_error": 4.943246102712435e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.5882352941176472,
+        "reference_ate": 2.696722356863272e-16,
+        "reference_rotation_error": 1.9483680886198546e-06
+      },
+      "expected_validation_sources": [
+        "01477843917481127523_cam04.png",
+        "01477843917628583523_cam07.png",
+        "01477843917849767523_cam06.png",
+        "01477843918070951523_cam05.png",
+        "01477843918292135523_cam04.png",
+        "01477843918439591523_cam07.png",
+        "01477843918660775523_cam06.png",
+        "01477843918881959523_cam07.png"
+      ],
+      "failures": [
+        "candidate_100:unclassified",
+        "reference_unavailable"
+      ],
+      "fast_failure": null,
+      "passed": false,
+      "reference_route": null,
+      "scene": "delivery_area",
+      "seed": 42,
+      "trials": {
+        "balanced-vggt-reference-v1-100": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "delivery_area-80-balanced-vggt-reference-v1-s42-100",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-balanced-vggt-reference-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-balanced-vggt-reference-v1-s42-100.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "balanced-vggt-reference-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "delivery_area-80-balanced-vggt-reference-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-balanced-vggt-reference-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-balanced-vggt-reference-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-colmap-sparse-v1-100": {
+          "config_hash": "0fe3f420a448c957ea6ed4c40a0e76175dc0a02ee48faeac04c58baf8518ea83",
+          "failure_kind": "execution",
+          "failure_reason": "unclassified",
+          "failures": [
+            "resources_invalid",
+            "trial_failure:algorithm",
+            "trial_validation_invalid",
+            "metric:psnr",
+            "metric:ssim",
+            "metric:lpips",
+            "metric:registration_rate",
+            "gpu_peak_trainer_missing",
+            "total_seconds_invalid",
+            "validation_validation_sources",
+            "validation_rendered_validation_sources",
+            "validation_supported_validation_sources",
+            "validation_registered_frames",
+            "validation_registration_rate",
+            "validation_final_step",
+            "photometric_step",
+            "photometric_split",
+            "ply_points",
+            "spz_points",
+            "photometric_split_missing",
+            "ply_missing",
+            "metrics_config_hash_mismatch"
+          ],
+          "name": "delivery_area-80-fast-colmap-sparse-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-fast-colmap-sparse-v1-s42-100.json",
+          "spec_sha256": "e96a16e68d533a7109a9fd34709760655ba5a3f2ebc0a99d8c562ba379cee448",
+          "status": "unclassified"
+        },
+        "fast-colmap-sparse-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "delivery_area-80-fast-colmap-sparse-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-fast-colmap-sparse-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-fast-colmap-sparse-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-vggt-v1-100": {
+          "config_hash": "73e89fa822e57e704f05dbf181376e88c4e8b53f1ef0c3713e8d7ac77968bd7e",
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "delivery_area-80-fast-vggt-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-fast-vggt-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-fast-vggt-v1-s42-100.json",
+          "spec_sha256": "af1ef00dd79e71df83600ddd4f2af07879ccd7a8479c257e62eb3d6bfaabb78f",
+          "status": "pass"
+        },
+        "fast-vggt-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "delivery_area-80-fast-vggt-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/delivery_area-80-fast-vggt-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/delivery_area-80-fast-vggt-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        }
+      },
+      "validation_count": 8,
+      "views": 80
+    },
+    {
+      "comparison": null,
+      "evaluation_controls": {
+        "control_ate": 4.899075317542458e-16,
+        "control_rotation_error": 9.7738339478218e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.5882352941176472,
+        "reference_ate": 5.822058658345462e-17,
+        "reference_rotation_error": 6.255125738200339e-07
+      },
+      "expected_validation_sources": [
+        "01477833684658155598_cam04.png",
+        "01477833684805611598_cam07.png",
+        "01477833685026795598_cam06.png",
+        "01477833685247979598_cam05.png",
+        "01477833685469163598_cam04.png",
+        "01477833685616619598_cam07.png",
+        "01477833685837803598_cam06.png",
+        "01477833686058987598_cam07.png"
+      ],
+      "failures": [
+        "reference_100:not_planned",
+        "reference_unavailable",
+        "unplanned:balanced-vggt-reference-v1-100"
+      ],
+      "fast_failure": {
+        "level": 100,
+        "reason": "empty_sparse",
+        "route": "fast-vggt-v1"
+      },
+      "passed": false,
+      "reference_route": null,
+      "scene": "playground",
+      "seed": 42,
+      "trials": {
+        "balanced-vggt-reference-v1-100": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-80-balanced-vggt-reference-v1-s42-100",
+          "planned": false,
+          "required": true,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-balanced-vggt-reference-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-balanced-vggt-reference-v1-s42-100.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "balanced-vggt-reference-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-80-balanced-vggt-reference-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-balanced-vggt-reference-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-balanced-vggt-reference-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-colmap-sparse-v1-100": {
+          "config_hash": "041891ce4f68d1df7f598c73b0207a1dbd4084eef7ee30132e12b63187cba948",
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-80-fast-colmap-sparse-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-fast-colmap-sparse-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-fast-colmap-sparse-v1-s42-100.json",
+          "spec_sha256": "602d9ff05d3ba4f05e3707036ae00f08b30f141e7edbe1471ec2c9722587e68d",
+          "status": "pass"
+        },
+        "fast-colmap-sparse-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-80-fast-colmap-sparse-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-fast-colmap-sparse-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-fast-colmap-sparse-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-vggt-v1-100": {
+          "config_hash": "77b6c2587a169d1c975644f605b477bf634c670c1a01e13292659da63e1fd584",
+          "failure_kind": "algorithm",
+          "failure_reason": "empty_sparse",
+          "failures": [
+            "resources_invalid",
+            "trial_failure:degraded",
+            "trial_validation_invalid",
+            "degraded",
+            "degradation",
+            "validation_validation_sources",
+            "validation_rendered_validation_sources",
+            "validation_supported_validation_sources",
+            "validation_final_step",
+            "ply_points",
+            "spz_points",
+            "splat_points_mismatch"
+          ],
+          "name": "playground-80-fast-vggt-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-fast-vggt-v1-s42-100",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-fast-vggt-v1-s42-100.json",
+          "spec_sha256": "cb8089d4e24fb9c10cf463a4dbf76749726adb55aa9ea1f667b8618240bdf5ef",
+          "status": "algorithm_failure"
+        },
+        "fast-vggt-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-80-fast-vggt-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/runs/playground-80-fast-vggt-v1-s42-7000",
+          "spec": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-80-fast-vggt-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        }
+      },
+      "validation_count": 8,
+      "views": 80
+    }
+  ],
+  "device": "a100",
+  "environment_lock": {
+    "identity": {
+      "dinov2_checkpoint_sha256": "73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71",
+      "platform": "Linux-6.12.107+deb13-amd64-x86_64-with-glibc2.41",
+      "python": "3.11.17 (main, Oct 21 2026, 17:46:53) [Clang 23.1.3 ]",
+      "source_tree_sha256": "46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28",
+      "vendor_source_tree_sha256": {
+        "dinov2": "0fc8d3dd1dc80533251d1c9fb568f5391652e34ca29cd353effccf7e4d17aab6",
+        "gsplat": "13fda6b37a94ab56df55e8d99b67c1d3456bc0324a19aaa63a9e6b0d04c15ecf",
+        "spz": "a9574131c1ca6be35d32c895d1490a920ab5959d88180add9e662d8d8bfa57b3",
+        "vggt": "898039e98df40322143102cbc10476bda3a0ee9ec62ddc1f88fee04c6b4edea2"
+      },
+      "vggsfm_tracker_sha256": "451f1d218be1ef661c81d6254cbc633a5190e7d6069fe51621cc29ba5d90a404",
+      "vggt_checkpoint_sha256": "f164acf60724910d8fe1578bb499d800850c7bb0948db7555c413f9fbe60467e"
+    },
+    "path": "/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260/archive/environment-lock.json",
+    "sha256": "a1df68c67c0ec4650fc2d614a180f54d062f5a5a316fd87f23ac6d2afdf577ba",
+    "source_tree_sha256": "46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28"
+  },
+  "failures": [
+    "delivery_area-s42:candidate_100:unclassified",
+    "delivery_area-s42:reference_unavailable",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:resources_invalid",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:trial_failure:algorithm",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:trial_validation_invalid",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:metric:psnr",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:metric:ssim",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:metric:lpips",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:metric:registration_rate",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:gpu_peak_trainer_missing",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:total_seconds_invalid",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_validation_sources",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_rendered_validation_sources",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_supported_validation_sources",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_registered_frames",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_registration_rate",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:validation_final_step",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:photometric_step",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:photometric_split",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:ply_points",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:spz_points",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:photometric_split_missing",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:ply_missing",
+    "delivery_area-s42:fast-colmap-sparse-v1-100:metrics_config_hash_mismatch",
+    "playground-s42:reference_100:not_planned",
+    "playground-s42:reference_unavailable",
+    "playground-s42:unplanned:balanced-vggt-reference-v1-100"
+  ],
+  "passed": false,
+  "peer_screen_gate": null,
+  "production_expansion_requires_combined_recovery": true,
+  "recovery_cells": [],
+  "recovery_observed": false,
+  "schema_version": 1,
+  "source_commit": "af7fe330d2601a373bf43e1cda575c98ebee508c",
+  "stage": "screen",
+  "stage_timings": {
+    "export": {
+      "max_seconds": 0.115,
+      "min_seconds": 0.053,
+      "p50_seconds": 0.07,
+      "range_seconds": [
+        0.053,
+        0.115
+      ],
+      "samples": 3
+    },
+    "geometry": {
+      "max_seconds": 178.339,
+      "min_seconds": 29.998,
+      "p50_seconds": 80.0665,
+      "range_seconds": [
+        29.998,
+        178.339
+      ],
+      "samples": 4
+    },
+    "preprocess": {
+      "max_seconds": 1.3,
+      "min_seconds": 1.211,
+      "p50_seconds": 1.237,
+      "range_seconds": [
+        1.211,
+        1.3
+      ],
+      "samples": 4
+    },
+    "training": {
+      "max_seconds": 9.091,
+      "min_seconds": 8.598,
+      "p50_seconds": 8.995,
+      "range_seconds": [
+        8.598,
+        9.091
+      ],
+      "samples": 3
+    }
+  }
+}

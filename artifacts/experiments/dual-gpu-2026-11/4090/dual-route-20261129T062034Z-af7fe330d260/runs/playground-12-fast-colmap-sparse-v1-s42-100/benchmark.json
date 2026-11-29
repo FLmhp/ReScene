@@ -1,0 +1,19 @@
+{
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-12-fast-colmap-sparse-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T062034Z-af7fe330d260",
+    "device": "4090",
+    "route": "fast-colmap-sparse-v1",
+    "scene_id": "playground",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 12
+  },
+  "config_hash": "11e70dd16b7cf01b8f8b5605f19373f01b499106e6b0a952bce437e3fdab0b39",
+  "repeat": 1,
+  "purpose": "4090 fast-colmap-sparse-v1 screen playground seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

@@ -1,0 +1,8 @@
+{
+  "duration_seconds": 11.982,
+  "finished_at": "2026-11-29T07:48:09.060954+00:00",
+  "stage": "training",
+  "started_at": "2026-11-29T07:47:57.079331+00:00",
+  "status": "success",
+  "steps": 100
+}

@@ -5,6 +5,9 @@
 third_party/
 data/
 runs/
+# Archived study evidence keeps its source run directories.
+!artifacts/experiments/**/runs/
+!artifacts/experiments/**/runs/**
 *.egg-info/
 __pycache__/
 .pytest_cache/
@@ -56,6 +59,9 @@ apps/desktop/src-tauri/target/
 apps/mobile/android/
 # Local codebase index
 .codebase-memory/
+
+# Local omp session state (draft plans, scratch); never committed
+.omp/
 
 # Next regenerates this on dev/build; committing it makes dev and prod builds fight over it
 apps/web/next-env.d.ts

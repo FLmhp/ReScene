@@ -1,0 +1,1556 @@
+{
+  "created_at": "2026-11-28T19:15:01+00:00",
+  "deadline_epoch": 1795985838.0,
+  "inputs": {
+    "golden-kitchen": {
+      "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+      "count": 25,
+      "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+      "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+      "status": "ready",
+      "updated_at": "2026-11-28T19:51:15+00:00"
+    },
+    "playground": {
+      "aggregate_sha256": "53ea1a65c998f4b57e4c780e26844e25f8c6e1cd4641ea002853a4ca7fcf83a0",
+      "count": 80,
+      "root": "/root/autodl-tmp/rescene-mv4090/data/playground/80",
+      "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/playground.json",
+      "status": "ready",
+      "updated_at": "2026-11-28T19:51:15+00:00"
+    }
+  },
+  "objectives": {
+    "gk-full": {
+      "variants": {
+        "12": {
+          "mv": {
+            "attempts": [
+              {
+                "algorithm": {
+                  "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+                },
+                "attempt": 1,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1",
+                "backend": "mv",
+                "candidate": "baseline",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+                      "--views",
+                      "12",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/image-list-v12.json"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90274.239,
+                    "duration_seconds": 0.315,
+                    "ended_at": "2026-11-28T19:52:44+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "label": "image-list",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/logs/01-image-list.log",
+                    "log_bytes": 520,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/commands/01-image-list.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:52:43+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                      "--views",
+                      "12",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 90273.862,
+                    "duration_seconds": 42.116,
+                    "ended_at": "2026-11-28T19:53:26+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.06
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/logs/02-mv-infer.log",
+                    "log_bytes": 4153,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/commands/02-mv-infer.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:52:44+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--mv",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+                      "--npz",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000",
+                      "--scene-id",
+                      "golden-kitchen",
+                      "--views",
+                      "12",
+                      "--steps",
+                      "7000",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90231.678,
+                    "duration_seconds": 218.69,
+                    "ended_at": "2026-11-28T19:57:05+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.064
+                    },
+                    "label": "mv-train",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/logs/03-mv-train.log",
+                    "log_bytes": 1889,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/commands/03-mv-train.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:53:26+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--report",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000",
+                      "--steps",
+                      "7000"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90012.984,
+                    "duration_seconds": 0.265,
+                    "ended_at": "2026-11-28T19:57:05+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "label": "report",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/logs/04-report.log",
+                    "log_bytes": 2476,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-7000-a1/commands/04-report.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:57:05+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:57:05+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                  "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                "inputs": {
+                  "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+                  "count": 25,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:51:15+00:00"
+                },
+                "job_id": "golden-kitchen-mv-12-7000",
+                "npz": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                "objective_id": "gk-full",
+                "oom_detected": false,
+                "provenance": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000/mv-provenance.json",
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000",
+                "scene": "golden-kitchen",
+                "seed": 42,
+                "started_at": "2026-11-28T19:52:43+00:00",
+                "status": "success",
+                "steps": 7000,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              }
+            ],
+            "completed_at": "2026-11-28T19:57:05+00:00",
+            "last_attempt": 1,
+            "manifest_sha256": "355be8b1489b93ee9dbf8e869569721b9593ed5bb47c725126a0c1e3d1e0aca5",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 698954,
+              "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+              "lpips": 0.590077539285024,
+              "peak_vram_mb": 1147.9912109375,
+              "photometric_step": 6999,
+              "psnr": 13.997326850891113,
+              "registration_rate": 1.0,
+              "ssim": 0.26574667791525525,
+              "total_seconds": 251.701
+            },
+            "metrics_sha256": "fc957dc213a3014b55f3c1fc7f5233e57cb0cee0ea71883760573c9241f1bf64",
+            "report": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000/comparison.json",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-7000",
+            "selection_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+            "started_at": "2026-11-28T19:52:43+00:00",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:57:05+00:00"
+          },
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "e2ad2adce0899c2aa2a714d573ebfdec6bdd9e7175d68284872a6a901f17837f",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 496136,
+              "lpips": 0.6753657658894857,
+              "peak_vram_mb": 806.3798828125,
+              "photometric_step": 6999,
+              "psnr": 12.724215507507324,
+              "registration_rate": 1.0,
+              "ssim": 0.32034721473852795,
+              "total_seconds": 204.304
+            },
+            "metrics_sha256": "586adad32509003bf148c59a5d41e782f2b4b7cc6b4f5058b660ae215757e55a",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000",
+            "selection_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        },
+        "8": {
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "dee38d5849196629d9c938a10ea8a2fabc378f411c9bfafe06c1b545b98317aa",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 390312,
+              "lpips": 0.6990850567817688,
+              "peak_vram_mb": 637.19921875,
+              "photometric_step": 6999,
+              "psnr": 12.330300331115723,
+              "registration_rate": 1.0,
+              "ssim": 0.3126534968614578,
+              "total_seconds": 216.472
+            },
+            "metrics_sha256": "9145902bf01ce148e33e293919d8d067e79b729b0e5da8e2fd77ca9a61a8986d",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-8-7000",
+            "selection_sha256": "450041c1a45402a38e27e9275428ad01303227d9db7fd3a68ab387d0019bda79",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 12
+    },
+    "gk-smoke": {
+      "variants": {
+        "12": {
+          "mv": {
+            "algorithm": {
+              "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+              "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+              "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+            },
+            "attempts": [
+              {
+                "attempt": 1,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a1",
+                "backend": "mv",
+                "candidate": "baseline",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--views",
+                      "12",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 92527.946,
+                    "duration_seconds": 0.328,
+                    "ended_at": "2026-11-28T19:15:10+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "label": "image-list",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a1/logs/01-image-list.log",
+                    "log_bytes": 517,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a1/commands/01-image-list.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:15:10+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12.npz",
+                      "--views",
+                      "12"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 92527.543,
+                    "duration_seconds": 26.332,
+                    "ended_at": "2026-11-28T19:15:36+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.072
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a1/logs/02-mv-infer.log",
+                    "log_bytes": 4773,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a1/commands/02-mv-infer.json",
+                    "returncode": 1,
+                    "started_at": "2026-11-28T19:15:10+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:15:36+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "error": "QueueError: MV inference failed with 1",
+                "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/golden-kitchen-mv-12-100-a1",
+                "inputs": {
+                  "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+                  "count": 25,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:15:01+00:00"
+                },
+                "job_id": "golden-kitchen-mv-12-100",
+                "objective_id": "gk-smoke",
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "scene": "golden-kitchen",
+                "started_at": "2026-11-28T19:15:01+00:00",
+                "status": "failed",
+                "steps": 100,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              },
+              {
+                "attempt": 2,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a2",
+                "backend": "mv",
+                "candidate": "baseline",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12.npz",
+                      "--views",
+                      "12"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 92154.474,
+                    "duration_seconds": 38.773,
+                    "ended_at": "2026-11-28T19:22:02+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.043
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a2/logs/01-mv-infer.log",
+                    "log_bytes": 3986,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a2/commands/01-mv-infer.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:21:23+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--mv",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--npz",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12.npz",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100",
+                      "--scene-id",
+                      "golden-kitchen",
+                      "--views",
+                      "12",
+                      "--steps",
+                      "100",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 92115.653,
+                    "duration_seconds": 0.768,
+                    "ended_at": "2026-11-28T19:22:03+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.045
+                    },
+                    "label": "mv-train",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a2/logs/02-mv-train.log",
+                    "log_bytes": 1348,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a2/commands/02-mv-train.json",
+                    "returncode": 1,
+                    "started_at": "2026-11-28T19:22:02+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:22:03+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "error": "MV training exited 1",
+                "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/golden-kitchen-mv-12-100-a2",
+                "image_list": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                "inputs": {
+                  "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+                  "count": 25,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:21:23+00:00"
+                },
+                "job_id": "golden-kitchen-mv-12-100",
+                "npz": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12.npz",
+                "objective_id": "gk-smoke",
+                "oom": false,
+                "oom_detected": false,
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100",
+                "scene": "golden-kitchen",
+                "started_at": "2026-11-28T19:21:23+00:00",
+                "status": "failed",
+                "steps": 100,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              },
+              {
+                "attempt": 3,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3",
+                "backend": "mv",
+                "candidate": "baseline",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42.npz",
+                      "--views",
+                      "12",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 91285.855,
+                    "duration_seconds": 38.254,
+                    "ended_at": "2026-11-28T19:36:30+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.083
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/logs/01-mv-infer.log",
+                    "log_bytes": 4081,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/commands/01-mv-infer.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:35:52+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--mv",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--npz",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42.npz",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a2",
+                      "--scene-id",
+                      "golden-kitchen",
+                      "--views",
+                      "12",
+                      "--steps",
+                      "100",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 91247.553,
+                    "duration_seconds": 18.513,
+                    "ended_at": "2026-11-28T19:36:48+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.043
+                    },
+                    "label": "mv-train",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/logs/02-mv-train.log",
+                    "log_bytes": 1818,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/commands/02-mv-train.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:36:30+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:36:48+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "error": "MV run is incomplete: validation coverage 0.0 != 1.0",
+                "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/golden-kitchen-mv-12-100-a3",
+                "image_list": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                "inputs": {
+                  "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+                  "count": 25,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:35:51+00:00"
+                },
+                "job_id": "golden-kitchen-mv-12-100",
+                "npz": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42.npz",
+                "objective_id": "gk-smoke",
+                "oom": false,
+                "oom_detected": false,
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a2",
+                "scene": "golden-kitchen",
+                "seed": 42,
+                "started_at": "2026-11-28T19:35:52+00:00",
+                "status": "failed",
+                "steps": 100,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              },
+              {
+                "algorithm": {
+                  "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+                },
+                "attempt": 4,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4",
+                "backend": "mv",
+                "candidate": "baseline",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                      "--views",
+                      "12",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 90362.12,
+                    "duration_seconds": 39.123,
+                    "ended_at": "2026-11-28T19:51:55+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.03
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/logs/01-mv-infer.log",
+                    "log_bytes": 4151,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/commands/01-mv-infer.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:51:15+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--mv",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--npz",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3",
+                      "--scene-id",
+                      "golden-kitchen",
+                      "--views",
+                      "12",
+                      "--steps",
+                      "100",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90322.969,
+                    "duration_seconds": 48.467,
+                    "ended_at": "2026-11-28T19:52:43+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.026
+                    },
+                    "label": "mv-train",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/logs/02-mv-train.log",
+                    "log_bytes": 1889,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/commands/02-mv-train.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:51:55+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--report",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3",
+                      "--steps",
+                      "100"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90274.497,
+                    "duration_seconds": 0.229,
+                    "ended_at": "2026-11-28T19:52:43+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "label": "report",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/logs/03-report.log",
+                    "log_bytes": 2470,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a4/commands/03-report.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:52:43+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:52:43+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                  "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                "image_list": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/image-list-v12.json",
+                "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                "inputs": {
+                  "aggregate_sha256": "1f9014cb909562015beebdb17237f7f2d4c53b643f0444e20f67c8629285bafa",
+                  "count": 25,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/golden-kitchen.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:51:15+00:00"
+                },
+                "job_id": "golden-kitchen-mv-12-100",
+                "npz": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                "objective_id": "gk-smoke",
+                "oom_detected": false,
+                "provenance": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3/mv-provenance.json",
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3",
+                "scene": "golden-kitchen",
+                "seed": 42,
+                "started_at": "2026-11-28T19:51:15+00:00",
+                "status": "success",
+                "steps": 100,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              }
+            ],
+            "completed_at": "2026-11-28T19:52:43+00:00",
+            "error": "MV run is incomplete: validation coverage 0.0 != 1.0",
+            "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/golden-kitchen-mv-12-100-a3",
+            "last_attempt": 4,
+            "manifest_sha256": "c3f8bb71ea6314c3d249c535f0b59b7425bbc4fe49e26da223c0ba614e8b4e9a",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 423582,
+              "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+              "lpips": 0.7248856623967489,
+              "peak_vram_mb": 544.05615234375,
+              "photometric_step": 99,
+              "psnr": 14.80799420674642,
+              "registration_rate": 1.0,
+              "ssim": 0.3561194936434428,
+              "total_seconds": 79.269
+            },
+            "metrics_sha256": "626aca099da34435bdf2dfa93a9bcbd4aaf9ab051ed0d1a77e5b4f07bc2164d0",
+            "recovered_algorithm_from": null,
+            "recovered_at": "2026-11-28T19:51:15+00:00",
+            "recovered_from": "failed",
+            "report": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3/comparison.json",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a3",
+            "selection_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+            "started_at": "2026-11-28T19:51:15+00:00",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:52:43+00:00"
+          },
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "6f33b921e0ca05cb01dd5d7226c955211e4f032723a25c023d9ff844898e13da",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 100000,
+              "lpips": 0.723693331082662,
+              "peak_vram_mb": 220.51953125,
+              "photometric_step": 99,
+              "psnr": 12.526342391967773,
+              "registration_rate": 1.0,
+              "ssim": 0.3217337926228841,
+              "total_seconds": 53.659
+            },
+            "metrics_sha256": "7008e64d3e87ec5b87df37c0805282ccabd6f4048c08595370a2714db2826a47",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+            "selection_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        },
+        "8": {
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "e0cb6ac7a9194c2f936bd93bd725b32ff0d49bbcaee88cebd85b88baa004b4ad",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 100000,
+              "lpips": 0.692275732755661,
+              "peak_vram_mb": 220.51953125,
+              "photometric_step": 99,
+              "psnr": 12.896155834197998,
+              "registration_rate": 1.0,
+              "ssim": 0.2831849604845047,
+              "total_seconds": 39.253
+            },
+            "metrics_sha256": "ab92e09837bac0854dd82b4a6593b0e61287a2ff720744db7eb121a3bb3a4d8a",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-8-100",
+            "selection_sha256": "450041c1a45402a38e27e9275428ad01303227d9db7fd3a68ab387d0019bda79",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 12
+    },
+    "pg-depth10-full": {
+      "variants": {
+        "12": {
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "1b3d8297c0efcd19eae47e0c01b1f90e597055b125ae5a2556c06f9b158ce730",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 1121355,
+              "lpips": 0.6236596405506134,
+              "peak_vram_mb": 1913.603515625,
+              "photometric_step": 6999,
+              "psnr": 9.490590572357178,
+              "registration_rate": 1.0,
+              "ssim": 0.29996633529663086,
+              "total_seconds": 211.232
+            },
+            "metrics_sha256": "96e3d2482cb7f94b0880202268b0d2a5441abf860e2bea5d6dce5de636253a5e",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-7000",
+            "selection_sha256": "f1cd42d04a0beaad6419cb4d8279705c68474ee672097796604ce424dabe1097",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 12
+    },
+    "pg-depth10-smoke": {
+      "variants": {
+        "12": {
+          "mv": {
+            "attempts": [
+              {
+                "algorithm": {
+                  "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+                },
+                "attempt": 1,
+                "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1",
+                "backend": "mv",
+                "candidate": "depth10",
+                "commands": [
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+                      "--vggt-run",
+                      "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+                      "--views",
+                      "12",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+                    "deadline_remaining_seconds": 90012.679,
+                    "duration_seconds": 0.365,
+                    "ended_at": "2026-11-28T19:57:05+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": null,
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                      "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                      "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+                    },
+                    "label": "image-list",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/logs/01-image-list.log",
+                    "log_bytes": 529,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/commands/01-image-list.json",
+                    "returncode": 0,
+                    "started_at": "2026-11-28T19:57:05+00:00",
+                    "timed_out": false
+                  },
+                  {
+                    "argv": [
+                      "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                      "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                      "--scene-dir",
+                      "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+                      "--image-list",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json",
+                      "--weights",
+                      "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                      "--repo",
+                      "/root/autodl-tmp/rescene-mv4090/upstream",
+                      "--output",
+                      "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+                      "--views",
+                      "12",
+                      "--seed",
+                      "42"
+                    ],
+                    "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+                    "deadline_remaining_seconds": 90012.224,
+                    "duration_seconds": 27.459,
+                    "ended_at": "2026-11-28T19:57:33+00:00",
+                    "environment": {
+                      "CUDA_VISIBLE_DEVICES": "0",
+                      "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+                      "OMP_NUM_THREADS": null,
+                      "PYTHONPATH": null,
+                      "RESCENE_ROOT": null,
+                      "TORCH_HOME": null
+                    },
+                    "gpu": {
+                      "foreign_pids": [],
+                      "waited_seconds": 0.087
+                    },
+                    "label": "mv-infer",
+                    "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/logs/02-mv-infer.log",
+                    "log_bytes": 4342,
+                    "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/commands/02-mv-infer.json",
+                    "returncode": 1,
+                    "started_at": "2026-11-28T19:57:05+00:00",
+                    "timed_out": false
+                  }
+                ],
+                "ended_at": "2026-11-28T19:57:33+00:00",
+                "environment": {
+                  "CUDA_VISIBLE_DEVICES": null,
+                  "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+                  "OMP_NUM_THREADS": null,
+                  "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+                  "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+                  "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+                  "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                  "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                  "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                  "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                  "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+                  "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+                  "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+                  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+                },
+                "error": "QueueError: MV inference failed with 1",
+                "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+                "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+                "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/playground-mv-depth10-12-100-a1",
+                "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+                "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+                "inputs": {
+                  "aggregate_sha256": "53ea1a65c998f4b57e4c780e26844e25f8c6e1cd4641ea002853a4ca7fcf83a0",
+                  "count": 80,
+                  "root": "/root/autodl-tmp/rescene-mv4090/data/playground/80",
+                  "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/playground.json",
+                  "status": "ready",
+                  "updated_at": "2026-11-28T19:51:15+00:00"
+                },
+                "job_id": "playground-mv-depth10-12-100",
+                "objective_id": "pg-depth10-smoke",
+                "repo": {
+                  "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+                  "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+                },
+                "scene": "playground",
+                "seed": 42,
+                "started_at": "2026-11-28T19:57:05+00:00",
+                "status": "failed",
+                "steps": 100,
+                "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+                "views": 12,
+                "weights": {
+                  "bytes": 7938711245,
+                  "mtime_ns": 1795892208561837230,
+                  "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+                  "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+                  "verified_at": "2026-11-28T19:15:10+00:00"
+                }
+              }
+            ],
+            "error": "QueueError: MV inference failed with 1",
+            "failure_dir": "/root/autodl-tmp/rescene-mv4090/queue/failures/playground-mv-depth10-12-100-a1",
+            "run_dir": null,
+            "started_at": "2026-11-28T19:57:05+00:00",
+            "status": "failed",
+            "updated_at": "2026-11-28T19:57:33+00:00"
+          },
+          "vggt": {
+            "adopted": true,
+            "completed_at": "2026-11-28T19:15:01+00:00",
+            "manifest_sha256": "2a99af62450a6e7a4c59e48b7b75de2d4fcc088284ffbaaa65db67225e4597ef",
+            "metrics": {
+              "degraded": null,
+              "gaussian_count": 100000,
+              "lpips": 0.8235681354999542,
+              "peak_vram_mb": 245.58203125,
+              "photometric_step": 99,
+              "psnr": 11.653752326965332,
+              "registration_rate": 1.0,
+              "ssim": 0.45957472920417786,
+              "total_seconds": 41.4
+            },
+            "metrics_sha256": "04a53c62fa10eadb0899c72d6edec6711614f230e69d3c607386b728505b9c52",
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+            "selection_sha256": "f1cd42d04a0beaad6419cb4d8279705c68474ee672097796604ce424dabe1097",
+            "status": "complete",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 12
+    },
+    "pg-depth15-smoke": {
+      "variants": {
+        "12": {
+          "mv": {
+            "error": "paired VGGT status blocked_12; no valid geometry baseline",
+            "normalized_at": "2026-11-29T02:52:06+00:00",
+            "paired_vggt_status": "blocked_12",
+            "reason": "paired VGGT status blocked_12; no valid geometry baseline",
+            "status": "blocked_12"
+          },
+          "vggt": {
+            "blocked_at": "2026-11-28T19:15:01+00:00",
+            "error": "degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 12, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 12, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10, 'vggt_depth_confidence': 1.5}} validation_registration_rate=0.5",
+            "metrics": {
+              "degraded": {
+                "config": {
+                  "colmap_camera_model": "SIMPLE_RADIAL",
+                  "colmap_mapper": "incremental",
+                  "colmap_mvs_max_image_size": 0,
+                  "colmap_poisson_depth": 10,
+                  "dense_reconstruction": false,
+                  "geometry_backend": "vggt",
+                  "gsplat_app_opt": false,
+                  "gsplat_data_factor": 1,
+                  "gsplat_depth_loss": false,
+                  "gsplat_init_points": "sparse",
+                  "gsplat_packed": false,
+                  "gsplat_steps": 100,
+                  "max_frames": 12,
+                  "name": "fast",
+                  "preprocess_max_side": 1600,
+                  "use_bundle_adjustment": true,
+                  "vggt_depth_confidence": 1.5,
+                  "vggt_fine_tracking": false,
+                  "vggt_max_query_points": 2048,
+                  "vggt_max_reprojection_error": 8.0,
+                  "vggt_query_frames": 12
+                },
+                "reason": "empty_sparse",
+                "stage": "geometry"
+              },
+              "gaussian_count": 2285,
+              "lpips": 0.8607867360115051,
+              "peak_vram_mb": 145.44580078125,
+              "photometric_step": 99,
+              "psnr": 11.217346668243408,
+              "registration_rate": 1.0,
+              "ssim": 0.47065289318561554,
+              "total_seconds": 74.767
+            },
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth15-12-100",
+            "status": "blocked_12",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 12
+    },
+    "pg-full": {
+      "fallback": {
+        "at": "2026-11-28T19:15:01+00:00",
+        "detail": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-12-100: degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 12, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 12, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=0.5",
+        "from_views": 12,
+        "reason": "scene_12_view_invalid",
+        "to_views": 8
+      },
+      "variants": {
+        "8": {
+          "mv": {
+            "blocked_at": "2026-11-28T19:15:01+00:00",
+            "error": "scene 8-view validation invalid: /root/autodl-tmp/rescene-mv4090/runs/playground-vggt-8-100: degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 8, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 8, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=1.0",
+            "status": "blocked_8",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          },
+          "vggt": {
+            "blocked_at": "2026-11-28T19:15:01+00:00",
+            "error": "scene 8-view validation invalid: /root/autodl-tmp/rescene-mv4090/runs/playground-vggt-8-100: degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 8, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 8, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=1.0",
+            "status": "blocked_8",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 8
+    },
+    "pg-smoke": {
+      "fallback": {
+        "at": "2026-11-28T19:15:01+00:00",
+        "detail": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-12-100: degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 12, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 12, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=0.5",
+        "from_views": 12,
+        "reason": "invalid_12_view_validation",
+        "to_views": 8
+      },
+      "variants": {
+        "12": {
+          "mv": {
+            "error": "paired VGGT status blocked_12; no valid geometry baseline",
+            "normalized_at": "2026-11-29T02:52:06+00:00",
+            "paired_vggt_status": "blocked_12",
+            "reason": "paired VGGT status blocked_12; no valid geometry baseline",
+            "status": "blocked_12"
+          },
+          "vggt": {
+            "blocked_at": "2026-11-28T19:15:01+00:00",
+            "error": "degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 12, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 12, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=0.5",
+            "metrics": {
+              "degraded": {
+                "config": {
+                  "colmap_camera_model": "SIMPLE_RADIAL",
+                  "colmap_mapper": "incremental",
+                  "colmap_mvs_max_image_size": 0,
+                  "colmap_poisson_depth": 10,
+                  "dense_reconstruction": false,
+                  "geometry_backend": "vggt",
+                  "gsplat_app_opt": false,
+                  "gsplat_data_factor": 1,
+                  "gsplat_depth_loss": false,
+                  "gsplat_init_points": "sparse",
+                  "gsplat_packed": false,
+                  "gsplat_steps": 100,
+                  "max_frames": 12,
+                  "name": "fast",
+                  "preprocess_max_side": 1600,
+                  "use_bundle_adjustment": true,
+                  "vggt_fine_tracking": false,
+                  "vggt_max_query_points": 2048,
+                  "vggt_max_reprojection_error": 8.0,
+                  "vggt_query_frames": 12
+                },
+                "reason": "empty_sparse",
+                "stage": "geometry"
+              },
+              "gaussian_count": 2285,
+              "lpips": 0.8608132600784302,
+              "peak_vram_mb": 145.44580078125,
+              "photometric_step": 99,
+              "psnr": 11.217249393463135,
+              "registration_rate": 1.0,
+              "ssim": 0.47067147493362427,
+              "total_seconds": 74.616
+            },
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-12-100",
+            "status": "blocked_12",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        },
+        "8": {
+          "mv": {
+            "error": "paired VGGT status blocked_8; no valid geometry baseline",
+            "normalized_at": "2026-11-29T02:52:06+00:00",
+            "paired_vggt_status": "blocked_8",
+            "reason": "paired VGGT status blocked_8; no valid geometry baseline",
+            "status": "blocked_8"
+          },
+          "vggt": {
+            "blocked_at": "2026-11-28T19:15:01+00:00",
+            "error": "degraded={'stage': 'geometry', 'reason': 'empty_sparse', 'config': {'name': 'fast', 'geometry_backend': 'vggt', 'max_frames': 8, 'use_bundle_adjustment': True, 'dense_reconstruction': False, 'gsplat_steps': 100, 'gsplat_data_factor': 1, 'preprocess_max_side': 1600, 'gsplat_packed': False, 'gsplat_app_opt': False, 'gsplat_depth_loss': False, 'gsplat_init_points': 'sparse', 'vggt_query_frames': 8, 'vggt_max_query_points': 2048, 'vggt_max_reprojection_error': 8.0, 'vggt_fine_tracking': False, 'colmap_camera_model': 'SIMPLE_RADIAL', 'colmap_mapper': 'incremental', 'colmap_mvs_max_image_size': 0, 'colmap_poisson_depth': 10}} validation_registration_rate=1.0",
+            "metrics": {
+              "degraded": {
+                "config": {
+                  "colmap_camera_model": "SIMPLE_RADIAL",
+                  "colmap_mapper": "incremental",
+                  "colmap_mvs_max_image_size": 0,
+                  "colmap_poisson_depth": 10,
+                  "dense_reconstruction": false,
+                  "geometry_backend": "vggt",
+                  "gsplat_app_opt": false,
+                  "gsplat_data_factor": 1,
+                  "gsplat_depth_loss": false,
+                  "gsplat_init_points": "sparse",
+                  "gsplat_packed": false,
+                  "gsplat_steps": 100,
+                  "max_frames": 8,
+                  "name": "fast",
+                  "preprocess_max_side": 1600,
+                  "use_bundle_adjustment": true,
+                  "vggt_fine_tracking": false,
+                  "vggt_max_query_points": 2048,
+                  "vggt_max_reprojection_error": 8.0,
+                  "vggt_query_frames": 8
+                },
+                "reason": "empty_sparse",
+                "stage": "geometry"
+              },
+              "gaussian_count": 162,
+              "lpips": 0.8395259380340576,
+              "peak_vram_mb": 143.2265625,
+              "photometric_step": 99,
+              "psnr": 10.79677963256836,
+              "registration_rate": 1.0,
+              "ssim": 0.5181594491004944,
+              "total_seconds": 65.739
+            },
+            "run_dir": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-8-100",
+            "status": "blocked_8",
+            "updated_at": "2026-11-28T19:15:01+00:00"
+          }
+        }
+      },
+      "views": 8
+    }
+  },
+  "resources": {
+    "captured_at": "2026-11-28T19:51:15+00:00",
+    "gpu": {
+      "gpus": [
+        "0, NVIDIA GeForce RTX 4090, 24564 MiB, 580.105.08"
+      ]
+    },
+    "markers": {
+      "mv-env-ready": {
+        "bytes": 0,
+        "exists": true,
+        "mtime_ns": 1795893255150613316,
+        "path": "/root/autodl-tmp/rescene-mv4090/mv-env-ready",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "rescene-bootstrap-ready": {
+        "bytes": 0,
+        "exists": true,
+        "mtime_ns": 1795891271753454423,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene-bootstrap-ready",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "vggt-checkpoint-ready": {
+        "bytes": 0,
+        "exists": true,
+        "mtime_ns": 1795891582158706630,
+        "path": "/root/autodl-tmp/rescene-mv4090/vggt-checkpoint-ready",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    "mv_python": {
+      "bytes": 25553208,
+      "exists": true,
+      "mtime_ns": 1795890916777846298,
+      "path": "/root/autodl-tmp/rescene-mv4090/env/bin/python"
+    },
+    "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+    "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+    "queue_script": {
+      "bytes": 98462,
+      "exists": true,
+      "mtime_ns": 1795895376124032813,
+      "path": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_4090_queue.py",
+      "sha256": "2cb1050358be9e77f341ebeb35d48ac949b5aa197a91bcc203a1af7ebfcb350f"
+    },
+    "rescene_files": {
+      "VERSION": {
+        "bytes": 6,
+        "exists": true,
+        "mtime_ns": 1795765390619318500,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/VERSION",
+        "sha256": "87b241b275c591694846560e9879f50c9da3150f854efdabd782c539772f3033"
+      },
+      "environment-lock.json": {
+        "bytes": 4756,
+        "exists": true,
+        "mtime_ns": 1795891271265465367,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/environment-lock.json",
+        "sha256": "5c382fedeb4c2751942c2bc32e91524be4701709ea7a19d6b51c38bc0bc49343"
+      },
+      "pyproject.toml": {
+        "bytes": 1268,
+        "exists": true,
+        "mtime_ns": 1795403817979068500,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/pyproject.toml",
+        "sha256": "517a847013c02e80163edbe07c1b075ebe626ae65b3be559581a47dfe55667f6"
+      },
+      "uv.lock": {
+        "exists": false,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/uv.lock"
+      }
+    },
+    "scripts": {
+      "experiment": {
+        "bytes": 13919,
+        "exists": true,
+        "mtime_ns": 1795893100148360431,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+        "sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59"
+      },
+      "exporter": {
+        "bytes": 9818,
+        "exists": true,
+        "mtime_ns": 1795895375704045580,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/export_experimental_geometry.py",
+        "sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03"
+      },
+      "infer": {
+        "bytes": 26232,
+        "exists": true,
+        "mtime_ns": 1795895375280058471,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+        "sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+      }
+    },
+    "system_libs": {
+      "libSM.so.6": {
+        "bytes": 39296,
+        "exists": true,
+        "mtime_ns": 1648138818000000000,
+        "path": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu/libSM.so.6",
+        "sha256": "3d97e357aaa276fbb86b0a0109b327da829d909b6963f13aec8822f2f7683bf9"
+      },
+      "path": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu"
+    },
+    "training_python": {
+      "bytes": 21869168,
+      "exists": true,
+      "mtime_ns": 1795890477198321396,
+      "path": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python"
+    },
+    "venvs": {
+      "mv": {
+        "exists": false,
+        "path": "/root/autodl-tmp/rescene-mv4090/env/pyvenv.cfg"
+      },
+      "training": {
+        "bytes": 165,
+        "exists": true,
+        "mtime_ns": 1795890484842072600,
+        "path": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/pyvenv.cfg",
+        "sha256": "ba82ded131943056b94d6c22e23545b1302e847e870821e3cbbc4da34836e202"
+      }
+    },
+    "verified_repo": {
+      "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+      "path": "/root/autodl-tmp/rescene-mv4090/upstream",
+      "verified_at": "2026-11-28T19:57:05+00:00"
+    },
+    "verified_weights": {
+      "bytes": 7938711245,
+      "mtime_ns": 1795892208561837230,
+      "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+      "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+      "verified_at": "2026-11-28T19:15:10+00:00"
+    },
+    "weights": {
+      "bytes": 7938711245,
+      "exists": true,
+      "mtime_ns": 1795892208561837230,
+      "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth"
+    }
+  },
+  "updated_at": "2026-11-29T02:52:06+00:00",
+  "version": 1
+}

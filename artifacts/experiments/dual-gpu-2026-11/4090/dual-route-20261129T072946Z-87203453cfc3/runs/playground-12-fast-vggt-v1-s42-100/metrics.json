@@ -1,0 +1,92 @@
+{
+  "schema_version": 2,
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-12-fast-vggt-v1-s42-100",
+  "config_hash": "0fc00c90698c76177dfda1226472039b1f2f5735d5678db776f15b29f9a5a8cc",
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477833684731883598_cam04.png",
+    "01477833687533547598_cam06.png"
+  ],
+  "validation_registered_frames": [
+    "01477833684731883598_cam04.png",
+    "01477833687533547598_cam06.png"
+  ],
+  "validation_frames_total": 2,
+  "validation_registered": 2,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.7882993983881803,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 11.982,
+  "total_seconds": 89.909,
+  "psnr": 15.341273784637451,
+  "ssim": 0.5852952301502228,
+  "lpips": 0.7558488845825195,
+  "gaussian_count": 12360,
+  "peak_vram_mb": 159.76806640625,
+  "ply_bytes": 2918436,
+  "spz_bytes": 206202,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": {
+    "stage": "geometry",
+    "reason": "empty_sparse",
+    "config": {
+      "name": "fast",
+      "geometry_backend": "vggt",
+      "max_frames": 12,
+      "use_bundle_adjustment": true,
+      "dense_reconstruction": false,
+      "gsplat_steps": 100,
+      "gsplat_data_factor": 1,
+      "preprocess_max_side": 1600,
+      "gsplat_packed": false,
+      "gsplat_app_opt": false,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "vggt_query_frames": 12,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_fine_tracking": false,
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10
+    }
+  },
+  "photometric_step": 99,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477833684731883598_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 16.12012481689453,
+      "ssim": 0.6674473881721497,
+      "lpips": 0.6996620893478394,
+      "scoring_height": 518,
+      "scoring_width": 917
+    },
+    {
+      "source_id": "01477833687533547598_cam06.png",
+      "image_name": "000011.jpg",
+      "psnr": 14.562422752380371,
+      "ssim": 0.5031430721282959,
+      "lpips": 0.8120356798171997,
+      "scoring_height": 468,
+      "scoring_width": 734
+    }
+  ],
+  "timings": {
+    "preprocess": 0.352,
+    "geometry": 77.452,
+    "training": 11.982,
+    "export": 0.124,
+    "evaluation": 0.14
+  }
+}

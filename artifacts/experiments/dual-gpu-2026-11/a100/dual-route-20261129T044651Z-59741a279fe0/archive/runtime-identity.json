@@ -1,0 +1,1877 @@
+{
+  "archive_sha256": "e3d4a20c22bc8c3b70c2674b240bbd7dfa8274fbe9a873bc67184decbcfc04aa",
+  "checked_at": "2026-11-29T05:00:14Z",
+  "compute_apps": [],
+  "device": "a100",
+  "dinov2_checkpoint_sha256": "73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71",
+  "environment_lock_sha256": "a1df68c67c0ec4650fc2d614a180f54d062f5a5a316fd87f23ac6d2afdf577ba",
+  "evaluator": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root/third_party/multi-view-evaluation/build/ETH3DMultiViewEvaluation",
+  "evaluator_sha256": "006559404604c062012bbaa3033b2587e57f16ebedb5c497987ae246dc2be44f",
+  "fixtures_sha256": "e744381cadcaa74da5d7f5be93e85665ca86b47d3255b3549d40ec4b80921ff6",
+  "free_bytes": 93813653504,
+  "gpu": "NVIDIA A100-PCIE-40GB, 40960 MiB, 4 MiB, 580.178.04",
+  "gpu_lock": {
+    "inode": 665093,
+    "mode": "0o100664",
+    "path": "/home/loch/rescene-data/a100-large-v1/.gpu.lock",
+    "probe": "free"
+  },
+  "host": "debian13",
+  "paired_preflight": {
+    "delivery_area": {
+      "selection_equal": true,
+      "sources_equal": true,
+      "train": 72,
+      "validation": 8
+    },
+    "playground": {
+      "selection_equal": true,
+      "sources_equal": true,
+      "train": 72,
+      "validation": 8
+    }
+  },
+  "platform": "Linux-6.12.107+deb13-amd64-x86_64-with-glibc2.41",
+  "preflight_sha256": {
+    "delivery_area-80-fast-colmap-sparse-v1-s42-100": "5b7af7ef8b84e111af99115c0a706cae0f809a0c5b04c94354e8af52f7a5b266",
+    "delivery_area-80-fast-vggt-v1-s42-100": "5b7af7ef8b84e111af99115c0a706cae0f809a0c5b04c94354e8af52f7a5b266",
+    "playground-80-fast-colmap-sparse-v1-s42-100": "b78c563fe688a5c0a11416300006f10087ed6d8a681b3ea8209d93763bfa3cbd",
+    "playground-80-fast-vggt-v1-s42-100": "b78c563fe688a5c0a11416300006f10087ed6d8a681b3ea8209d93763bfa3cbd"
+  },
+  "recorded_at": "2026-11-29T04:57:20Z",
+  "runtime": {
+    "cudnn": 92000,
+    "gsplat": "1.6.0",
+    "pycolmap": "4.2.1",
+    "pycolmap_compat": "3.10.0",
+    "python": "3.11.17 (main, Oct 21 2026, 17:46:53) [Clang 23.1.3 ]",
+    "spz": "1.1.0",
+    "torch": "2.12.0+cu130",
+    "torch_cuda": "13.0"
+  },
+  "scenes": {
+    "delivery_area": {
+      "controls": {
+        "control_ate": 5.5219061984956885e-15,
+        "control_rotation_error": 2.385121767468493e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.588235294117647,
+        "reference_ate": 3.058085559714082e-15,
+        "reference_rotation_error": 6.261150812366436e-07
+      },
+      "diagonal": 9.023416259740026,
+      "eligible_count": 493,
+      "frozen_json": "/home/loch/rescene-data/eth3d/ready/delivery_area/frozen.json",
+      "frozen_json_sha256": "c4e9f9ea275a9060f12b8278fe745ff39fb490078e233eb493a3e895613301ad",
+      "ground_truth_mlp": "/home/loch/rescene-data/eth3d/reference/delivery_area/rig_scan_eval/scan_alignment.mlp",
+      "ground_truth_mlp_sha256": "043cae5e2a0c195df27174f35a131e0b3d856a2306968e5617bd80fd399cd5f5",
+      "reference_model": "/home/loch/rescene-data/eth3d/reference/delivery_area/rig_calibration_undistorted",
+      "reference_model_digest": {
+        "combined_sha256": "1aa19f09f25da9d0b1d15438d45b26e645d91a76a215de7591688b50ba762652",
+        "files": {
+          "cameras.txt": "703ccf81f3c6b97a268a7bd914d7636faac221b83e9bcddd25202ef644c20dc6",
+          "images.txt": "fab5b476077fe4c90d6ab82cd1e995fec7d2a7d5bd07eb4333e01d227bac51cb",
+          "points3D.txt": "78e1e34f1ea19208bd3599ccaa15f7b199d4a4b38d4d0e98028d4030b5571706"
+        }
+      },
+      "selected_source_origins": {
+        "01477843917554855523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843917554855523.png",
+          "timestamp_ns": 1477843917554855523
+        },
+        "01477843917628583523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843917628583523.png",
+          "timestamp_ns": 1477843917628583523
+        },
+        "01477843917849767523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843917849767523.png",
+          "timestamp_ns": 1477843917849767523
+        },
+        "01477843917923495523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843917923495523.png",
+          "timestamp_ns": 1477843917923495523
+        },
+        "01477843918218407523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843918218407523.png",
+          "timestamp_ns": 1477843918218407523
+        },
+        "01477843918292135523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843918292135523.png",
+          "timestamp_ns": 1477843918292135523
+        },
+        "01477843918513319523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843918513319523.png",
+          "timestamp_ns": 1477843918513319523
+        },
+        "01477843918881959523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843918881959523.png",
+          "timestamp_ns": 1477843918881959523
+        },
+        "01477843919103143523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843919103143523.png",
+          "timestamp_ns": 1477843919103143523
+        },
+        "01477843919324327523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843919324327523.png",
+          "timestamp_ns": 1477843919324327523
+        },
+        "01477843919619239523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843919619239523.png",
+          "timestamp_ns": 1477843919619239523
+        },
+        "01477843919766695523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843919766695523.png",
+          "timestamp_ns": 1477843919766695523
+        },
+        "01477843920061607523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843920061607523.png",
+          "timestamp_ns": 1477843920061607523
+        },
+        "01477843920282791523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843920282791523.png",
+          "timestamp_ns": 1477843920282791523
+        },
+        "01477843920430247523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843920430247523.png",
+          "timestamp_ns": 1477843920430247523
+        },
+        "01477843920503975523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843920503975523.png",
+          "timestamp_ns": 1477843920503975523
+        },
+        "01477843920651431523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843920651431523.png",
+          "timestamp_ns": 1477843920651431523
+        },
+        "01477843920872615523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843920872615523.png",
+          "timestamp_ns": 1477843920872615523
+        },
+        "01477843921020071523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843921020071523.png",
+          "timestamp_ns": 1477843921020071523
+        },
+        "01477843921314983523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843921314983523.png",
+          "timestamp_ns": 1477843921314983523
+        },
+        "01477843921462439523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843921462439523.png",
+          "timestamp_ns": 1477843921462439523
+        },
+        "01477843921609895523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843921609895523.png",
+          "timestamp_ns": 1477843921609895523
+        },
+        "01477843921831079523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843921831079523.png",
+          "timestamp_ns": 1477843921831079523
+        },
+        "01477843922052263523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843922052263523.png",
+          "timestamp_ns": 1477843922052263523
+        },
+        "01477843922125991523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843922125991523.png",
+          "timestamp_ns": 1477843922125991523
+        },
+        "01477843922199719523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843922199719523.png",
+          "timestamp_ns": 1477843922199719523
+        },
+        "01477843922273447523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843922273447523.png",
+          "timestamp_ns": 1477843922273447523
+        },
+        "01477843922420903523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843922420903523.png",
+          "timestamp_ns": 1477843922420903523
+        },
+        "01477843922568359523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843922568359523.png",
+          "timestamp_ns": 1477843922568359523
+        },
+        "01477843922642087523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843922642087523.png",
+          "timestamp_ns": 1477843922642087523
+        },
+        "01477843922715815523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843922715815523.png",
+          "timestamp_ns": 1477843922715815523
+        },
+        "01477843922936999523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843922936999523.png",
+          "timestamp_ns": 1477843922936999523
+        },
+        "01477843923010727523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843923010727523.png",
+          "timestamp_ns": 1477843923010727523
+        },
+        "01477843923158183523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843923158183523.png",
+          "timestamp_ns": 1477843923158183523
+        },
+        "01477843923231911523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843923231911523.png",
+          "timestamp_ns": 1477843923231911523
+        },
+        "01477843923305639523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843923305639523.png",
+          "timestamp_ns": 1477843923305639523
+        },
+        "01477843923526823523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843923526823523.png",
+          "timestamp_ns": 1477843923526823523
+        },
+        "01477843923600551523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843923600551523.png",
+          "timestamp_ns": 1477843923600551523
+        },
+        "01477843923821735523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843923821735523.png",
+          "timestamp_ns": 1477843923821735523
+        },
+        "01477843923895463523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843923895463523.png",
+          "timestamp_ns": 1477843923895463523
+        },
+        "01477843924190375523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843924190375523.png",
+          "timestamp_ns": 1477843924190375523
+        },
+        "01477843924411559523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843924411559523.png",
+          "timestamp_ns": 1477843924411559523
+        },
+        "01477843924706471523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843924706471523.png",
+          "timestamp_ns": 1477843924706471523
+        },
+        "01477843924927655523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843924927655523.png",
+          "timestamp_ns": 1477843924927655523
+        },
+        "01477843925148839523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843925148839523.png",
+          "timestamp_ns": 1477843925148839523
+        },
+        "01477843925222567523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843925222567523.png",
+          "timestamp_ns": 1477843925222567523
+        },
+        "01477843925443751523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843925443751523.png",
+          "timestamp_ns": 1477843925443751523
+        },
+        "01477843925664935523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843925664935523.png",
+          "timestamp_ns": 1477843925664935523
+        },
+        "01477843925886119523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843925886119523.png",
+          "timestamp_ns": 1477843925886119523
+        },
+        "01477843926328487523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843926328487523.png",
+          "timestamp_ns": 1477843926328487523
+        },
+        "01477843926402215523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843926402215523.png",
+          "timestamp_ns": 1477843926402215523
+        },
+        "01477843926697127523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843926697127523.png",
+          "timestamp_ns": 1477843926697127523
+        },
+        "01477843926844583523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843926844583523.png",
+          "timestamp_ns": 1477843926844583523
+        },
+        "01477843927139495523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843927139495523.png",
+          "timestamp_ns": 1477843927139495523
+        },
+        "01477843927286951523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843927286951523.png",
+          "timestamp_ns": 1477843927286951523
+        },
+        "01477843927286951523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843927286951523.png",
+          "timestamp_ns": 1477843927286951523
+        },
+        "01477843927508135523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843927508135523.png",
+          "timestamp_ns": 1477843927508135523
+        },
+        "01477843927729319523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843927729319523.png",
+          "timestamp_ns": 1477843927729319523
+        },
+        "01477843927950503523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843927950503523.png",
+          "timestamp_ns": 1477843927950503523
+        },
+        "01477843928097959523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843928097959523.png",
+          "timestamp_ns": 1477843928097959523
+        },
+        "01477843928392871523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843928392871523.png",
+          "timestamp_ns": 1477843928392871523
+        },
+        "01477843928687783523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843928687783523.png",
+          "timestamp_ns": 1477843928687783523
+        },
+        "01477843928908967523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843928908967523.png",
+          "timestamp_ns": 1477843928908967523
+        },
+        "01477843929130151523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843929130151523.png",
+          "timestamp_ns": 1477843929130151523
+        },
+        "01477843929203879523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843929203879523.png",
+          "timestamp_ns": 1477843929203879523
+        },
+        "01477843929351335523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843929351335523.png",
+          "timestamp_ns": 1477843929351335523
+        },
+        "01477843929572519523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843929572519523.png",
+          "timestamp_ns": 1477843929572519523
+        },
+        "01477843929793703523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843929793703523.png",
+          "timestamp_ns": 1477843929793703523
+        },
+        "01477843929941159523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843929941159523.png",
+          "timestamp_ns": 1477843929941159523
+        },
+        "01477843930162343523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843930162343523.png",
+          "timestamp_ns": 1477843930162343523
+        },
+        "01477843930383527523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843930383527523.png",
+          "timestamp_ns": 1477843930383527523
+        },
+        "01477843931047079523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843931047079523.png",
+          "timestamp_ns": 1477843931047079523
+        },
+        "01477843931268263523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843931268263523.png",
+          "timestamp_ns": 1477843931268263523
+        },
+        "01477843931636903523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843931636903523.png",
+          "timestamp_ns": 1477843931636903523
+        },
+        "01477843931710631523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843931710631523.png",
+          "timestamp_ns": 1477843931710631523
+        },
+        "01477843931931815523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843931931815523.png",
+          "timestamp_ns": 1477843931931815523
+        },
+        "01477843932521639523_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477843932521639523.png",
+          "timestamp_ns": 1477843932521639523
+        },
+        "01477843933258919523_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477843933258919523.png",
+          "timestamp_ns": 1477843933258919523
+        },
+        "01477843933627559523_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477843933627559523.png",
+          "timestamp_ns": 1477843933627559523
+        },
+        "01477843934586023523_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477843934586023523.png",
+          "timestamp_ns": 1477843934586023523
+        }
+      },
+      "source_count": 948,
+      "validation": [
+        "01477843918218407523_cam04.png",
+        "01477843920430247523_cam05.png",
+        "01477843922125991523_cam06.png",
+        "01477843923305639523_cam07.png",
+        "01477843925222567523_cam04.png",
+        "01477843927286951523_cam05.png",
+        "01477843929351335523_cam06.png",
+        "01477843931931815523_cam07.png"
+      ],
+      "validation_source_ids": [
+        "01477843918218407523_cam04.png",
+        "01477843920430247523_cam05.png",
+        "01477843922125991523_cam06.png",
+        "01477843923305639523_cam07.png",
+        "01477843925222567523_cam04.png",
+        "01477843927286951523_cam05.png",
+        "01477843929351335523_cam06.png",
+        "01477843931931815523_cam07.png"
+      ],
+      "views": 80
+    },
+    "forest": {
+      "controls": {
+        "control_ate": 7.663127947144769e-16,
+        "control_rotation_error": 9.10760868511175e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.5882352941176472,
+        "reference_ate": 1.9397039981326617e-15,
+        "reference_rotation_error": 3.6809511930627615e-07
+      },
+      "diagonal": 6.8346806559579765,
+      "eligible_count": 566,
+      "frozen_json": "/home/loch/rescene-data/eth3d/ready/forest/frozen.json",
+      "frozen_json_sha256": "6e70aa95cbe2a4c614bbc1b866275284176ff101f09490c83099eba39e585e37",
+      "ground_truth_mlp": "/home/loch/rescene-data/eth3d/reference/forest/rig_scan_eval/scan_alignment.mlp",
+      "ground_truth_mlp_sha256": "2aabde499ebd841afcc2643e921325d85e7a0d0f48a46385ad7af83738891e9f",
+      "reference_model": "/home/loch/rescene-data/eth3d/reference/forest/rig_calibration_undistorted",
+      "reference_model_digest": {
+        "combined_sha256": "e0f829bc77b6721cba7f5119ad9756772b536ecd83aee62664a1b9ad54fedbcc",
+        "files": {
+          "cameras.txt": "53758ac3021a8aac348b362006a2bf5f0d528a934c82d022e8cb1050d5302911",
+          "images.txt": "aae421584db1e82ff10f3ff821d2745adcb53109f784579d11f551ea6acde9ac",
+          "points3D.txt": "ed482c81bc4138c1eb5b74b59e53ec8ed88913bd3414c8cb68b5ba492aac7c11"
+        }
+      },
+      "selected_source_origins": {
+        "01474982922066603972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982922066603972.png",
+          "timestamp_ns": 1474982922066603972
+        },
+        "01474982922361515972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982922361515972.png",
+          "timestamp_ns": 1474982922361515972
+        },
+        "01474982922582699972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982922582699972.png",
+          "timestamp_ns": 1474982922582699972
+        },
+        "01474982923025067972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982923025067972.png",
+          "timestamp_ns": 1474982923025067972
+        },
+        "01474982923246251972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982923246251972.png",
+          "timestamp_ns": 1474982923246251972
+        },
+        "01474982923467435972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982923467435972.png",
+          "timestamp_ns": 1474982923467435972
+        },
+        "01474982923614891972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982923614891972.png",
+          "timestamp_ns": 1474982923614891972
+        },
+        "01474982924057259972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982924057259972.png",
+          "timestamp_ns": 1474982924057259972
+        },
+        "01474982924425899972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982924425899972.png",
+          "timestamp_ns": 1474982924425899972
+        },
+        "01474982924941995972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982924941995972.png",
+          "timestamp_ns": 1474982924941995972
+        },
+        "01474982925236907972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982925236907972.png",
+          "timestamp_ns": 1474982925236907972
+        },
+        "01474982925531819972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982925531819972.png",
+          "timestamp_ns": 1474982925531819972
+        },
+        "01474982925826731972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982925826731972.png",
+          "timestamp_ns": 1474982925826731972
+        },
+        "01474982925974187972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982925974187972.png",
+          "timestamp_ns": 1474982925974187972
+        },
+        "01474982926195371972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982926195371972.png",
+          "timestamp_ns": 1474982926195371972
+        },
+        "01474982926269099972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982926269099972.png",
+          "timestamp_ns": 1474982926269099972
+        },
+        "01474982926416555972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982926416555972.png",
+          "timestamp_ns": 1474982926416555972
+        },
+        "01474982926785195972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982926785195972.png",
+          "timestamp_ns": 1474982926785195972
+        },
+        "01474982927301291972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982927301291972.png",
+          "timestamp_ns": 1474982927301291972
+        },
+        "01474982927375019972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982927375019972.png",
+          "timestamp_ns": 1474982927375019972
+        },
+        "01474982927817387972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982927817387972.png",
+          "timestamp_ns": 1474982927817387972
+        },
+        "01474982928333483972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982928333483972.png",
+          "timestamp_ns": 1474982928333483972
+        },
+        "01474982928775851972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982928775851972.png",
+          "timestamp_ns": 1474982928775851972
+        },
+        "01474982929070763972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982929070763972.png",
+          "timestamp_ns": 1474982929070763972
+        },
+        "01474982929439403972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982929439403972.png",
+          "timestamp_ns": 1474982929439403972
+        },
+        "01474982929881771972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982929881771972.png",
+          "timestamp_ns": 1474982929881771972
+        },
+        "01474982930029227972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982930029227972.png",
+          "timestamp_ns": 1474982930029227972
+        },
+        "01474982930397867972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982930397867972.png",
+          "timestamp_ns": 1474982930397867972
+        },
+        "01474982931061419972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982931061419972.png",
+          "timestamp_ns": 1474982931061419972
+        },
+        "01474982931208875972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982931208875972.png",
+          "timestamp_ns": 1474982931208875972
+        },
+        "01474982931430059972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982931430059972.png",
+          "timestamp_ns": 1474982931430059972
+        },
+        "01474982931724971972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982931724971972.png",
+          "timestamp_ns": 1474982931724971972
+        },
+        "01474982931872427972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982931872427972.png",
+          "timestamp_ns": 1474982931872427972
+        },
+        "01474982932019883972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982932019883972.png",
+          "timestamp_ns": 1474982932019883972
+        },
+        "01474982932167339972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982932167339972.png",
+          "timestamp_ns": 1474982932167339972
+        },
+        "01474982932241067972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982932241067972.png",
+          "timestamp_ns": 1474982932241067972
+        },
+        "01474982932462251972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982932462251972.png",
+          "timestamp_ns": 1474982932462251972
+        },
+        "01474982932683435972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982932683435972.png",
+          "timestamp_ns": 1474982932683435972
+        },
+        "01474982932757163972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982932757163972.png",
+          "timestamp_ns": 1474982932757163972
+        },
+        "01474982932904619972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982932904619972.png",
+          "timestamp_ns": 1474982932904619972
+        },
+        "01474982933052075972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982933052075972.png",
+          "timestamp_ns": 1474982933052075972
+        },
+        "01474982933273259972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982933273259972.png",
+          "timestamp_ns": 1474982933273259972
+        },
+        "01474982933568171972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982933568171972.png",
+          "timestamp_ns": 1474982933568171972
+        },
+        "01474982933863083972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982933863083972.png",
+          "timestamp_ns": 1474982933863083972
+        },
+        "01474982934010539972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982934010539972.png",
+          "timestamp_ns": 1474982934010539972
+        },
+        "01474982934084267972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982934084267972.png",
+          "timestamp_ns": 1474982934084267972
+        },
+        "01474982934305451972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982934305451972.png",
+          "timestamp_ns": 1474982934305451972
+        },
+        "01474982934526635972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982934526635972.png",
+          "timestamp_ns": 1474982934526635972
+        },
+        "01474982934600363972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982934600363972.png",
+          "timestamp_ns": 1474982934600363972
+        },
+        "01474982934969003972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982934969003972.png",
+          "timestamp_ns": 1474982934969003972
+        },
+        "01474982935337643972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982935337643972.png",
+          "timestamp_ns": 1474982935337643972
+        },
+        "01474982935927467972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982935927467972.png",
+          "timestamp_ns": 1474982935927467972
+        },
+        "01474982936074923972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982936074923972.png",
+          "timestamp_ns": 1474982936074923972
+        },
+        "01474982936591019972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982936591019972.png",
+          "timestamp_ns": 1474982936591019972
+        },
+        "01474982936738475972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982936738475972.png",
+          "timestamp_ns": 1474982936738475972
+        },
+        "01474982936885931972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982936885931972.png",
+          "timestamp_ns": 1474982936885931972
+        },
+        "01474982936959659972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982936959659972.png",
+          "timestamp_ns": 1474982936959659972
+        },
+        "01474982937107115972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982937107115972.png",
+          "timestamp_ns": 1474982937107115972
+        },
+        "01474982937254571972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982937254571972.png",
+          "timestamp_ns": 1474982937254571972
+        },
+        "01474982937402027972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982937402027972.png",
+          "timestamp_ns": 1474982937402027972
+        },
+        "01474982937549483972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982937549483972.png",
+          "timestamp_ns": 1474982937549483972
+        },
+        "01474982937696939972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982937696939972.png",
+          "timestamp_ns": 1474982937696939972
+        },
+        "01474982937844395972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982937844395972.png",
+          "timestamp_ns": 1474982937844395972
+        },
+        "01474982937991851972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982937991851972.png",
+          "timestamp_ns": 1474982937991851972
+        },
+        "01474982938065579972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982938065579972.png",
+          "timestamp_ns": 1474982938065579972
+        },
+        "01474982938139307972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982938139307972.png",
+          "timestamp_ns": 1474982938139307972
+        },
+        "01474982938286763972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982938286763972.png",
+          "timestamp_ns": 1474982938286763972
+        },
+        "01474982938434219972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982938434219972.png",
+          "timestamp_ns": 1474982938434219972
+        },
+        "01474982938581675972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982938581675972.png",
+          "timestamp_ns": 1474982938581675972
+        },
+        "01474982938729131972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982938729131972.png",
+          "timestamp_ns": 1474982938729131972
+        },
+        "01474982938950315972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982938950315972.png",
+          "timestamp_ns": 1474982938950315972
+        },
+        "01474982939171499972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982939171499972.png",
+          "timestamp_ns": 1474982939171499972
+        },
+        "01474982939318955972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982939318955972.png",
+          "timestamp_ns": 1474982939318955972
+        },
+        "01474982939540139972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982939540139972.png",
+          "timestamp_ns": 1474982939540139972
+        },
+        "01474982939835051972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982939835051972.png",
+          "timestamp_ns": 1474982939835051972
+        },
+        "01474982939835051972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982939835051972.png",
+          "timestamp_ns": 1474982939835051972
+        },
+        "01474982940056235972_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1474982940056235972.png",
+          "timestamp_ns": 1474982940056235972
+        },
+        "01474982940129963972_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1474982940129963972.png",
+          "timestamp_ns": 1474982940129963972
+        },
+        "01474982940719787972_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1474982940719787972.png",
+          "timestamp_ns": 1474982940719787972
+        },
+        "01474982941088427972_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1474982941088427972.png",
+          "timestamp_ns": 1474982941088427972
+        }
+      },
+      "source_count": 1028,
+      "validation": [
+        "01474982923467435972_cam04.png",
+        "01474982926195371972_cam05.png",
+        "01474982929439403972_cam06.png",
+        "01474982932167339972_cam07.png",
+        "01474982934084267972_cam04.png",
+        "01474982936738475972_cam05.png",
+        "01474982938139307972_cam06.png",
+        "01474982939835051972_cam07.png"
+      ],
+      "validation_source_ids": [
+        "01474982923467435972_cam04.png",
+        "01474982926195371972_cam05.png",
+        "01474982929439403972_cam06.png",
+        "01474982932167339972_cam07.png",
+        "01474982934084267972_cam04.png",
+        "01474982936738475972_cam05.png",
+        "01474982938139307972_cam06.png",
+        "01474982939835051972_cam07.png"
+      ],
+      "views": 80
+    },
+    "playground": {
+      "controls": {
+        "control_ate": 7.144028522217822e-16,
+        "control_rotation_error": 6.698394118634807e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.5882352941176469,
+        "reference_ate": 3.457769959779852e-16,
+        "reference_rotation_error": 6.845501658388904e-07
+      },
+      "diagonal": 2.406056035482382,
+      "eligible_count": 636,
+      "frozen_json": "/home/loch/rescene-data/eth3d/ready/playground/frozen.json",
+      "frozen_json_sha256": "dfadd76b0139bf07a3938806cde8b3d3b0dcafb4ecc2dbcf833f945d1cf32c4e",
+      "ground_truth_mlp": "/home/loch/rescene-data/eth3d/reference/playground/rig_scan_eval/scan_alignment.mlp",
+      "ground_truth_mlp_sha256": "c088c04af53d265b3210be3ff6cba5d1bd704935e8de2ddad1c2c22137ce4409",
+      "reference_model": "/home/loch/rescene-data/eth3d/reference/playground/rig_calibration_undistorted",
+      "reference_model_digest": {
+        "combined_sha256": "3102739b6719c0dc0c3d6845a02ca5b345f92f8d4f8454b2d0e776b7c9186159",
+        "files": {
+          "cameras.txt": "164f9204a6273b952e8466daa447e71f8e887c56d2373db0e2ff90c88b290fd5",
+          "images.txt": "c861428c8cd04ba8a512ac8ccc7fb068413a3cae630afe8e51729222fb023018",
+          "points3D.txt": "784105bb69a30b426ac9af609a0191ba9992598a0773ad93625113002f1c9f2f"
+        }
+      },
+      "selected_source_origins": {
+        "01477833684731883598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833684731883598.png",
+          "timestamp_ns": 1477833684731883598
+        },
+        "01477833685100523598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833685100523598.png",
+          "timestamp_ns": 1477833685100523598
+        },
+        "01477833685395435598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833685395435598.png",
+          "timestamp_ns": 1477833685395435598
+        },
+        "01477833685764075598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833685764075598.png",
+          "timestamp_ns": 1477833685764075598
+        },
+        "01477833686058987598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833686058987598.png",
+          "timestamp_ns": 1477833686058987598
+        },
+        "01477833686206443598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833686206443598.png",
+          "timestamp_ns": 1477833686206443598
+        },
+        "01477833686501355598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833686501355598.png",
+          "timestamp_ns": 1477833686501355598
+        },
+        "01477833686722539598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833686722539598.png",
+          "timestamp_ns": 1477833686722539598
+        },
+        "01477833686869995598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833686869995598.png",
+          "timestamp_ns": 1477833686869995598
+        },
+        "01477833687164907598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833687164907598.png",
+          "timestamp_ns": 1477833687164907598
+        },
+        "01477833687312363598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833687312363598.png",
+          "timestamp_ns": 1477833687312363598
+        },
+        "01477833687533547598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833687533547598.png",
+          "timestamp_ns": 1477833687533547598
+        },
+        "01477833687754731598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833687754731598.png",
+          "timestamp_ns": 1477833687754731598
+        },
+        "01477833687975915598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833687975915598.png",
+          "timestamp_ns": 1477833687975915598
+        },
+        "01477833688270827598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833688270827598.png",
+          "timestamp_ns": 1477833688270827598
+        },
+        "01477833688344555598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833688344555598.png",
+          "timestamp_ns": 1477833688344555598
+        },
+        "01477833688492011598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833688492011598.png",
+          "timestamp_ns": 1477833688492011598
+        },
+        "01477833688786923598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833688786923598.png",
+          "timestamp_ns": 1477833688786923598
+        },
+        "01477833689081835598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833689081835598.png",
+          "timestamp_ns": 1477833689081835598
+        },
+        "01477833689229291598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833689229291598.png",
+          "timestamp_ns": 1477833689229291598
+        },
+        "01477833689450475598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833689450475598.png",
+          "timestamp_ns": 1477833689450475598
+        },
+        "01477833689597931598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833689597931598.png",
+          "timestamp_ns": 1477833689597931598
+        },
+        "01477833689892843598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833689892843598.png",
+          "timestamp_ns": 1477833689892843598
+        },
+        "01477833690187755598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833690187755598.png",
+          "timestamp_ns": 1477833690187755598
+        },
+        "01477833690408939598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833690408939598.png",
+          "timestamp_ns": 1477833690408939598
+        },
+        "01477833690556395598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833690556395598.png",
+          "timestamp_ns": 1477833690556395598
+        },
+        "01477833690630123598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833690630123598.png",
+          "timestamp_ns": 1477833690630123598
+        },
+        "01477833690925035598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833690925035598.png",
+          "timestamp_ns": 1477833690925035598
+        },
+        "01477833691367403598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833691367403598.png",
+          "timestamp_ns": 1477833691367403598
+        },
+        "01477833691588587598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833691588587598.png",
+          "timestamp_ns": 1477833691588587598
+        },
+        "01477833691809771598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833691809771598.png",
+          "timestamp_ns": 1477833691809771598
+        },
+        "01477833692030955598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833692030955598.png",
+          "timestamp_ns": 1477833692030955598
+        },
+        "01477833692178411598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833692178411598.png",
+          "timestamp_ns": 1477833692178411598
+        },
+        "01477833692325867598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833692325867598.png",
+          "timestamp_ns": 1477833692325867598
+        },
+        "01477833692547051598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833692547051598.png",
+          "timestamp_ns": 1477833692547051598
+        },
+        "01477833692694507598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833692694507598.png",
+          "timestamp_ns": 1477833692694507598
+        },
+        "01477833692989419598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833692989419598.png",
+          "timestamp_ns": 1477833692989419598
+        },
+        "01477833693210603598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833693210603598.png",
+          "timestamp_ns": 1477833693210603598
+        },
+        "01477833693652971598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833693652971598.png",
+          "timestamp_ns": 1477833693652971598
+        },
+        "01477833694169067598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833694169067598.png",
+          "timestamp_ns": 1477833694169067598
+        },
+        "01477833694463979598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833694463979598.png",
+          "timestamp_ns": 1477833694463979598
+        },
+        "01477833694685163598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833694685163598.png",
+          "timestamp_ns": 1477833694685163598
+        },
+        "01477833694980075598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833694980075598.png",
+          "timestamp_ns": 1477833694980075598
+        },
+        "01477833695201259598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833695201259598.png",
+          "timestamp_ns": 1477833695201259598
+        },
+        "01477833695422443598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833695422443598.png",
+          "timestamp_ns": 1477833695422443598
+        },
+        "01477833695496171598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833695496171598.png",
+          "timestamp_ns": 1477833695496171598
+        },
+        "01477833695643627598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833695643627598.png",
+          "timestamp_ns": 1477833695643627598
+        },
+        "01477833695864811598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833695864811598.png",
+          "timestamp_ns": 1477833695864811598
+        },
+        "01477833696012267598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833696012267598.png",
+          "timestamp_ns": 1477833696012267598
+        },
+        "01477833696380907598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833696380907598.png",
+          "timestamp_ns": 1477833696380907598
+        },
+        "01477833696454635598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833696454635598.png",
+          "timestamp_ns": 1477833696454635598
+        },
+        "01477833696602091598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833696602091598.png",
+          "timestamp_ns": 1477833696602091598
+        },
+        "01477833696823275598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833696823275598.png",
+          "timestamp_ns": 1477833696823275598
+        },
+        "01477833697044459598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833697044459598.png",
+          "timestamp_ns": 1477833697044459598
+        },
+        "01477833697265643598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833697265643598.png",
+          "timestamp_ns": 1477833697265643598
+        },
+        "01477833697339371598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833697339371598.png",
+          "timestamp_ns": 1477833697339371598
+        },
+        "01477833697486827598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833697486827598.png",
+          "timestamp_ns": 1477833697486827598
+        },
+        "01477833697634283598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833697634283598.png",
+          "timestamp_ns": 1477833697634283598
+        },
+        "01477833698150379598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833698150379598.png",
+          "timestamp_ns": 1477833698150379598
+        },
+        "01477833698297835598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833698297835598.png",
+          "timestamp_ns": 1477833698297835598
+        },
+        "01477833698666475598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833698666475598.png",
+          "timestamp_ns": 1477833698666475598
+        },
+        "01477833698813931598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833698813931598.png",
+          "timestamp_ns": 1477833698813931598
+        },
+        "01477833699108843598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833699108843598.png",
+          "timestamp_ns": 1477833699108843598
+        },
+        "01477833699256299598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833699256299598.png",
+          "timestamp_ns": 1477833699256299598
+        },
+        "01477833699477483598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833699477483598.png",
+          "timestamp_ns": 1477833699477483598
+        },
+        "01477833699551211598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833699551211598.png",
+          "timestamp_ns": 1477833699551211598
+        },
+        "01477833699698667598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833699698667598.png",
+          "timestamp_ns": 1477833699698667598
+        },
+        "01477833699993579598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833699993579598.png",
+          "timestamp_ns": 1477833699993579598
+        },
+        "01477833700214763598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833700214763598.png",
+          "timestamp_ns": 1477833700214763598
+        },
+        "01477833700435947598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833700435947598.png",
+          "timestamp_ns": 1477833700435947598
+        },
+        "01477833700509675598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833700509675598.png",
+          "timestamp_ns": 1477833700509675598
+        },
+        "01477833700878315598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833700878315598.png",
+          "timestamp_ns": 1477833700878315598
+        },
+        "01477833701025771598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833701025771598.png",
+          "timestamp_ns": 1477833701025771598
+        },
+        "01477833701173227598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833701173227598.png",
+          "timestamp_ns": 1477833701173227598
+        },
+        "01477833701320683598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833701320683598.png",
+          "timestamp_ns": 1477833701320683598
+        },
+        "01477833701468139598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833701468139598.png",
+          "timestamp_ns": 1477833701468139598
+        },
+        "01477833701689323598_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477833701689323598.png",
+          "timestamp_ns": 1477833701689323598
+        },
+        "01477833701910507598_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477833701910507598.png",
+          "timestamp_ns": 1477833701910507598
+        },
+        "01477833702057963598_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477833702057963598.png",
+          "timestamp_ns": 1477833702057963598
+        },
+        "01477833702205419598_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477833702205419598.png",
+          "timestamp_ns": 1477833702205419598
+        }
+      },
+      "source_count": 960,
+      "validation": [
+        "01477833686206443598_cam04.png",
+        "01477833688270827598_cam05.png",
+        "01477833690408939598_cam06.png",
+        "01477833692547051598_cam07.png",
+        "01477833695496171598_cam04.png",
+        "01477833697339371598_cam05.png",
+        "01477833699551211598_cam06.png",
+        "01477833701468139598_cam07.png"
+      ],
+      "validation_source_ids": [
+        "01477833686206443598_cam04.png",
+        "01477833688270827598_cam05.png",
+        "01477833690408939598_cam06.png",
+        "01477833692547051598_cam07.png",
+        "01477833695496171598_cam04.png",
+        "01477833697339371598_cam05.png",
+        "01477833699551211598_cam06.png",
+        "01477833701468139598_cam07.png"
+      ],
+      "views": 80
+    },
+    "terrains": {
+      "controls": {
+        "control_ate": 1.2382823865225278e-15,
+        "control_rotation_error": 3.933733427573982e-07,
+        "control_scale": 1.7,
+        "expected_recovered_scale": 0.5882352941176471,
+        "passed": true,
+        "recovered_scale": 0.5882352941176473,
+        "reference_ate": 4.2500264926180923e-16,
+        "reference_rotation_error": 1.5883618339670489e-06
+      },
+      "diagonal": 4.64783410605558,
+      "eligible_count": 322,
+      "frozen_json": "/home/loch/rescene-data/eth3d/ready/terrains/frozen.json",
+      "frozen_json_sha256": "15ccd66914d991de134637db487a80cff38a17c879b49757b545839ca256f14e",
+      "ground_truth_mlp": "/home/loch/rescene-data/eth3d/reference/terrains/rig_scan_eval/scan_alignment.mlp",
+      "ground_truth_mlp_sha256": "71e82f84c448b0cd5e6a42538a8767984262d839bbb6cf259209f2eebd5e956b",
+      "reference_model": "/home/loch/rescene-data/eth3d/reference/terrains/rig_calibration_undistorted",
+      "reference_model_digest": {
+        "combined_sha256": "495aed2abdfe0428468e43a306882094581d04f9176c4e15960cda6b8166ebbe",
+        "files": {
+          "cameras.txt": "fbe1916c79f64be9c3d24aacf1cd8038748ef45c713282d29bfd33824e99ecdd",
+          "images.txt": "caf4913cca8574893f53b1e5e1afc388d5ec3cb344e7a0f089e4851ab717b3c6",
+          "points3D.txt": "32bd25f93fb099778d9a51d83da7d1e229dbd6f129e461ce9592b5fd0068ed3f"
+        }
+      },
+      "selected_source_origins": {
+        "01477838497933937559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838497933937559.png",
+          "timestamp_ns": 1477838497933937559
+        },
+        "01477838498155121559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838498155121559.png",
+          "timestamp_ns": 1477838498155121559
+        },
+        "01477838498228849559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838498228849559.png",
+          "timestamp_ns": 1477838498228849559
+        },
+        "01477838498450033559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838498450033559.png",
+          "timestamp_ns": 1477838498450033559
+        },
+        "01477838498744945559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838498744945559.png",
+          "timestamp_ns": 1477838498744945559
+        },
+        "01477838498892401559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838498892401559.png",
+          "timestamp_ns": 1477838498892401559
+        },
+        "01477838499039857559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838499039857559.png",
+          "timestamp_ns": 1477838499039857559
+        },
+        "01477838499777137559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838499777137559.png",
+          "timestamp_ns": 1477838499777137559
+        },
+        "01477838499998321559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838499998321559.png",
+          "timestamp_ns": 1477838499998321559
+        },
+        "01477838500588145559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838500588145559.png",
+          "timestamp_ns": 1477838500588145559
+        },
+        "01477838501030513559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838501030513559.png",
+          "timestamp_ns": 1477838501030513559
+        },
+        "01477838501251697559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838501251697559.png",
+          "timestamp_ns": 1477838501251697559
+        },
+        "01477838501620337559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838501620337559.png",
+          "timestamp_ns": 1477838501620337559
+        },
+        "01477838501841521559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838501841521559.png",
+          "timestamp_ns": 1477838501841521559
+        },
+        "01477838501988977559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838501988977559.png",
+          "timestamp_ns": 1477838501988977559
+        },
+        "01477838502136433559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838502136433559.png",
+          "timestamp_ns": 1477838502136433559
+        },
+        "01477838502283889559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838502283889559.png",
+          "timestamp_ns": 1477838502283889559
+        },
+        "01477838502431345559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838502431345559.png",
+          "timestamp_ns": 1477838502431345559
+        },
+        "01477838502505073559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838502505073559.png",
+          "timestamp_ns": 1477838502505073559
+        },
+        "01477838502652529559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838502652529559.png",
+          "timestamp_ns": 1477838502652529559
+        },
+        "01477838502799985559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838502799985559.png",
+          "timestamp_ns": 1477838502799985559
+        },
+        "01477838502947441559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838502947441559.png",
+          "timestamp_ns": 1477838502947441559
+        },
+        "01477838503168625559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838503168625559.png",
+          "timestamp_ns": 1477838503168625559
+        },
+        "01477838503168625559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838503168625559.png",
+          "timestamp_ns": 1477838503168625559
+        },
+        "01477838503389809559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838503389809559.png",
+          "timestamp_ns": 1477838503389809559
+        },
+        "01477838503610993559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838503610993559.png",
+          "timestamp_ns": 1477838503610993559
+        },
+        "01477838503832177559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838503832177559.png",
+          "timestamp_ns": 1477838503832177559
+        },
+        "01477838503979633559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838503979633559.png",
+          "timestamp_ns": 1477838503979633559
+        },
+        "01477838504053361559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838504053361559.png",
+          "timestamp_ns": 1477838504053361559
+        },
+        "01477838504422001559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838504422001559.png",
+          "timestamp_ns": 1477838504422001559
+        },
+        "01477838504495729559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838504495729559.png",
+          "timestamp_ns": 1477838504495729559
+        },
+        "01477838504716913559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838504716913559.png",
+          "timestamp_ns": 1477838504716913559
+        },
+        "01477838505011825559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838505011825559.png",
+          "timestamp_ns": 1477838505011825559
+        },
+        "01477838505159281559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838505159281559.png",
+          "timestamp_ns": 1477838505159281559
+        },
+        "01477838505233009559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838505233009559.png",
+          "timestamp_ns": 1477838505233009559
+        },
+        "01477838505306737559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838505306737559.png",
+          "timestamp_ns": 1477838505306737559
+        },
+        "01477838505380465559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838505380465559.png",
+          "timestamp_ns": 1477838505380465559
+        },
+        "01477838505527921559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838505527921559.png",
+          "timestamp_ns": 1477838505527921559
+        },
+        "01477838505601649559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838505601649559.png",
+          "timestamp_ns": 1477838505601649559
+        },
+        "01477838505675377559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838505675377559.png",
+          "timestamp_ns": 1477838505675377559
+        },
+        "01477838505822833559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838505822833559.png",
+          "timestamp_ns": 1477838505822833559
+        },
+        "01477838505896561559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838505896561559.png",
+          "timestamp_ns": 1477838505896561559
+        },
+        "01477838506044017559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838506044017559.png",
+          "timestamp_ns": 1477838506044017559
+        },
+        "01477838506117745559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838506117745559.png",
+          "timestamp_ns": 1477838506117745559
+        },
+        "01477838506265201559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838506265201559.png",
+          "timestamp_ns": 1477838506265201559
+        },
+        "01477838506338929559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838506338929559.png",
+          "timestamp_ns": 1477838506338929559
+        },
+        "01477838506412657559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838506412657559.png",
+          "timestamp_ns": 1477838506412657559
+        },
+        "01477838506633841559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838506633841559.png",
+          "timestamp_ns": 1477838506633841559
+        },
+        "01477838506781297559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838506781297559.png",
+          "timestamp_ns": 1477838506781297559
+        },
+        "01477838506855025559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838506855025559.png",
+          "timestamp_ns": 1477838506855025559
+        },
+        "01477838507002481559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838507002481559.png",
+          "timestamp_ns": 1477838507002481559
+        },
+        "01477838507149937559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838507149937559.png",
+          "timestamp_ns": 1477838507149937559
+        },
+        "01477838507149937559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838507149937559.png",
+          "timestamp_ns": 1477838507149937559
+        },
+        "01477838507444849559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838507444849559.png",
+          "timestamp_ns": 1477838507444849559
+        },
+        "01477838507518577559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838507518577559.png",
+          "timestamp_ns": 1477838507518577559
+        },
+        "01477838507592305559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838507592305559.png",
+          "timestamp_ns": 1477838507592305559
+        },
+        "01477838507666033559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838507666033559.png",
+          "timestamp_ns": 1477838507666033559
+        },
+        "01477838507666033559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838507666033559.png",
+          "timestamp_ns": 1477838507666033559
+        },
+        "01477838507813489559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838507813489559.png",
+          "timestamp_ns": 1477838507813489559
+        },
+        "01477838507960945559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838507960945559.png",
+          "timestamp_ns": 1477838507960945559
+        },
+        "01477838508034673559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838508034673559.png",
+          "timestamp_ns": 1477838508034673559
+        },
+        "01477838508034673559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838508034673559.png",
+          "timestamp_ns": 1477838508034673559
+        },
+        "01477838508255857559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838508255857559.png",
+          "timestamp_ns": 1477838508255857559
+        },
+        "01477838508403313559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838508403313559.png",
+          "timestamp_ns": 1477838508403313559
+        },
+        "01477838508477041559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838508477041559.png",
+          "timestamp_ns": 1477838508477041559
+        },
+        "01477838508624497559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838508624497559.png",
+          "timestamp_ns": 1477838508624497559
+        },
+        "01477838508624497559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838508624497559.png",
+          "timestamp_ns": 1477838508624497559
+        },
+        "01477838508771953559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838508771953559.png",
+          "timestamp_ns": 1477838508771953559
+        },
+        "01477838508845681559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838508845681559.png",
+          "timestamp_ns": 1477838508845681559
+        },
+        "01477838508919409559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838508919409559.png",
+          "timestamp_ns": 1477838508919409559
+        },
+        "01477838509066865559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838509066865559.png",
+          "timestamp_ns": 1477838509066865559
+        },
+        "01477838509140593559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838509140593559.png",
+          "timestamp_ns": 1477838509140593559
+        },
+        "01477838509214321559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838509214321559.png",
+          "timestamp_ns": 1477838509214321559
+        },
+        "01477838509288049559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838509288049559.png",
+          "timestamp_ns": 1477838509288049559
+        },
+        "01477838509435505559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838509435505559.png",
+          "timestamp_ns": 1477838509435505559
+        },
+        "01477838509509233559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838509509233559.png",
+          "timestamp_ns": 1477838509509233559
+        },
+        "01477838509656689559_cam04.png": {
+          "camera": 4,
+          "path": "images_rig_cam4_undistorted/1477838509656689559.png",
+          "timestamp_ns": 1477838509656689559
+        },
+        "01477838509730417559_cam05.png": {
+          "camera": 5,
+          "path": "images_rig_cam5_undistorted/1477838509730417559.png",
+          "timestamp_ns": 1477838509730417559
+        },
+        "01477838509877873559_cam06.png": {
+          "camera": 6,
+          "path": "images_rig_cam6_undistorted/1477838509877873559.png",
+          "timestamp_ns": 1477838509877873559
+        },
+        "01477838510025329559_cam07.png": {
+          "camera": 7,
+          "path": "images_rig_cam7_undistorted/1477838510025329559.png",
+          "timestamp_ns": 1477838510025329559
+        }
+      },
+      "source_count": 660,
+      "validation": [
+        "01477838498892401559_cam04.png",
+        "01477838501841521559_cam05.png",
+        "01477838503389809559_cam06.png",
+        "01477838505233009559_cam07.png",
+        "01477838506338929559_cam04.png",
+        "01477838507592305559_cam05.png",
+        "01477838508477041559_cam06.png",
+        "01477838509509233559_cam07.png"
+      ],
+      "validation_source_ids": [
+        "01477838498892401559_cam04.png",
+        "01477838501841521559_cam05.png",
+        "01477838503389809559_cam06.png",
+        "01477838505233009559_cam07.png",
+        "01477838506338929559_cam04.png",
+        "01477838507592305559_cam05.png",
+        "01477838508477041559_cam06.png",
+        "01477838509509233559_cam07.png"
+      ],
+      "views": 80
+    }
+  },
+  "source_commit": "59741a279fe0252651d8cad574af6f1c37b1af43",
+  "source_root": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root",
+  "source_tree_sha256": "46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28",
+  "user": "loch",
+  "vendor_revisions": {
+    "dinov2": "7764ea0f912e53c92e82eb78a2a1631e92725fc8",
+    "gsplat": "512d366b67073d77ca099ede742683c165dfc23b",
+    "spz": "affd0ecea7fbb4c265ee119475af7ee5b2997482",
+    "vggt": "a288dd0f14786c93483e45524328726ab7b1b4ce"
+  },
+  "vendor_source_tree_sha256": {
+    "dinov2": "0fc8d3dd1dc80533251d1c9fb568f5391652e34ca29cd353effccf7e4d17aab6",
+    "gsplat": "13fda6b37a94ab56df55e8d99b67c1d3456bc0324a19aaa63a9e6b0d04c15ecf",
+    "spz": "a9574131c1ca6be35d32c895d1490a920ab5959d88180add9e662d8d8bfa57b3",
+    "vggt": "898039e98df40322143102cbc10476bda3a0ee9ec62ddc1f88fee04c6b4edea2"
+  },
+  "vggsfm_tracker_sha256": "451f1d218be1ef661c81d6254cbc633a5190e7d6069fe51621cc29ba5d90a404",
+  "vggt_checkpoint_sha256": "f164acf60724910d8fe1578bb499d800850c7bb0948db7555c413f9fbe60467e",
+  "wave_sha256": "957aee964f8dc018e96f832616fea44e5efccc506003ca041d8d5433174e8e30"
+}

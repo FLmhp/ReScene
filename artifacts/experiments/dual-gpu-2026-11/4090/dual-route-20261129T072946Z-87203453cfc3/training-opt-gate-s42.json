@@ -1,0 +1,44 @@
+{
+  "baseline": {
+    "metrics": {
+      "lpips": 0.43216924866040546,
+      "photometric_split": "val",
+      "photometric_step": 6999,
+      "psnr": 15.763654390970865,
+      "scene_id": "golden-kitchen",
+      "ssim": 0.3461365004380544,
+      "validation_registration_rate": 1.0
+    },
+    "path": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/resources/golden-kitchen-12-fast-vggt-v1-base-s42-7000.json",
+    "resources": {
+      "gpu_samples": 379,
+      "peak_owned_gpu_mib_sampled": 15370,
+      "valid": true,
+      "wall_seconds": 216.409
+    },
+    "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s42-7000"
+  },
+  "candidate": {
+    "metrics": {
+      "lpips": 0.4447423020998637,
+      "photometric_split": "val",
+      "photometric_step": 6999,
+      "psnr": 15.740655581156412,
+      "scene_id": "golden-kitchen",
+      "ssim": 0.34020036458969116,
+      "validation_registration_rate": 1.0
+    },
+    "path": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/resources/golden-kitchen-12-fast-vggt-v1-opt-s42-7000.json",
+    "resources": {
+      "gpu_samples": 379,
+      "peak_owned_gpu_mib_sampled": 15362,
+      "valid": true,
+      "wall_seconds": 217.159
+    },
+    "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-opt-s42-7000"
+  },
+  "failures": [
+    "lpips regressed: candidate 0.444742 > baseline 0.432169 + 0.01"
+  ],
+  "passed": false
+}

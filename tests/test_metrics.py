@@ -72,6 +72,17 @@ def test_metrics_aggregate_upstream_outputs(tmp_path: Path) -> None:
     assert metrics["spz_bytes"] == 3
     assert metrics["dataset_id"] == "dtu"
     assert metrics["dense_point_count"] == 12
+    assert "geometry_route" not in metrics
+
+
+def test_collect_metrics_copies_only_a_recorded_geometry_route(tmp_path: Path) -> None:
+    (tmp_path / "benchmark.json").write_text(
+        json.dumps({"dataset_id": "legacy", "geometry_route": "fast-colmap-sparse-v1"}), encoding="utf-8"
+    )
+    assert collect_metrics(tmp_path)["geometry_route"] == "fast-colmap-sparse-v1"
+
+    (tmp_path / "benchmark.json").write_text(json.dumps({"dataset_id": "legacy"}), encoding="utf-8")
+    assert "geometry_route" not in collect_metrics(tmp_path)
 
 
 def test_reprojection_error_ignores_nonphysical_point_errors() -> None:

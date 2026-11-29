@@ -1,0 +1,9 @@
+{
+  "backend": "colmap",
+  "duration_seconds": 68.185,
+  "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100/logs/geometry.log",
+  "finished_at": "2026-11-29T07:37:56.001720+00:00",
+  "stage": "geometry",
+  "started_at": "2026-11-29T07:36:47.817030+00:00",
+  "status": "failed"
+}

@@ -1,0 +1,19 @@
+{
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-80-balanced-vggt-reference-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T072946Z-87203453cfc3",
+    "device": "a100",
+    "route": "balanced-vggt-reference-v1",
+    "scene_id": "playground",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 80
+  },
+  "config_hash": "cf9f48abe3111e1521fb8e32857d0b74e19874991292dc496344a04c57ddc920",
+  "repeat": 1,
+  "purpose": "a100 balanced-vggt-reference-v1 screen playground seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

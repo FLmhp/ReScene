@@ -1,0 +1,12 @@
+{
+  "free_bytes": 90274369536,
+  "started_at": "2026-11-29T07:58:11Z",
+  "trials": {
+    "delivery_area-80-fast-vggt-v1-base-s42-7000": "valid",
+    "delivery_area-80-fast-vggt-v1-base-s43-7000": "valid",
+    "delivery_area-80-fast-vggt-v1-base-s44-7000": "valid",
+    "delivery_area-80-fast-vggt-v1-opt-s42-7000": "valid",
+    "delivery_area-80-fast-vggt-v1-opt-s43-7000": "valid",
+    "delivery_area-80-fast-vggt-v1-opt-s44-7000": "valid"
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "algorithm": {
+    "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+    "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+    "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+  },
+  "attempt": 1,
+  "attempt_dir": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1",
+  "backend": "mv",
+  "candidate": "depth10",
+  "commands": [
+    {
+      "argv": [
+        "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+        "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+        "--vggt-run",
+        "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+        "--views",
+        "12",
+        "--image-list",
+        "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json"
+      ],
+      "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+      "deadline_remaining_seconds": 90012.679,
+      "duration_seconds": 0.365,
+      "ended_at": "2026-11-28T19:57:05+00:00",
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": null,
+        "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+        "OMP_NUM_THREADS": null,
+        "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+        "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+        "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+      },
+      "label": "image-list",
+      "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/logs/01-image-list.log",
+      "log_bytes": 529,
+      "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/commands/01-image-list.json",
+      "returncode": 0,
+      "started_at": "2026-11-28T19:57:05+00:00",
+      "timed_out": false
+    },
+    {
+      "argv": [
+        "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+        "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+        "--scene-dir",
+        "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+        "--image-list",
+        "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json",
+        "--weights",
+        "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+        "--repo",
+        "/root/autodl-tmp/rescene-mv4090/upstream",
+        "--output",
+        "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+        "--views",
+        "12",
+        "--seed",
+        "42"
+      ],
+      "cwd": "/root/autodl-tmp/rescene-mv4090/upstream",
+      "deadline_remaining_seconds": 90012.224,
+      "duration_seconds": 27.459,
+      "ended_at": "2026-11-28T19:57:33+00:00",
+      "environment": {
+        "CUDA_VISIBLE_DEVICES": "0",
+        "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu",
+        "OMP_NUM_THREADS": null,
+        "PYTHONPATH": null,
+        "RESCENE_ROOT": null,
+        "TORCH_HOME": null
+      },
+      "gpu": {
+        "foreign_pids": [],
+        "waited_seconds": 0.087
+      },
+      "label": "mv-infer",
+      "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/logs/02-mv-infer.log",
+      "log_bytes": 4342,
+      "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/commands/02-mv-infer.json",
+      "returncode": 1,
+      "started_at": "2026-11-28T19:57:05+00:00",
+      "timed_out": false
+    }
+  ],
+  "ended_at": "2026-11-28T19:57:33+00:00",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": null,
+    "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+    "OMP_NUM_THREADS": null,
+    "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+    "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+    "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch",
+    "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+    "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+    "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+    "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+    "mv_python": "/root/autodl-tmp/rescene-mv4090/env/bin/python",
+    "mv_repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+    "mv_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+    "training_python": "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+    "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+    "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b"
+  },
+  "error": "QueueError: MV inference failed with 1",
+  "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+  "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+  "infer": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+  "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+  "inputs": {
+    "aggregate_sha256": "53ea1a65c998f4b57e4c780e26844e25f8c6e1cd4641ea002853a4ca7fcf83a0",
+    "count": 80,
+    "root": "/root/autodl-tmp/rescene-mv4090/data/playground/80",
+    "snapshot": "/root/autodl-tmp/rescene-mv4090/queue/inputs/playground.json",
+    "status": "ready",
+    "updated_at": "2026-11-28T19:51:15+00:00"
+  },
+  "job_id": "playground-mv-depth10-12-100",
+  "log_tail": "{\"argv\": [\"/root/autodl-tmp/rescene-mv4090/env/bin/python\", \"/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py\", \"--scene-dir\", \"/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100\", \"--image-list\", \"/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json\", \"--weights\", \"/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth\", \"--repo\", \"/root/autodl-tmp/rescene-mv4090/upstream\", \"--output\", \"/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz\", \"--views\", \"12\", \"--seed\", \"42\"], \"cwd\": \"/root/autodl-tmp/rescene-mv4090/upstream\"}\n/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/site-packages/torchmetrics/functional/image/lpips.py:323: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.\n  self.load_state_dict(torch.load(model_path, map_location=\"cpu\"), strict=False)\n/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py:150: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.\n  checkpoint = torch.load(str(weights), map_location=\"cpu\")\n/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:41: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n  with torch.cuda.amp.autocast(enabled=bool(use_amp)):\n/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/contextlib.py:105: FutureWarning: `torch.backends.cuda.sdp_kernel()` is deprecated. In the future, this context manager will be removed. Please see `torch.nn.attention.sdpa_kernel()` for the new context manager, with updated signature.\n  self.gen = func(*args, **kwds)\n/root/autodl-tmp/rescene-mv4090/upstream/dust3r/model.py:479: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n  with torch.cuda.amp.autocast(enabled=False):\n/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:50: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.\n  with torch.cuda.amp.autocast(enabled=False):\npure inference time (only predictions of pcd and 3DGS parameters, not including cam pose estimations) 1.7185277938842773 nv 12\nTraceback (most recent call last):\n  File \"/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py\", line 609, in <module>\n    sys.exit(main())\n             ^^^^^^\n  File \"/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py\", line 458, in main\n    raise ValueError(\nValueError: view 6 retained 0/5 points (0.00%) after fixed 4px reprojection filtering\n\nexit_code=1 timed_out=False\n",
+  "objective_id": "pg-depth10-smoke",
+  "oom": false,
+  "reason": "QueueError: MV inference failed with 1",
+  "recorded_at": "2026-11-28T19:57:33+00:00",
+  "repo": {
+    "commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+    "path": "/root/autodl-tmp/rescene-mv4090/upstream"
+  },
+  "scene": "playground",
+  "seed": 42,
+  "started_at": "2026-11-28T19:57:05+00:00",
+  "status": "failed",
+  "steps": 100,
+  "vggt_run": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+  "views": 12,
+  "weights": {
+    "bytes": 7938711245,
+    "mtime_ns": 1795892208561837230,
+    "path": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+    "sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+    "verified_at": "2026-11-28T19:15:10+00:00"
+  }
+}

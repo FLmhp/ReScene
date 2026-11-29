@@ -1,0 +1,9 @@
+{
+  "duration_seconds": 4.388,
+  "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-vggt-v1-s42-100/logs/training.log",
+  "finished_at": "2026-11-29T05:23:40.047681+00:00",
+  "stage": "training",
+  "started_at": "2026-11-29T05:23:35.660192+00:00",
+  "status": "failed",
+  "steps": 100
+}

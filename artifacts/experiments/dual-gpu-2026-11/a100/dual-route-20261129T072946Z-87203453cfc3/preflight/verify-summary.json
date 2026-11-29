@@ -1,0 +1,58 @@
+{
+  "device": "a100",
+  "failures": [],
+  "groups": {
+    "('delivery_area', 42, 100, 'screen')": [
+      "delivery_area-80-fast-colmap-sparse-v1-s42-100",
+      "delivery_area-80-fast-vggt-v1-s42-100"
+    ],
+    "('delivery_area', 42, 7000, 'training-opt')": [
+      "delivery_area-80-fast-vggt-v1-base-s42-7000",
+      "delivery_area-80-fast-vggt-v1-opt-s42-7000"
+    ],
+    "('delivery_area', 43, 7000, 'training-opt')": [
+      "delivery_area-80-fast-vggt-v1-base-s43-7000",
+      "delivery_area-80-fast-vggt-v1-opt-s43-7000"
+    ],
+    "('delivery_area', 44, 7000, 'training-opt')": [
+      "delivery_area-80-fast-vggt-v1-base-s44-7000",
+      "delivery_area-80-fast-vggt-v1-opt-s44-7000"
+    ],
+    "('playground', 42, 100, 'screen')": [
+      "playground-80-balanced-vggt-reference-v1-s42-100",
+      "playground-80-fast-colmap-sparse-v1-s42-100",
+      "playground-80-fast-vggt-v1-s42-100"
+    ],
+    "('playground', 42, 7000, 'screen')": [
+      "playground-80-balanced-vggt-reference-v1-s42-7000",
+      "playground-80-fast-colmap-sparse-v1-s42-7000"
+    ]
+  },
+  "scenes": {
+    "delivery_area": {
+      "frozen_80": 80,
+      "images": 80,
+      "validation": 8
+    },
+    "playground": {
+      "frozen_80": 80,
+      "images": 80,
+      "validation": 8
+    }
+  },
+  "specs": [
+    "delivery_area-80-fast-colmap-sparse-v1-s42-100.json",
+    "delivery_area-80-fast-vggt-v1-s42-100.json",
+    "playground-80-balanced-vggt-reference-v1-s42-100.json",
+    "playground-80-balanced-vggt-reference-v1-s42-7000.json",
+    "playground-80-fast-colmap-sparse-v1-s42-100.json",
+    "playground-80-fast-colmap-sparse-v1-s42-7000.json",
+    "playground-80-fast-vggt-v1-s42-100.json",
+    "delivery_area-80-fast-vggt-v1-base-s42-7000.json",
+    "delivery_area-80-fast-vggt-v1-base-s43-7000.json",
+    "delivery_area-80-fast-vggt-v1-base-s44-7000.json",
+    "delivery_area-80-fast-vggt-v1-opt-s42-7000.json",
+    "delivery_area-80-fast-vggt-v1-opt-s43-7000.json",
+    "delivery_area-80-fast-vggt-v1-opt-s44-7000.json"
+  ]
+}

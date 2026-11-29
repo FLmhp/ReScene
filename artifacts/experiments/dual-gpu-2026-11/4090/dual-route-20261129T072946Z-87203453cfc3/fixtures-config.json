@@ -1,0 +1,9 @@
+{
+  "device": "4090",
+  "source_commit": "87203453cfc342c98516d1b729e69f533f422496",
+  "eth3d_root": null,
+  "scenes": {
+    "golden-kitchen": {"source": "/root/autodl-tmp/rescene-mv4090/data/golden-kitchen/images", "views": 12, "validation": [0, 5, 11]},
+    "playground": {"source": "/root/autodl-tmp/rescene-mv4090/data/playground/80", "views": 12, "validation": [0, 11]}
+  }
+}

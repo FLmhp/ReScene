@@ -1,0 +1,236 @@
+started 2026-11-29T08:21:31Z
+=== seed 42 ===
+418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b  /root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/mv/golden-s42-images.json
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/site-packages/torchmetrics/functional/image/lpips.py:323: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  self.load_state_dict(torch.load(model_path, map_location="cpu"), strict=False)
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/root/scripts/mvdust3r_infer.py:150: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  checkpoint = torch.load(str(weights), map_location="cpu")
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:41: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=bool(use_amp)):
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/contextlib.py:105: FutureWarning: `torch.backends.cuda.sdp_kernel()` is deprecated. In the future, this context manager will be removed. Please see `torch.nn.attention.sdpa_kernel()` for the new context manager, with updated signature.
+  self.gen = func(*args, **kwds)
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/model.py:479: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:50: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+pure inference time (only predictions of pcd and 3DGS parameters, not including cam pose estimations) 1.3630881309509277 nv 12
+{"views": 12, "points": 501162, "elapsed_seconds": 26.9, "peak_memory_mib": 3240}
+{"reprojection_p95_px_worst_view": 3.865, "raw_reprojection_p90_px_worst_view": 5.553, "retained_fraction": 0.8921}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s42-100", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 26.9, "model_inference_seconds": 1.384, "geometry_seconds": 36.537, "training_seconds": 18.6}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s42-7000", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 26.9, "model_inference_seconds": 1.384, "geometry_seconds": 35.556, "training_seconds": 193.9}
+{
+  "views": 12,
+  "steps": 7000,
+  "rows": [
+    {
+      "leg": "vggt",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s42-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 15.763654390970865,
+      "ssim": 0.3461365004380544,
+      "lpips": 0.43216924866040546,
+      "registered_images": 12,
+      "gaussian_count": 599382,
+      "training_seconds": 181.987,
+      "geometry_seconds": null,
+      "model_load_seconds": null,
+      "model_inference_seconds": null,
+      "bridge_postprocess_seconds": null,
+      "mv_bridge_seconds": null,
+      "total_seconds": 211.291,
+      "timing_scope": "vggt_pipeline",
+      "peak_vram_mb": 959.40283203125,
+      "inference_peak_vram_mb": null,
+      "inference_device": null,
+      "inference_weights_sha256": null,
+      "inference_scope": null,
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    },
+    {
+      "leg": "mv",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s42-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 16.022094408671062,
+      "ssim": 0.29063626130421955,
+      "lpips": 0.3467913071314494,
+      "registered_images": 12,
+      "gaussian_count": 829592,
+      "training_seconds": 193.854,
+      "geometry_seconds": 35.556,
+      "model_load_seconds": 15.204,
+      "model_inference_seconds": 1.384,
+      "bridge_postprocess_seconds": 2.53,
+      "mv_bridge_seconds": 26.9,
+      "total_seconds": 256.309,
+      "timing_scope": "mv_bridge+geometry+training",
+      "peak_vram_mb": 1318.6376953125,
+      "inference_peak_vram_mb": 3240,
+      "inference_device": "NVIDIA GeForce RTX 4090",
+      "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+      "inference_scope": "mv_bridge total: image load, model load, forward, PnP, NPZ export, weight hashing; model_inference_seconds is the inference_mv call (forward + output collation)",
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    }
+  ]
+}
+=== seed 43 ===
+418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b  /root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/mv/golden-s43-images.json
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/site-packages/torchmetrics/functional/image/lpips.py:323: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  self.load_state_dict(torch.load(model_path, map_location="cpu"), strict=False)
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/root/scripts/mvdust3r_infer.py:150: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  checkpoint = torch.load(str(weights), map_location="cpu")
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:41: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=bool(use_amp)):
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/contextlib.py:105: FutureWarning: `torch.backends.cuda.sdp_kernel()` is deprecated. In the future, this context manager will be removed. Please see `torch.nn.attention.sdpa_kernel()` for the new context manager, with updated signature.
+  self.gen = func(*args, **kwds)
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/model.py:479: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:50: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+pure inference time (only predictions of pcd and 3DGS parameters, not including cam pose estimations) 1.3968510627746582 nv 12
+{"views": 12, "points": 501162, "elapsed_seconds": 26.7, "peak_memory_mib": 3240}
+{"reprojection_p95_px_worst_view": 3.865, "raw_reprojection_p90_px_worst_view": 5.553, "retained_fraction": 0.8921}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s43-100", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 26.7, "model_inference_seconds": 1.418, "geometry_seconds": 36.216, "training_seconds": 18.6}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s43-7000", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 26.7, "model_inference_seconds": 1.418, "geometry_seconds": 36.536, "training_seconds": 197.3}
+{
+  "views": 12,
+  "steps": 7000,
+  "rows": [
+    {
+      "leg": "vggt",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s43-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 16.017144838968914,
+      "ssim": 0.34249680240948993,
+      "lpips": 0.3739278217156728,
+      "registered_images": 12,
+      "gaussian_count": 590433,
+      "training_seconds": 181.418,
+      "geometry_seconds": null,
+      "model_load_seconds": null,
+      "model_inference_seconds": null,
+      "bridge_postprocess_seconds": null,
+      "mv_bridge_seconds": null,
+      "total_seconds": 210.435,
+      "timing_scope": "vggt_pipeline",
+      "peak_vram_mb": 940.50146484375,
+      "inference_peak_vram_mb": null,
+      "inference_device": null,
+      "inference_weights_sha256": null,
+      "inference_scope": null,
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    },
+    {
+      "leg": "mv",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s43-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 16.2158629099528,
+      "ssim": 0.29040711124738056,
+      "lpips": 0.3421373864014943,
+      "registered_images": 12,
+      "gaussian_count": 827849,
+      "training_seconds": 197.309,
+      "geometry_seconds": 36.536,
+      "model_load_seconds": 15.094,
+      "model_inference_seconds": 1.418,
+      "bridge_postprocess_seconds": 2.519,
+      "mv_bridge_seconds": 26.7,
+      "total_seconds": 260.544,
+      "timing_scope": "mv_bridge+geometry+training",
+      "peak_vram_mb": 1314.021484375,
+      "inference_peak_vram_mb": 3240,
+      "inference_device": "NVIDIA GeForce RTX 4090",
+      "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+      "inference_scope": "mv_bridge total: image load, model load, forward, PnP, NPZ export, weight hashing; model_inference_seconds is the inference_mv call (forward + output collation)",
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    }
+  ]
+}
+=== seed 44 ===
+418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b  /root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/mv/golden-s44-images.json
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/site-packages/torchmetrics/functional/image/lpips.py:323: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  self.load_state_dict(torch.load(model_path, map_location="cpu"), strict=False)
+/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/root/scripts/mvdust3r_infer.py:150: FutureWarning: You are using `torch.load` with `weights_only=False` (the current default value), which uses the default pickle module implicitly. It is possible to construct malicious pickle data which will execute arbitrary code during unpickling (See https://github.com/pytorch/pytorch/blob/main/SECURITY.md#untrusted-models for more details). In a future release, the default value for `weights_only` will be flipped to `True`. This limits the functions that could be executed during unpickling. Arbitrary objects will no longer be allowed to be loaded via this mode unless they are explicitly allowlisted by the user via `torch.serialization.add_safe_globals`. We recommend you start setting `weights_only=True` for any use case where you don't have full control of the loaded file. Please open an issue on GitHub for any issues related to this experimental feature.
+  checkpoint = torch.load(str(weights), map_location="cpu")
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:41: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=bool(use_amp)):
+/root/autodl-tmp/rescene-mv4090/env/lib/python3.11/contextlib.py:105: FutureWarning: `torch.backends.cuda.sdp_kernel()` is deprecated. In the future, this context manager will be removed. Please see `torch.nn.attention.sdpa_kernel()` for the new context manager, with updated signature.
+  self.gen = func(*args, **kwds)
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/model.py:479: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+/root/autodl-tmp/rescene-mv4090/upstream/dust3r/inference.py:50: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+pure inference time (only predictions of pcd and 3DGS parameters, not including cam pose estimations) 1.3882858753204346 nv 12
+{"views": 12, "points": 501162, "elapsed_seconds": 27.2, "peak_memory_mib": 3240}
+{"reprojection_p95_px_worst_view": 3.865, "raw_reprojection_p90_px_worst_view": 5.553, "retained_fraction": 0.8921}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s44-100", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 27.2, "model_inference_seconds": 1.409, "geometry_seconds": 37.753, "training_seconds": 20.1}
+{"mv_run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s44-7000", "geometry": {"registered": 12, "points": 501162, "views": {"000000.jpg": {"observations": 33840, "reprojection_p90_px": 3.7428704241412096}, "000001.jpg": {"observations": 43301, "reprojection_p90_px": 2.899383646514256}, "000002.jpg": {"observations": 43351, "reprojection_p90_px": 2.393219352216908}, "000003.jpg": {"observations": 46531, "reprojection_p90_px": 2.9984160597678615}, "000004.jpg": {"observations": 34454, "reprojection_p90_px": 3.2072770674797373}, "000005.jpg": {"observations": 42162, "reprojection_p90_px": 2.892938523616368}, "000006.jpg": {"observations": 36178, "reprojection_p90_px": 3.1097479287679985}, "000007.jpg": {"observations": 41809, "reprojection_p90_px": 3.231075912795844}, "000008.jpg": {"observations": 41053, "reprojection_p90_px": 3.1017301726849142}, "000009.jpg": {"observations": 46074, "reprojection_p90_px": 2.7220338049708284}, "000010.jpg": {"observations": 45361, "reprojection_p90_px": 3.032325436606104}, "000011.jpg": {"observations": 47048, "reprojection_p90_px": 2.2039935052813653}}}, "mv_bridge_seconds": 27.2, "model_inference_seconds": 1.409, "geometry_seconds": 34.966, "training_seconds": 195.5}
+{
+  "views": 12,
+  "steps": 7000,
+  "rows": [
+    {
+      "leg": "vggt",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-fast-vggt-v1-base-s44-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 16.198063850402832,
+      "ssim": 0.34447182218233746,
+      "lpips": 0.3782223165035248,
+      "registered_images": 12,
+      "gaussian_count": 594363,
+      "training_seconds": 180.432,
+      "geometry_seconds": null,
+      "model_load_seconds": null,
+      "model_inference_seconds": null,
+      "bridge_postprocess_seconds": null,
+      "mv_bridge_seconds": null,
+      "total_seconds": 209.209,
+      "timing_scope": "vggt_pipeline",
+      "peak_vram_mb": 946.2998046875,
+      "inference_peak_vram_mb": null,
+      "inference_device": null,
+      "inference_weights_sha256": null,
+      "inference_scope": null,
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    },
+    {
+      "leg": "mv",
+      "run": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/golden-kitchen-12-mv-filtered-s44-7000",
+      "scene_id": "golden-kitchen",
+      "psnr": 15.840327262878418,
+      "ssim": 0.3065721094608307,
+      "lpips": 0.4316735366980235,
+      "registered_images": 12,
+      "gaussian_count": 829736,
+      "training_seconds": 195.492,
+      "geometry_seconds": 34.966,
+      "model_load_seconds": 15.171,
+      "model_inference_seconds": 1.409,
+      "bridge_postprocess_seconds": 2.801,
+      "mv_bridge_seconds": 27.2,
+      "total_seconds": 257.657,
+      "timing_scope": "mv_bridge+geometry+training",
+      "peak_vram_mb": 1316.90673828125,
+      "inference_peak_vram_mb": 3240,
+      "inference_device": "NVIDIA GeForce RTX 4090",
+      "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+      "inference_scope": "mv_bridge total: image load, model load, forward, PnP, NPZ export, weight hashing; model_inference_seconds is the inference_mv call (forward + output collation)",
+      "peak_vram_scope": "training",
+      "point_fscore": null,
+      "point_metric_method": null
+    }
+  ]
+}
+finished 2026-11-29T08:39:23Z exit=0

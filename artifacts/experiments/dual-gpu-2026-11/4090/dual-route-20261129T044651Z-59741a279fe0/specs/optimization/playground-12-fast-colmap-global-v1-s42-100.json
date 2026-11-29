@@ -1,0 +1,68 @@
+{
+  "allow_missing_validation": false,
+  "batch": "dual-route-20261129T044651Z-59741a279fe0",
+  "candidate_id": "playground-12-fast-colmap-global-v1-s42-100",
+  "dataset": "rescene-public-manyview",
+  "environment_lock": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/archive/environment-lock.json",
+  "environment_lock_sha256": "fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d",
+  "fast_geometry_backend": "colmap",
+  "frame_limit": 12,
+  "group": {
+    "batch": "dual-route-20261129T044651Z-59741a279fe0",
+    "device": "4090",
+    "route": "fast-colmap-global-v1",
+    "scene_id": "playground",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 12
+  },
+  "keep_artifacts": true,
+  "overrides": {
+    "colmap_mapper": "global"
+  },
+  "pose_and_gt_geometry": "not measured; photometric holdout only",
+  "profile": "fast",
+  "purpose": "4090 fast-colmap-global-v1 exploratory optimization playground seed 42 100 steps",
+  "retain_frozen_sources": true,
+  "scene": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/inputs/playground",
+  "scene_id": "playground",
+  "seed": 42,
+  "selected_sources": [
+    "01477833684731883598_cam04.png",
+    "01477833686722539598_cam06.png",
+    "01477833687164907598_cam04.png",
+    "01477833689229291598_cam05.png",
+    "01477833695864811598_cam06.png",
+    "01477833696602091598_cam06.png",
+    "01477833697265643598_cam06.png",
+    "01477833699551211598_cam06.png",
+    "01477833700435947598_cam06.png",
+    "01477833701025771598_cam05.png",
+    "01477833701468139598_cam07.png",
+    "01477833702205419598_cam07.png"
+  ],
+  "size": 12,
+  "source_commit": "59741a279fe0252651d8cad574af6f1c37b1af43",
+  "source_sha256": {
+    "01477833684731883598_cam04.png": "62e8a157c60b796c524bc7488ce6aa82ebd2230d42eeb77263363d149c0932f3",
+    "01477833686722539598_cam06.png": "b1e5d3c78a3546a3b595a164a65e25bd19eaea7d941d30dc3660ccfe1231e05e",
+    "01477833687164907598_cam04.png": "6c2801083342000ff7bf2867aa7d22d8afc29bdeaca645c1dc49c8da928d087d",
+    "01477833689229291598_cam05.png": "0ad0e786118debd57941f16ce5db09cc807e7d6feb5293828ef173294c77c06f",
+    "01477833695864811598_cam06.png": "40b4dfd83fa862e609751429861a90971246a3c0457460415505ed29538c60e6",
+    "01477833696602091598_cam06.png": "6eba974dba7024cb51ba2f530ab420d813041bed6e152c1b66bf5d8ea90a1205",
+    "01477833697265643598_cam06.png": "3ab5efb5f77fc5edf42921604466d776ec79a348a38792986777b0caa301bf34",
+    "01477833699551211598_cam06.png": "4208113148fc2a78d639d63b97c200de1cd4ea5a7bc45ef1de629ded12b00b72",
+    "01477833700435947598_cam06.png": "8fde0c5d9101ef7ec843ac8f8b5f035b7f09662ad198be1803983f32710c51dc",
+    "01477833701025771598_cam05.png": "bce248c18976ceb21616e4e1d81acfb7e41157c291513119488ac7f8b354da6f",
+    "01477833701468139598_cam07.png": "21a3ebaa5a914ff60a31bc0a10794235ed2e728b757e5c9ed08984d32ed1e936",
+    "01477833702205419598_cam07.png": "74f677657eeb9d3f4375d0496a072e9b3a6fdbc652b2d520f0c5cfe9811eb636"
+  },
+  "steps": 100,
+  "validation": {
+    "sources": [
+      0,
+      9
+    ]
+  }
+}

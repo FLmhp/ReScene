@@ -1,0 +1,10 @@
+[
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "playground-80-balanced-vggt-reference-v1-s42-100",
+    "profile": "balanced",
+    "repeat": 1,
+    "spec": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/specs/screen/playground-80-balanced-vggt-reference-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  }
+]

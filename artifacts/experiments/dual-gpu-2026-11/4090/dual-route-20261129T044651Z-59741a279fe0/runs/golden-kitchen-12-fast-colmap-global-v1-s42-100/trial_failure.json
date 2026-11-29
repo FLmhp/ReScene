@@ -1,0 +1,9 @@
+{
+  "missing_rendered": [],
+  "missing_sparse_support": [
+    "00.png",
+    "08.png"
+  ],
+  "reason": "frozen_views_missing",
+  "required_views": 3
+}

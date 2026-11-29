@@ -1,0 +1,4 @@
+[SPZ] Loading: /root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-100/gsplat/ply/point_cloud_99.ply
+[SPZ] Loading 433 points
+[SPZ] loadSpzPacked (NGSP): version=4, numPoints=433, shDegree=3, numStreams=6, tocByteOffset=32
+TRIAL_VALID /root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-100

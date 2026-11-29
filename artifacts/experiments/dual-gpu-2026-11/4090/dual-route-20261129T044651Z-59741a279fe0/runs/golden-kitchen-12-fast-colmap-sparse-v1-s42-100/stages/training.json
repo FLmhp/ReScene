@@ -1,0 +1,9 @@
+{
+  "duration_seconds": 7.416,
+  "error": "BackendError: command failed (1); see /root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-100/logs/training.log",
+  "finished_at": "2026-11-29T05:14:47.173582+00:00",
+  "stage": "training",
+  "started_at": "2026-11-29T05:14:39.757791+00:00",
+  "status": "failed",
+  "steps": 100
+}

@@ -1,0 +1,8 @@
+{
+  "duration_seconds": 2.43,
+  "finished_at": "2026-11-29T09:38:40.557191+00:00",
+  "max_frames": 160,
+  "stage": "preprocess",
+  "started_at": "2026-11-29T09:38:38.127575+00:00",
+  "status": "success"
+}

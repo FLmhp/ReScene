@@ -1,0 +1,12 @@
+{
+  "batch": "dual-route-20261129T072946Z-87203453cfc3",
+  "device": "a100",
+  "plan": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/plans/screen/wave-03.json",
+  "reused": false,
+  "stage": "screen",
+  "trials": [
+    "playground-80-fast-colmap-sparse-v1-s42-7000",
+    "playground-80-balanced-vggt-reference-v1-s42-7000"
+  ],
+  "wave": 3
+}

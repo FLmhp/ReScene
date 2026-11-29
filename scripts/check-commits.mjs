@@ -2,7 +2,8 @@
 /**
  * Reject commits whose subject does not follow the conventional-commit grammar.
  *
- * Merge commits are exempt because GitHub writes them.
+ * Merge commits are exempt because GitHub and explicit merges write them
+ * without a conventional type.
  */
 import { execFileSync } from 'node:child_process';
 
@@ -19,10 +20,10 @@ if (!range) {
   process.exit(1);
 }
 
-const log = execFileSync('git', ['log', '--format=%s', range], { encoding: 'utf8' });
+const log = execFileSync('git', ['log', '--no-merges', '--format=%s', range], { encoding: 'utf8' });
 const bad = log
   .split(/\r?\n/)
-  .filter((subject) => subject.trim() && !subject.startsWith('Merge '))
+  .filter((subject) => subject.trim())
   .filter((subject) => !SUBJECT.test(subject));
 
 if (bad.length) {

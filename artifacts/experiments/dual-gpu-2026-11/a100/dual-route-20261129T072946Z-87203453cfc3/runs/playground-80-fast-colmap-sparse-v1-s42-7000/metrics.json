@@ -1,0 +1,212 @@
+{
+  "schema_version": 2,
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-80-fast-colmap-sparse-v1-s42-7000",
+  "config_hash": "899abe656dd5cfe28577f95fcc71e0af9990c2d1ed99ad853fdadbf970fbce81",
+  "registered_images": 80,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477833684658155598_cam04.png",
+    "01477833684805611598_cam07.png",
+    "01477833685026795598_cam06.png",
+    "01477833685247979598_cam05.png",
+    "01477833685469163598_cam04.png",
+    "01477833685616619598_cam07.png",
+    "01477833685837803598_cam06.png",
+    "01477833686058987598_cam07.png"
+  ],
+  "validation_registered_frames": [
+    "01477833684658155598_cam04.png",
+    "01477833684805611598_cam07.png",
+    "01477833685026795598_cam06.png",
+    "01477833685247979598_cam05.png",
+    "01477833685469163598_cam04.png",
+    "01477833685616619598_cam07.png",
+    "01477833685837803598_cam06.png",
+    "01477833686058987598_cam07.png"
+  ],
+  "validation_frames_total": 8,
+  "validation_registered": 8,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.702320949868907,
+  "pose_ate": 0.0425326892551078,
+  "pose_rotation_error": 101.2417258575326,
+  "point_accuracy": 0.0,
+  "point_completeness": 0.0,
+  "point_fscore": 0.0,
+  "training_seconds": 137.906,
+  "total_seconds": 232.516,
+  "psnr": 26.658568382263184,
+  "ssim": 0.9358398988842964,
+  "lpips": 0.08954649046063423,
+  "gaussian_count": 385198,
+  "peak_vram_mb": 619.1337890625,
+  "ply_bytes": 90908205,
+  "spz_bytes": 7215524,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 6999,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477833684658155598_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 26.504671096801758,
+      "ssim": 0.9327839612960815,
+      "lpips": 0.10092397034168243,
+      "scoring_height": 518,
+      "scoring_width": 917
+    },
+    {
+      "source_id": "01477833684805611598_cam07.png",
+      "image_name": "000011.jpg",
+      "psnr": 30.645122528076172,
+      "ssim": 0.9597419500350952,
+      "lpips": 0.0742952972650528,
+      "scoring_height": 469,
+      "scoring_width": 735
+    },
+    {
+      "source_id": "01477833685026795598_cam06.png",
+      "image_name": "000022.jpg",
+      "psnr": 30.14746856689453,
+      "ssim": 0.9659088253974915,
+      "lpips": 0.06048734486103058,
+      "scoring_height": 468,
+      "scoring_width": 734
+    },
+    {
+      "source_id": "01477833685247979598_cam05.png",
+      "image_name": "000033.jpg",
+      "psnr": 20.89496421813965,
+      "ssim": 0.9115116000175476,
+      "lpips": 0.12480144947767258,
+      "scoring_height": 515,
+      "scoring_width": 961
+    },
+    {
+      "source_id": "01477833685469163598_cam04.png",
+      "image_name": "000044.jpg",
+      "psnr": 22.944272994995117,
+      "ssim": 0.9105675220489502,
+      "lpips": 0.09623219817876816,
+      "scoring_height": 518,
+      "scoring_width": 917
+    },
+    {
+      "source_id": "01477833685616619598_cam07.png",
+      "image_name": "000055.jpg",
+      "psnr": 29.369068145751953,
+      "ssim": 0.9553391933441162,
+      "lpips": 0.0716075599193573,
+      "scoring_height": 469,
+      "scoring_width": 735
+    },
+    {
+      "source_id": "01477833685837803598_cam06.png",
+      "image_name": "000066.jpg",
+      "psnr": 27.529024124145508,
+      "ssim": 0.9498931169509888,
+      "lpips": 0.08317647874355316,
+      "scoring_height": 468,
+      "scoring_width": 734
+    },
+    {
+      "source_id": "01477833686058987598_cam07.png",
+      "image_name": "000079.jpg",
+      "psnr": 25.23395538330078,
+      "ssim": 0.9009730219841003,
+      "lpips": 0.10484762489795685,
+      "scoring_height": 469,
+      "scoring_width": 735
+    }
+  ],
+  "timings": {
+    "preprocess": 1.268,
+    "geometry": 92.749,
+    "training": 137.906,
+    "export": 0.593,
+    "evaluation": 0.099
+  },
+  "evaluation_registered_images": 80,
+  "evaluation_point_cloud_frame": "trainer",
+  "evaluation_artifact_to_reference": [
+    [
+      0.005755174548995816,
+      -0.032548789993245425,
+      0.016587882601082772,
+      1.1915981875326462
+    ],
+    [
+      -0.02715646971408525,
+      0.007420561709834097,
+      0.023982598480557126,
+      -0.6100917284867422
+    ],
+    [
+      -0.02443578793244997,
+      -0.01591273537727746,
+      -0.02274600479719858,
+      1.4852198501795242
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "point_threshold": 0.02,
+  "point_metric_method": "eth3d_official",
+  "evaluation_point_cloud": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/playground-80-fast-colmap-sparse-v1-s42-7000/evaluation/aligned-reconstruction.ply",
+  "official_evaluator_sha256": "006559404604c062012bbaa3033b2587e57f16ebedb5c497987ae246dc2be44f",
+  "evaluation_evidence": {
+    "schema_version": 1,
+    "artifacts": {
+      "scene_spz_sha256": "f4027820355de32c5856542ca0263fc1056a2dbe39fbe4d59016d82fc5513a23",
+      "final_ply_sha256": "f5198489f5d0b2691385beaa9de88bc44332b278cf4bce3e655fd81dcfa1da51",
+      "dense_ply_sha256": null
+    },
+    "fields": {
+      "pose_ate": 0.0425326892551078,
+      "pose_rotation_error": 101.2417258575326,
+      "evaluation_registered_images": 80,
+      "point_accuracy": 0.0,
+      "point_completeness": 0.0,
+      "point_fscore": 0.0,
+      "point_threshold": 0.02,
+      "point_metric_method": "eth3d_official",
+      "evaluation_point_cloud_frame": "trainer",
+      "evaluation_artifact_to_reference": [
+        [
+          0.005755174548995816,
+          -0.032548789993245425,
+          0.016587882601082772,
+          1.1915981875326462
+        ],
+        [
+          -0.02715646971408525,
+          0.007420561709834097,
+          0.023982598480557126,
+          -0.6100917284867422
+        ],
+        [
+          -0.02443578793244997,
+          -0.01591273537727746,
+          -0.02274600479719858,
+          1.4852198501795242
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ]
+      ],
+      "evaluation_point_cloud": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/playground-80-fast-colmap-sparse-v1-s42-7000/evaluation/aligned-reconstruction.ply",
+      "official_evaluator_sha256": "006559404604c062012bbaa3033b2587e57f16ebedb5c497987ae246dc2be44f"
+    }
+  }
+}

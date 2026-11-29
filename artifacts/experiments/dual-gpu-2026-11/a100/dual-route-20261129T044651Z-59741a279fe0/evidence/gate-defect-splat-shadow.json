@@ -1,0 +1,16 @@
+{
+  "artifacts": {
+    "counts_equal": true,
+    "ply_points": 25157,
+    "spz_points": 25157
+  },
+  "conclusion": "frozen adapter reports splat_points_mismatch for artifacts whose direct PLY/SPZ reload both return 25157 points; candidate_100 coverage failures remain the real top-level gate cause",
+  "expected_with_correct_code": [],
+  "function": "dual_gpu_route_study._splat_failures",
+  "reload_false_result": [],
+  "reload_true_result": [
+    "splat_points_mismatch"
+  ],
+  "source_commit": "59741a279fe0252651d8cad574af6f1c37b1af43",
+  "spec": "delivery_area-80-fast-vggt-v1-s42-100"
+}
