@@ -40,6 +40,81 @@ def reprojection_errors(
     return np.linalg.norm(homogeneous[:, :2] / homogeneous[:, 2:] - pixels, axis=1)
 
 
+def _track_pairs(point3D: object) -> list[tuple[int, int]]:
+    """Read a COLMAP track as ``(image_id, point2D_idx)`` pairs across pycolmap releases."""
+    track = point3D.track
+    elements = getattr(track, "elements", track)
+    if callable(elements):
+        elements = elements()
+    if hasattr(elements, "items"):
+        elements = elements.items()
+    pairs = []
+    for element in elements:
+        if hasattr(element, "image_id"):
+            pairs.append((int(element.image_id), int(element.point2D_idx)))
+        else:
+            image_id, point2D_idx = element
+            pairs.append((int(image_id), int(point2D_idx)))
+    return pairs
+
+
+def _reload_binary(sparse: Path):
+    import pycolmap
+
+    reconstruction = pycolmap.Reconstruction()
+    if hasattr(reconstruction, "read_binary"):
+        reconstruction.read_binary(sparse)
+        return reconstruction
+    import shutil
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as directory:
+        binary = Path(directory)
+        for path in sparse.glob("*.bin"):
+            shutil.copy2(path, binary / path.name)
+        return pycolmap.Reconstruction(binary)
+
+
+def _verify_tracked_reconstruction(
+    reconstruction,
+    names: list[str],
+    points: np.ndarray,
+    image_ids: np.ndarray,
+    pixels: np.ndarray,
+    view_indices: list[np.ndarray],
+    ranks: np.ndarray,
+) -> None:
+    """Require the reloaded model to preserve every single-image 2D↔3D association."""
+    if reconstruction.num_reg_images() != len(names) or reconstruction.num_points3D() != len(points):
+        raise ValueError("COLMAP reload did not preserve geometry")
+    for view, indices in enumerate(view_indices):
+        image_id = view + 1
+        if image_id not in reconstruction.images:
+            raise ValueError(f"COLMAP reload lost image {names[view]}")
+        image = reconstruction.images[image_id]
+        if len(image.points2D) != len(indices):
+            raise ValueError(f"COLMAP reload lost observations for {names[view]}")
+        for rank, point_index in enumerate(indices):
+            observation = image.points2D[rank]
+            if int(observation.point3D_id) != int(point_index) + 1:
+                raise ValueError(f"COLMAP reload lost the 3D assignment for {names[view]}")
+            if not np.allclose(observation.xy, pixels[point_index], rtol=1e-7, atol=1e-7):
+                raise ValueError(f"COLMAP reload changed the observation pixel for {names[view]}")
+    for point_index in range(len(points)):
+        point_id = point_index + 1
+        if point_id not in reconstruction.points3D:
+            raise ValueError(f"COLMAP reload lost point {point_id}")
+        point = reconstruction.points3D[point_id]
+        if not np.allclose(point.xyz, points[point_index], rtol=1e-7, atol=1e-7):
+            raise ValueError(f"COLMAP reload changed point {point_id}")
+        expected = [(int(image_ids[point_index]) + 1, int(ranks[point_index]))]
+        if _track_pairs(point) != expected:
+            raise ValueError(f"COLMAP reload changed the single-image track of point {point_id}")
+        image_id, point2D_idx = expected[0]
+        if int(reconstruction.images[image_id].points2D[point2D_idx].point3D_id) != point_id:
+            raise ValueError(f"COLMAP track of point {point_id} is not reciprocal")
+
+
 def export_geometry(predictions: Path, scene: Path) -> dict:
     import pycolmap
 
@@ -77,12 +152,20 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
     cameras = []
     images = []
     per_view = {}
+    view_indices = [np.nonzero(image_ids == index)[0] for index in range(len(names))]
+    ranks = np.empty(len(points), dtype=np.int64)
+    points2D: list[list[str]] = []
+    for indices in view_indices:
+        ranks[indices] = np.arange(len(indices), dtype=np.int64)
+        points2D.append(
+            [f"{pixels[point_index][0]} {pixels[point_index][1]} {int(point_index) + 1}" for point_index in indices]
+        )
     for index, (name, camera, pose) in enumerate(zip(names, intrinsics, poses, strict=True)):
         with Image.open(scene / "images" / name) as image:
             width, height = image.size
-        mask = image_ids == index
-        observed = pixels[mask]
-        errors = reprojection_errors(camera, pose, points[mask], observed)
+        indices = view_indices[index]
+        observed = pixels[indices]
+        errors = reprojection_errors(camera, pose, points[indices], observed)
         p90 = float(np.percentile(errors, 90))
         if p90 > 4 or np.any(observed < 0) or np.any(observed >= (width, height)):
             raise ValueError(f"Projection mismatch for {name}: p90={p90:.3f}px")
@@ -92,17 +175,24 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
         )
         x, y, z, w = pycolmap.Rotation3d(pose[:3, :3]).quat
         tx, ty, tz = pose[:3, 3]
-        images.append(f"{camera_id} {w} {x} {y} {z} {tx} {ty} {tz} {camera_id} {name}\n")
-        per_view[name] = {"observations": int(mask.sum()), "reprojection_p90_px": p90}
+        images.append(f"{camera_id} {w} {x} {y} {z} {tx} {ty} {tz} {camera_id} {name}")
+        images.append(" ".join(points2D[index]))
+        per_view[name] = {"observations": len(indices), "reprojection_p90_px": p90}
 
     sparse = scene / "sparse" / "0"
     sparse.mkdir(parents=True, exist_ok=False)
     (sparse / "cameras.txt").write_text("\n".join(cameras) + "\n", encoding="utf-8")
     (sparse / "images.txt").write_text("\n".join(images) + "\n", encoding="utf-8")
-    # Native point maps initialize Gaussians without inventing multi-view BA tracks.
+    # Each predicted point belongs to exactly one source image. Keep that single real
+    # observation instead of inventing cross-view BA tracks.
     with (sparse / "points3D.txt").open("w", encoding="utf-8") as stream:
-        for index, (point, color) in enumerate(zip(points, colors, strict=True), 1):
-            stream.write(f"{index} {' '.join(map(str, point))} {' '.join(map(str, color))} -1\n")
+        for point_id, (point, color, view, rank) in enumerate(
+            zip(points, colors, image_ids, ranks, strict=True), 1
+        ):
+            stream.write(
+                f"{point_id} {' '.join(map(str, point))} {' '.join(map(str, color))} -1 "
+                f"{int(view) + 1} {int(rank)}\n"
+            )
     reconstruction = pycolmap.Reconstruction(sparse)
     if reconstruction.num_reg_images() != len(names) or reconstruction.num_points3D() != len(points):
         raise ValueError("COLMAP reload did not preserve geometry")
@@ -113,6 +203,9 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
         reconstruction.write(sparse)
     if not (sparse / "points3D.bin").is_file():
         raise ValueError("Binary sparse model was not written")
+    _verify_tracked_reconstruction(
+        _reload_binary(sparse), names, points, image_ids, pixels, view_indices, ranks
+    )
     return {"registered": len(names), "points": len(points), "views": per_view}
 
 
