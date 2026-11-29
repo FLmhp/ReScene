@@ -1197,4 +1197,10 @@ jq '{raw_p90_within_4px,algorithm,retention}' \
   D/queue/jobs/golden-kitchen-mv-12-100/*geometry_filter*.json
 ```
 
+**第三轮（2026-11-29）训练优化与算法比选：** 见 [双 GPU 路线研究](DUAL_GPU_ROUTE_STUDY.md) 的 §10。要点：
+`gsplat_packed` + 4 workers 的训练优化在 4090 golden-kitchen 与 A100 delivery_area 各 3 个 seed 上全部未通过门禁（资源无收益，
+seed 42/44 与 A100 seed 43 另有 LPIPS/PSNR 回退）；A100 playground 的 COLMAP 7000 恢复探针虽 80/80 注册、`final_step=6999`，
+但 artifact→reference 变换近奇异、官方 F1 为 0，记 `recovery_observed=false`；4090 MV filtered 臂保留 89.21% 点，
+原始点云未过 4 px。生产 `fast-vggt-v1`、`ProfileConfig` 默认与各端配置未变。数值与 gate 路径以 §10 为准，本节不复述。
+
 

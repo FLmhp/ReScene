@@ -456,3 +456,113 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
   A100 `$WORK/{route-gate-screen.json,fixtures.json,fixtures/eth3d-ready/*/frozen.json,archive/environment-lock.json,plans/screen/wave-01.json,preflight/**,resources/**,runs/**,logs/**}`；
   `WORK` 分别为 `/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260` 与
   `/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260`。
+
+## 10. 训练优化与算法比选（2026-11-29 第三轮；训练优化未采纳，恢复未观测）
+
+进度：代码 `87203453cfc342c98516d1b729e69f533f422496`，批次 `dual-route-20261129T072946Z-87203453cfc3`，
+两机同一 `git archive`（SHA `002dd6955b20603279c13e1691d28b2bd3bdce1ddf078bcfe9d21201643258d5`），统一绝对截止
+2026-11-30T13:29:46Z（epoch `1796045386`）。本轮只做研究与仓库整理：生产 FAST 仍为 `fast-vggt-v1`，`VERSION`、
+API/Web/客户端/Worker/OSS、生产 5090 均未触碰；训练优化与 COLMAP 恢复都没有晋级。
+
+### 10.1 身份与口径
+
+- 环境锁：4090 `fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d`、
+  A100 `a1df68c67c0ec4650fc2d614a180f54d062f5a5a316fd87f23ac6d2afdf577ba`；两机 `source_tree_sha256` 同为
+  `46e1c092…`，脚本身份由 `source_commit` 固定。
+- `fixtures.json`：4090 `48568702…`、A100 `142eada6…`。输入为 4090 golden-kitchen/playground 各 12 张连续帧
+  （验证 3/2 源）、A100 delivery_area/playground 各 80 张（4 相机 × 20 连续时间戳，验证 8 源）；A100 批次
+  `frozen.json` 的 `160`/`250` 与原 `eth3d/ready` 逐字节未变，`subsets["80"]` 指向连续窗口。
+- 训练优化两臂只差 `overrides={"gsplat_packed":true,"gsplat_train_workers":4}`；路线、场景、seed、7000 步、
+  同一 sparse 几何输入完全相同。每对 base/opt 的 `selection` 哈希一致、train/val 不相交
+  （`preflight/verify-summary.json`：4090 `8abf6dcc…`，12 spec/6 组；A100 `eb0e0b82…`，13 spec/6 组；两机 `failures=[]`）。
+- `peak_scope`：路由臂与训练优化臂取 supervisor `peak_owned_gpu_mib_sampled`（整棵 trial 进程树，含 VGGT 几何），
+  `peak_vram_mb` 只是 gsplat 训练器口径；MV 臂只有 `peak_vram_mb`。表中逐项标注，不跨口径比较、不跨设备排名。
+- 100 步只作覆盖/资源/失败证据，不作质量结论；MV 为 **filtered** 几何，`raw_p90_within_4px=false` 与指标同时出现，
+  不写成原始几何通过或生产替换。
+
+### 10.2 路由对比（4090 golden-kitchen 12，1600 px，seed 42）
+
+| 臂 | PSNR | SSIM | LPIPS | 注册/验证 | wall s | peak_owned MiB | peak_trainer MiB | PLY/SPZ 点 |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| VGGT `fast-vggt-v1` | 16.120 | 0.3378 | 0.3652 | 12/12、3/3 | 219.2 | 15362 | 965.8 | 600219/600219 |
+| COLMAP global | 13.552 | 0.3202 | 0.6458 | 12/12、3/3 | 184.7 | 1236 | 592.8 | 356518/356518 |
+
+两个 7000 步试次都 `trial_validation.valid=true`、`final_step=6999`、PLY/SPZ 点一致。COLMAP 只快 34.5 s，但 PSNR −2.57 dB、
+SSIM −0.018、LPIPS +0.281（`comparison.psnr_delta=-2.5688`），门禁 `golden-kitchen-s42` 三项质量失败，**route 不采纳**。
+100 步（只作覆盖/资源证据）：VGGT `14.287/0.3791/0.6691`（43.4 s，peak_owned 15400）、COLMAP `13.877/0.4487/0.8944`
+（17.1 s，682）；playground 12 的 VGGT 为 `degraded`（`15.341/0.5853/0.7558`，90.5 s，12686）、COLMAP 为 `algorithm`
+（14.1 s，388），两者都停在 100 步，不进入 7000。
+
+### 10.3 训练优化（4090 golden-kitchen 12 与 A100 delivery_area 80，base vs packed/4 workers）
+
+4090：
+
+| seed | 臂 | PSNR | SSIM | LPIPS | wall s | peak_owned MiB | 门禁 |
+|---|---|---:|---:|---:|---:|---:|---|
+| 42 | base | 15.764 | 0.3461 | 0.4322 | 216.4 | 15370 | — |
+| 42 | opt | 15.741 | 0.3402 | 0.4447 | 217.2 | 15362 | fail：LPIPS +0.0126 |
+| 43 | base | 16.017 | 0.3425 | 0.3739 | 214.9 | 15400 | — |
+| 43 | opt | 16.145 | 0.3412 | 0.3750 | 215.1 | 15478 | fail：资源未改善（wall +0.2 s，peak +78 MiB） |
+| 44 | base | 16.198 | 0.3445 | 0.3782 | 213.8 | 12686 | — |
+| 44 | opt | 16.228 | 0.3488 | 0.4094 | 217.3 | 12686 | fail：LPIPS +0.0312、资源未改善 |
+
+A100：
+
+| seed | 臂 | PSNR | SSIM | LPIPS | wall s | peak_owned MiB | 门禁 |
+|---|---|---:|---:|---:|---:|---:|---|
+| 42 | base | 19.631 | 0.7895 | 0.3707 | 171.3 | 28018 | — |
+| 42 | opt | 19.909 | 0.7886 | 0.3717 | 172.9 | 28018 | fail：资源未改善（wall +1.6 s，peak 相同） |
+| 43 | base | 19.982 | 0.7893 | 0.3588 | 171.9 | 28588 | — |
+| 43 | opt | 19.710 | 0.7804 | 0.3884 | 173.5 | 28018 | fail：PSNR −0.272、LPIPS +0.0297 |
+| 44 | base | 19.814 | 0.7866 | 0.3725 | 171.1 | 19422 | — |
+| 44 | opt | 20.005 | 0.7862 | 0.3772 | 173.2 | 19422 | fail：资源未改善（wall +2.1 s，peak 相同） |
+
+两臂 A100 `photometric_step=6999`、80/80 注册。`peak_owned_gpu_mib_sampled` 在 base/opt 之间相同（28018/19422），
+因为峰值由 VGGT 几何决定，打包训练器不改变它；`peak_vram_mb` 的差值也不构成可采纳收益。
+
+### 10.4 MV filtered 几何（4090 golden-kitchen 12，4 px 过滤）
+
+MV-DUSt3R+ 前向固定 12 张源图、权重 `MVDp_s2.pth`（`418118dc…de97b`）与 seed 42，因此三个 seed 的几何完全相同：
+561763 个原始点 → 保留 501162（89.21%），`raw_geometry_passed_4px=false`、`raw_p90_within_4px=false`，保留集最差视图 p95 3.865 px；
+推理 26.7–27.2 s、`peak_memory_mib=3240`（推理器口径）。
+
+| seed | MV 7000 PSNR | SSIM | LPIPS | train s | peak_vram_mb | 100 步 PSNR/SSIM/LPIPS |
+|---|---:|---:|---:|---:|---:|---|
+| 42 | 16.022 | 0.2906 | 0.3468 | 193.9 | 1318.6 | 16.465/0.3919/0.5580 |
+| 43 | 16.216 | 0.2904 | 0.3421 | 197.3 | 1314.0 | 16.465/0.3919/0.5580 |
+| 44 | 15.840 | 0.3066 | 0.4317 | 195.5 | 1316.9 | 16.465/0.3919/0.5580 |
+
+本表 `peak_scope` 是 `peak_vram_mb`（训练器），不可与路由臂的 `peak_owned_gpu_mib_sampled` 比较。同视图、同 7000 步下
+MV filtered 与 VGGT base 差 +0.26/+0.20/−0.36 dB；这**不能**写成 MV 几何可用或可替换：原始点云未过 4 px，MV 前向与
+VGGT 几何是两个不同来源，本轮也没有对同一份几何做 A/B。`mv_geometry.json`（100/7000）与 `comparison.json`（7000）已写出。
+
+### 10.5 A100 playground 恢复探针（COLMAP 与 BALANCED 7000）
+
+| 臂 | PSNR | SSIM | LPIPS | 注册 | wall s | peak_owned MiB | 官方 F1 | ATE m | 旋转° | 门禁 |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| COLMAP global | 26.659 | 0.9358 | 0.0895 | 80/80、8/8 | 234.8 | 1382 | 0.0 | 0.0425 | 101.24 | fail |
+| BALANCED 参考 | 25.360 | 0.8684 | 0.1488 | 80/80、8/8 | 205.8 | 21912 | 0.0 | 0.0438 | 24.54 | fail |
+
+两个 7000 步试次都 `final_step=6999`、PLY/SPZ 点一致（385198/442074），`evaluation/official.json` 为 `available=true`、
+`point_metric_method=eth3d_official`、2 cm 阈值；失败项是 `artifact_to_colmap_transform` 与 `evaluation_transform`：
+`metrics.evaluation_artifact_to_reference` 存在但近奇异（首行尺度约 0.0058），官方 F1 因此为 0.0。**`recovery_observed=false`**，
+不重跑、不换窗口、不用 proxy 补。100 步（覆盖/资源证据）：playground COLMAP `18.599`（104.2 s，874）、BALANCED `17.401`
+（72.9 s，28018）、VGGT `degraded` `18.938`（190.6 s，35436）；delivery_area VGGT `10.305`（42.7 s，15114）、
+COLMAP `algorithm`（69.9 s，862），delivery_area 停在 100 步。
+
+### 10.6 门禁文件与结论
+
+| 文件 | 设备 | 结果 | 主要失败项 |
+|---|---|---|---|
+| `evidence/route-gate-screen-4090.json` | 4090 | fail | `golden-kitchen-s42:psnr/ssim/lpips`；playground 未进入 7000 |
+| `evidence/route-gate-screen-a100.json` | A100 | fail | `delivery_area-s42:candidate_100:unclassified`、`reference_unavailable`；`playground-s42:artifact_to_colmap_transform`、`evaluation_transform` |
+| `training-opt-gate-s{42,43,44}.json` | 4090 | 3× fail | s42 LPIPS；s43 资源；s44 LPIPS+资源 |
+| `training-opt-gate-s{42,43,44}.json` | A100 | 3× fail | s42 资源；s43 PSNR+LPIPS；s44 资源 |
+
+- 训练优化（`gsplat_packed` + 4 workers）在 4090 与 A100 各 3 个 seed 全部失败：6 个 seed 无一满足「质量非劣且更快或峰值更低」，
+  因此**不采纳**，`ProfileConfig` 默认值与生产 `fast-vggt-v1` 均未修改。
+- COLMAP global 在 4090 golden 7000 有效但质量显著劣于 VGGT，门禁失败；A100 playground 7000 有效但不能变换到参考坐标系，
+  官方 F1 为 0，恢复未观测。两条路线都未晋级，不进入 confirm、不部署。
+- 历史 §5/§9 的分类未改写：4090 playground 仍是 `algorithm`/`degraded`，A100 delivery_area COLMAP 仍是 `algorithm`。
+  本轮没有 7000 步以上的质量结论，也没有恢复案例；证据保留在
+  `$WORK/{evidence,resources,specs,plans,logs,runs,preflight,mv}`，`WORK` 与 §9 同名批次约定一致。
