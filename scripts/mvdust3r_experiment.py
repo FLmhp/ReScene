@@ -119,7 +119,9 @@ def mv(args: argparse.Namespace) -> int:
         destination / "benchmark.json",
         {
             "dataset_id": "mvdust3r-comparison",
-            "scene_id": read_json(source / "benchmark.json").get("scene_id") if (source / "benchmark.json").is_file() else source.name,
+            "scene_id": read_json(source / "benchmark.json").get("scene_id")
+            if (source / "benchmark.json").is_file()
+            else source.name,
             "candidate_id": destination.name,
             "config_hash": sha256_file(args.npz),
             "repeat": 1,

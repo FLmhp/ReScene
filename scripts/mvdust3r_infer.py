@@ -158,9 +158,13 @@ def main() -> int:
             collected_conf.append(confidence.cpu().numpy()[mask].astype(np.float32))
         points_world = np.concatenate(collected_points)
         view_indices = np.concatenate(collected_views)
-        intrinsics = np.stack([scale_matrix(item) @ np.array(
-            [[focal, 0.0, width / 2], [0.0, focal, height / 2], [0.0, 0.0, 1.0]], dtype=np.float64
-        ) for item in geometry])
+        intrinsics = np.stack(
+            [
+                scale_matrix(item)
+                @ np.array([[focal, 0.0, width / 2], [0.0, focal, height / 2], [0.0, 0.0, 1.0]], dtype=np.float64)
+                for item in geometry
+            ]
+        )
         reprojection = []
         for index, pose in enumerate(cam_from_world):
             camera_points = points_world @ pose[:3, :3].T + pose[:3, 3]
