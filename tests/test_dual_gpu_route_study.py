@@ -41,6 +41,24 @@ def read_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def ply_bytes(points: int) -> bytes:
+    """Return a minimal ASCII PLY header declaring the given vertex count."""
+    return (
+        "ply\n"
+        "format ascii 1.0\n"
+        f"element vertex {points}\n"
+        "property float x\n"
+        "property float y\n"
+        "property float z\n"
+        "end_header\n"
+    ).encode("ascii")
+
+
+def spz_bytes(points: int) -> bytes:
+    """Return a minimal SPZ payload carrying a parseable point count."""
+    return f"points={points}\n".encode("ascii")
+
+
 def make_work(tmp_path: Path) -> Path:
     path = tmp_path / BATCH
     path.mkdir()
@@ -265,8 +283,8 @@ def write_trial(
     write_json(run / "trial_validation.json", base_validation)
     write_json(run / "gsplat" / "run.json", {"ply_step": step, "eval_step": step})
     (run / "gsplat" / "ply").mkdir(parents=True)
-    (run / "gsplat" / "ply" / f"point_cloud_{step}.ply").write_bytes(b"ply\n")
-    (run / "scene.spz").write_bytes(b"spz")
+    (run / "gsplat" / "ply" / f"point_cloud_{step}.ply").write_bytes(ply_bytes(10))
+    (run / "scene.spz").write_bytes(spz_bytes(10))
     (run / "evaluation").mkdir(exist_ok=True)
     (run / "evaluation" / "aligned-reconstruction.ply").write_bytes(b"ply\n")
     evidence_ply = run / "gsplat" / "ply" / f"point_cloud_{step}.ply"
@@ -289,18 +307,38 @@ def write_trial(
     return run
 
 
-def install_fake_spz(monkeypatch) -> None:
+def install_fake_spz(monkeypatch) -> dict[str, list[str]]:
+    """Install a path-checking SPZ consumer that reads the real fixture files."""
+    recorded = {"ply": [], "spz": []}
+
     class Splats:
-        num_points = 10
+        def __init__(self, num_points: int) -> None:
+            self.num_points = num_points
+
+    def load_splat_from_ply(path: str) -> Splats:
+        recorded["ply"].append(path)
+        data = Path(path).read_bytes()
+        marker = b"element vertex "
+        if not data.startswith(b"ply") or marker not in data:
+            raise AssertionError(f"not a PLY file: {path}")
+        return Splats(int(data.split(marker, 1)[1].split(b"\n", 1)[0]))
+
+    def load_spz(path: str) -> Splats:
+        recorded["spz"].append(path)
+        text = Path(path).read_text(encoding="ascii")
+        if not text.startswith("points="):
+            raise AssertionError(f"not an SPZ file: {path}")
+        return Splats(int(text.split("=", 1)[1]))
 
     monkeypatch.setitem(
         sys.modules,
         "spz",
         SimpleNamespace(
-            load_splat_from_ply=lambda _: Splats(),
-            load_spz=lambda _: Splats(),
+            load_splat_from_ply=load_splat_from_ply,
+            load_spz=load_spz,
         ),
     )
+    return recorded
 
 
 def finish_wave(work: Path, fixtures: dict, plan_path: Path, *, metrics: dict | None = None) -> None:
@@ -546,6 +584,32 @@ def test_gate_accepts_a_healthy_4090_matrix_and_confirms(tmp_path, monkeypatch):
     assert confirm["wave"] == 1
     assert confirm["trials"]
     assert len(read_json(Path(confirm["plan"]))) == 8
+
+
+def test_gate_reloads_written_splat_files_and_rejects_a_true_mismatch(tmp_path, monkeypatch):
+    recorded = install_fake_spz(monkeypatch)
+    fixtures, fixture_path = make_4090_fixtures(tmp_path)
+    work = make_work(tmp_path)
+    loaded = study.load_fixtures(fixture_path, work)
+    assert finish_healthy_screen(work, loaded)["passed"] is True
+
+    expected_spz = set()
+    expected_ply = set()
+    for plan_path in study.wave_files(work, "screen"):
+        for entry in read_json(plan_path):
+            run = work / "runs" / entry["name"]
+            step = spec_for(work, "screen", entry["name"])["steps"] - 1
+            expected_spz.add(str(run / "scene.spz"))
+            expected_ply.add(str(run / "gsplat" / "ply" / f"point_cloud_{step}.ply"))
+    assert set(recorded["spz"]) == expected_spz
+    assert set(recorded["ply"]) == expected_ply
+    assert all(Path(path).is_file() for path in recorded["spz"] + recorded["ply"])
+
+    target = work / "runs" / "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000"
+    (target / "scene.spz").write_bytes(spz_bytes(9))
+    rejected = study.gate(loaded, work, "screen")
+    assert rejected["passed"] is False
+    assert any(failure.endswith("splat_points_mismatch") for failure in rejected["failures"])
 
 
 def test_gate_rejects_telemetry_validation_environment_and_timing_defects(tmp_path, monkeypatch):

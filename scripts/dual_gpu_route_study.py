@@ -1214,8 +1214,8 @@ def _splat_failures(run: Path, validation: dict, reload: bool) -> list[str]:
         ply = final_ply_path(run)
     except (OSError, ValueError, KeyError):
         return ["ply_missing"]
-    spz = run / "scene.spz"
-    if not ply.is_file() or not spz.is_file():
+    spz_path = run / "scene.spz"
+    if not ply.is_file() or not spz_path.is_file():
         return ["splat_missing"]
     if not reload:
         return failures
@@ -1223,7 +1223,7 @@ def _splat_failures(run: Path, validation: dict, reload: bool) -> list[str]:
         import spz
 
         original = spz.load_splat_from_ply(str(ply))
-        exported = spz.load_spz(str(spz))
+        exported = spz.load_spz(str(spz_path))
         if original.num_points != validation.get("ply_points") or exported.num_points != original.num_points:
             failures.append("splat_points_mismatch")
     except (OSError, ValueError, ImportError):
