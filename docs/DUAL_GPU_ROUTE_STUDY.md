@@ -607,3 +607,36 @@ COLMAP `algorithm`（69.9 s，862），delivery_area 停在 100 步。
 - 更大帧数/更高分辨率的训练优化对照不依赖上述几何基线（门禁为 PSNR/SSIM/LPIPS/注册/资源），但需要重建 A100
   批次环境：`$WORK/root` 已在本轮清理中删除，评测器二进制保留在 `/home/loch/ReScene/third_party/multi-view-evaluation/build/`
   （SHA-256 `0065594…`，与批次记录一致）。
+
+## 12. 160 视图连续窗口与训练优化复核（2026-11-29 第三轮；A100 单机，未部署）
+
+### 12.1 输入与口径
+
+- 新批次 `dual-route-20261129T093301-9022d7709652`，源码提交 `9022d77`；`delivery_area` 连续窗口扩到
+  40 时间戳 = 160 视图（约 2.8 s，73.7 ms 间隔），验证 8/8；`playground` 同配置只建 fixture，未训练。
+- 相对 §10 的唯一变量是窗口长度；spec 追加 `max_frames=160`（`fast` profile 默认 80），base/opt 同值。
+- 评测沿用 §4 光度/资源口径；按 §11 的结论，160 视图的参考相机基线约 30 cm（线性外推），官方 F1 仍不作为
+  本臂门禁，也不宣称几何恢复。
+
+### 12.2 100 步 screen（seed 42）
+
+- `TRIAL_VALID`，`final_step=99`，160/160 注册、验证 8/8；几何阶段 63.3 s，整轮 85 s，160 视图在 40 GB 卡上可行。
+
+### 12.3 7000 步配对（3 seed，`photometric_split=val`，step 6999）
+
+| seed | base PSNR/SSIM/LPIPS | base wall / 采样峰值 | opt PSNR/SSIM/LPIPS | opt wall / 采样峰值 | 门禁 |
+|---|---:|---:|---:|---:|---|
+| 42 | 18.453 / 0.7470 / 0.4369 | 209.0 s / 25,290 MiB | 19.696 / 0.7715 / 0.3690 | 212.4 s / 25,290 MiB | fail：仅资源 |
+| 43 | 19.211 / 0.7666 / 0.3890 | 211.9 s / 32,698 MiB | 19.913 / 0.7841 / 0.3477 | 213.6 s / 32,698 MiB | fail：仅资源 |
+| 44 | 20.020 / 0.7826 / 0.3550 | 209.4 s / 25,290 MiB | 18.969 / 0.7602 / 0.4126 | 214.2 s / 32,698 MiB | fail：PSNR/SSIM/LPIPS + 资源 |
+
+- 3/3 fail：s42/s43 质量非劣（甚至更高，但 seed 间基线本身波动约 1.6 dB），失败项是 wall 增加 1.6%/0.8%、
+  采样峰值不变；s44 质量与资源同时失败（PSNR −1.05 dB）。
+- 与 §10.6 的 80/12 帧结果一致：`gsplat_packed` + 4 workers 在 160 帧仍未换来更短 wall 或更低峰值，**不采纳**；
+  `ProfileConfig` 默认值与生产 profile 未修改。
+
+### 12.4 边界与证据
+
+- 本臂只覆盖 A100 `delivery_area`；4090 24 帧、2000 px 分辨率与 `playground` 7000 步未运行。
+- 证据：`$WORK/{fixtures.json,archive/environment-lock.json,specs/training-opt/**,plans/training-opt/**,resources/**,runs/**,evidence/summary.json,training-opt-gate-s{42,43,44}.json,logs/**}`，
+  `WORK=/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652`。
