@@ -45,7 +45,7 @@ ROUTE_PROFILE = {
 }
 ROUTE_BACKEND = {ROUTE_VGGT: "vggt", ROUTE_COLMAP: "colmap"}
 GPU_LIMIT_MIB = {"a100": 37 * 1024, "4090": 22 * 1024}
-A100_WINDOW_VIEWS = (80, 160)
+ALLOWED_WINDOW_VIEWS = {"a100": (80, 160), "4090": (12, 24)}
 DEVICE_DATASET = {"a100": "eth3d-lowres-manyview", "4090": "rescene-public-manyview"}
 DEVICE_SCENES = {
     "a100": {
@@ -257,7 +257,7 @@ def _scene_fields(fixtures: dict, scene: str) -> dict:
         raise ValueError(f"{scene}: selected_sources must be a nonempty string list")
     if len(selected) != len(set(selected)):
         raise ValueError(f"{scene}: selected_sources contains duplicates")
-    allowed_views = A100_WINDOW_VIEWS if fixtures["device"] == "a100" else (expected["views"],)
+    allowed_views = ALLOWED_WINDOW_VIEWS[fixtures["device"]]
     if len(selected) not in allowed_views:
         raise ValueError(f"{scene}: expected frozen views in {allowed_views}, got {len(selected)}")
     if not isinstance(hashes, dict) or set(hashes) != set(selected):

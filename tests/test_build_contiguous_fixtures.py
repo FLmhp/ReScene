@@ -231,6 +231,38 @@ def make_a100_eth3d(tmp_path: Path, *, count: int = 21, scene: str = "delivery_a
     return eth3d
 
 
+def test_4090_twenty_four_frame_window_uses_its_own_size(tmp_path):
+    work = make_work(tmp_path)
+    golden = make_images(tmp_path / "golden", 25)
+    config = make_config(
+        tmp_path,
+        {
+            "device": "4090",
+            "source_commit": COMMIT,
+            "eth3d_root": None,
+            "training_overrides": {"preprocess_max_side": 2000},
+            "scenes": {"golden-kitchen": {"source": str(golden), "views": 24, "validation": [0, 11, 23]}},
+        },
+    )
+    result = builder.build(config, work)
+
+    assert result["scenes"]["golden-kitchen"]["views"] == 24
+    names = [Path(path).stem for path in result["specs"]]
+    assert len(names) == 6
+    assert all("-24-" in name for name in names)
+    base = read_json(work / "specs" / "training-opt" / "golden-kitchen-24-fast-vggt-v1-base-s42-7000.json")
+    optimized = read_json(work / "specs" / "training-opt" / "golden-kitchen-24-fast-vggt-v1-opt-s42-7000.json")
+    assert base["frame_limit"] == 24
+    assert base["overrides"] == {"preprocess_max_side": 2000}
+    assert optimized["overrides"] == {
+        "preprocess_max_side": 2000,
+        "gsplat_packed": True,
+        "gsplat_train_workers": 4,
+    }
+    assert trial_config(optimized).preprocess_max_side == 2000
+    assert trial_config(optimized).gsplat_packed is True
+
+
 def test_a100_sixteen_hundred_window_uses_its_own_subset(tmp_path):
     work = make_work(tmp_path)
     eth3d = make_a100_eth3d(tmp_path, count=41, window=40)

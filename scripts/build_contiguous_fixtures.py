@@ -26,6 +26,7 @@ from scripts import dual_gpu_route_study as study  # noqa: E402
 
 RIG_CAMERAS = (4, 5, 6, 7)
 A100_WINDOWS = (20, 40)
+DEVICE_VIEWS = {"a100": (80, 160), "4090": (12, 24)}
 TRAINING_SCENES = {"4090": ("golden-kitchen",), "a100": ("delivery_area",)}
 TRAINING_SEEDS = (42, 43, 44)
 TRAINING_STEPS = 7_000
@@ -66,8 +67,8 @@ def _scene_config(device: str, scene: str, entry: object) -> tuple[int, list[int
             raise ValueError(f"{scene}: timestamps must be one of {A100_WINDOWS}")
         if views != len(RIG_CAMERAS) * timestamps:
             raise ValueError(f"{scene}: A100 views must equal {len(RIG_CAMERAS)} cameras times {timestamps} timestamps")
-    elif views != expected["views"]:
-        raise ValueError(f"{scene}: views must be {expected['views']} for {device}")
+    elif views not in DEVICE_VIEWS[device]:
+        raise ValueError(f"{scene}: views must be one of {DEVICE_VIEWS[device]} for {device}")
     if any(type(index) is not int or not 0 <= index < int(views) for index in validation) or len(
         set(validation)
     ) != len(validation):
@@ -179,7 +180,9 @@ def merge_frozen(
     return payload
 
 
-def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) -> tuple[list[Path], list[dict]]:
+def _training_specs(
+    work_root: Path, fixtures: dict, lock: dict, device: str, training_overrides: dict
+) -> tuple[list[Path], list[dict]]:
     """Write every per-seed training-opt baseline/optimized pair and its two waves."""
     specs: list[Path] = []
     entries: list[dict] = []
@@ -190,6 +193,7 @@ def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) ->
         context = study.scene_context(fixtures, scene)
         profile_limit = profile_config(study.ROUTE_PROFILE[study.ROUTE_VGGT]).max_frames
         window_overrides = {"max_frames": context["views"]} if context["views"] > profile_limit else {}
+        pair_overrides = {**window_overrides, **training_overrides}
         for seed in TRAINING_SEEDS:
             base = study.build_spec(
                 fixtures,
@@ -204,13 +208,13 @@ def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) ->
             )
             base["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-base-s{seed}-{TRAINING_STEPS}"
             base["purpose"] = f"{device} {scene} fast-vggt-v1 training-opt baseline seed {seed} {TRAINING_STEPS} steps"
-            base["overrides"] = dict(window_overrides)
+            base["overrides"] = dict(pair_overrides)
             optimized = json.loads(json.dumps(base))
             optimized["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-opt-s{seed}-{TRAINING_STEPS}"
             optimized["purpose"] = (
                 f"{device} {scene} fast-vggt-v1 training-opt packed seed {seed} {TRAINING_STEPS} steps"
             )
-            optimized["overrides"] = {**window_overrides, **TRAINING_OVERRIDES}
+            optimized["overrides"] = {**pair_overrides, **TRAINING_OVERRIDES}
             for spec, is_optimized in ((base, False), (optimized, True)):
                 path = study.spec_path(work_root, "training-opt", spec["candidate_id"])
                 write_new_json(path, spec)
@@ -275,6 +279,11 @@ def build(config_path: Path, work_root: Path) -> dict:
             frozen = read_json(ready)
             source_root, grouped, window = select_a100_window(scene, frozen, int(timestamps))
             prepared[scene] = (frozen, source_root, grouped, window, indexes)
+    training_overrides = config.get("training_overrides") or {}
+    if not isinstance(training_overrides, dict) or any(
+        not isinstance(key, str) or not key for key in training_overrides
+    ):
+        raise ValueError("training_overrides must be a mapping of profile override names")
     lock = study.environment_lock(work_root) if training else None
     work_root.mkdir(parents=True, exist_ok=True)
     fixture_scenes = {}
@@ -317,7 +326,7 @@ def build(config_path: Path, work_root: Path) -> dict:
     specs: list[Path] = []
     plans: list[Path] = []
     if training:
-        specs, plans = _training_specs(work_root, fixtures, lock, device)
+        specs, plans = _training_specs(work_root, fixtures, lock, device, dict(training_overrides))
     return {
         "work_root": str(work_root),
         "fixtures": str(fixtures_path),
