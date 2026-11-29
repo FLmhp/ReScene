@@ -67,13 +67,17 @@ The step counts are per-scene Gaussian optimization steps, not retraining of VGG
 | Client | State |
 |---|---|
 | Web workbench | <https://app.rescene.xyz/> — the current release is deployed there |
-| Windows | `ReScene_0.5.1_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed, no local install test recorded |
-| Linux | `ReScene_0.5.1_amd64.deb` and `ReScene_0.5.1_amd64.AppImage` in Releases; built in CI, no install test recorded |
-| macOS | `ReScene_0.5.1_universal.dmg` in Releases; built in CI, not signed or notarized |
-| Android | `app-release.apk` in Releases; signed with the release keystore, not distributed through an app store |
+| Windows | `ReScene_0.7.0_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed, no local install test recorded |
+| Linux | `ReScene_0.7.0_amd64.deb` and `ReScene_0.7.0_amd64.AppImage` in Releases; built in CI, no install test recorded |
+| macOS | `ReScene_0.7.0_universal.dmg` in Releases; built in CI, not signed or notarized |
+| Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 11, not distributed through an app store |
 | WeChat mini program | Trial version available in WeChat |
 
 Project collaboration is by invitation: the inviter issues a one-time claim code bound to an invited email address and forwards the code to that person by hand. ReScene does not send invitation emails.
+
+On this branch, **Settings** separates account and security, notification preferences, device appearance, and legal texts. Existing accounts can keep signing in by email without choosing a username. A saved username also works with password sign-in; email-code flows still use an email address. Account changes and subscriptions apply across devices. Appearance is saved only on the device and applies after session verification; signed-out workbenches follow the system with the default ultramarine colorway.
+
+In-app announcements and task results are independent of email. Email is off by default: verify the account email in **Notification Preferences**, then opt in to important announcements, task results, or both. Administrators can manage users, publish or withdraw announcements, and export filtered platform audit logs. Task run logs identify the attempt when available. The in-app agreement and privacy text are drafts, not in force; the repository and Inter licenses are available offline.
 
 <p align="center">
   <img src="apps/site/public/media/viewer-reconstruction.webp" width="720" alt="Scene sample in the ReScene Viewer">
