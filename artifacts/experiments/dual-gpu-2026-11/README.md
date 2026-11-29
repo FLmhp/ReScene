@@ -1,7 +1,7 @@
 # 双 GPU 研究证据快照（2026-11-29）
 
 本目录是 2026-11-29 双 GPU FAST 路线与 VGGT 训练优化研究在本机的规范证据副本。A100 远端目录仍在线；
-4090（`rescene-4090`）按计划退役，本快照是其批次 JSON、日志与锁文件的留存副本。原始路径与批次名一一对应，
+4090（`rescene-4090`）于 2026-11-29 完成归档、按计划退役；本快照是其批次 JSON、日志与锁文件的留存副本。原始路径与批次名一一对应，
 文件内容未改写；`MANIFEST.sha256` 记录每个文件的大小无关哈希（SHA-256）。
 
 ## 内容
@@ -29,8 +29,8 @@
 | `incoming/`、批次 `archive/`、`root/` | 3.1 GB / 2.3–2.9 GB / 11 MB | 下载缓存、环境镜像与 `git archive`；源码由提交与锁重建 |
 | `runs/`、`mv/` 的 PLY/SPZ/NPZ/JPG | 数 GB | 渲染与重建产物，可由 run 配置、输入与 seed 重建 |
 
-- 输入图像：四个批次的 `inputs/` 共 96 张、52.9 MiB，已解包在本机 `.cache/4090-retired/<batch>/inputs/`（gitignored）。
-- 4090 的 `queue/inputs`、`queue/attempts/*/logs`、`upstream/`（12 MiB）、`data/`（60 MiB）未迁移；队列 JSON 与 `queue.log` 已归档。A100 上的同源数据仍在线。
+- 输入与运行时数据：四个批次的 `inputs/`（96 张、52.9 MiB）、`data/`（59.6 MiB 原始场景）、`upstream/`（10.9 MiB MV 源码）与 `system-libs/`（0.3 MiB）已解包在本机 `.cache/4090-retired/`（gitignored）。
+- 4090 的 `queue/inputs`、`queue/attempts/*/logs` 未迁移；队列 JSON 与 `queue.log` 已归档。`runs` 的 PLY/SPZ/NPZ/JPG、`.venv` 与 `env/` 未复制，可由配置、提交和锁重建。
 
 ## 校验
 

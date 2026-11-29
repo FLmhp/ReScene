@@ -188,6 +188,6 @@ python scripts/summarize_vggt_training_opt.py \
 ## 9. 证据与边界
 
 - 本机快照：[`artifacts/experiments/dual-gpu-2026-11/`](../artifacts/experiments/dual-gpu-2026-11/README.md)，含两机批次的 gate、fixtures、specs/plans/resources、run JSON（`metrics`/`trial_validation`/`config`/`stages`）、日志、环境锁与 `MANIFEST.sha256`；4090 于 2026-11-29 关机退役，快照是该机 JSON/日志证据的留存副本。
-- 4090 输入图像（四个批次共 96 张、52.9 MiB）保存在本机 `.cache/4090-retired/<batch>/inputs/`（gitignored）。
+- 4090 输入与运行时数据：四个批次的 `inputs/`（96 张、52.9 MiB）、`data/`（59.6 MiB）、`upstream/`（10.9 MiB）与 `system-libs/` 保存在本机 `.cache/4090-retired/`（gitignored）。
 - 未迁移：`MVDp_s2.pth`（7.9 GB 公开权重）、虚拟环境、下载缓存、`git archive` 与 PLY/SPZ/NPZ/JPG 产物；原因见证据目录 README。
 - 限制：每台设备只覆盖一个训练场景；峰值为 0.5 s 采样，相位差可能达到数 GB；没有 MV 几何、官方 F1 或生产链路数据。以上均不进入本报告的结论。
