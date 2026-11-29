@@ -355,6 +355,8 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
 
 - [单 RTX 5090 系统部署与运维](单5090系统部署与运维.md)（备份、部署、回滚）
 - [RTX 5090 大数据集训练运行手册](5090大数据集训练运行手册.md)（冻结划分、显存口径） · [开发与发布指南](../CONTRIBUTING.md)（提交、CI、源/部署身份分离）
+- [双 GPU 几何路线切换计划（归档）](DUAL_GPU_ROUTE_ROLLOUT_PLAN.md)（本文件 §1–§8 的原始规划，已由 §9/§10 的实测取代）
+- [连续窗口重设计计划（归档）](COLMAP_CONTIGUOUS_REDESIGN_PLAN.md)（§9 输入改造的设计稿）
 
 ## 9. 连续窗口重设计批次（2026-11-29 第二轮；两机 screen 未通过，未部署）
 

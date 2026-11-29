@@ -57,5 +57,8 @@ apps/mobile/android/
 # Local codebase index
 .codebase-memory/
 
+# Local omp session state (draft plans, scratch); never committed
+.omp/
+
 # Next regenerates this on dev/build; committing it makes dev and prod builds fight over it
 apps/web/next-env.d.ts
