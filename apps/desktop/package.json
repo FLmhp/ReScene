@@ -1,7 +1,7 @@
 {
   "name": "@rescene/desktop",
   "private": true,
-  "version": "0.7.1",
+  "version": "0.7.2",
   "type": "module",
   "scripts": {
     "dev": "node scripts/check-csp.mjs --mode=dev && vite",
@@ -23,6 +23,7 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.9.3",
+    "@types/node": "24.10.0",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "@vitejs/plugin-react": "5.1.1",

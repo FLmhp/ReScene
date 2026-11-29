@@ -11,6 +11,7 @@ import {
   NotificationSchema,
   ProjectDetailSchema,
   canRetryJob,
+  formatDateTime,
   projectLibraryPage,
   queuedJobHint,
   reconcileWorkspaceSelection,
@@ -18,6 +19,17 @@ import {
   UploadGrantSchema,
   UserSchema,
 } from "./index";
+
+describe("date formatting", () => {
+  it("formats local wall-clock time and rejects empty or invalid values", () => {
+    expect(formatDateTime(new Date(2026, 10, 30, 0, 28))).toBe("2026-11-30 00:28");
+    expect(formatDateTime(new Date(2026, 0, 2, 9, 5))).toBe("2026-01-02 09:05");
+    expect(formatDateTime("")).toBe("");
+    expect(formatDateTime(null)).toBe("");
+    expect(formatDateTime(undefined)).toBe("");
+    expect(formatDateTime("not-a-date")).toBe("");
+  });
+});
 
 describe("project library pages", () => {
   const projects = Array.from({ length: 17 }, (_, id) => ({ id, name: `${id % 2 ? "Oak" : "Maple"} ${id}` }));

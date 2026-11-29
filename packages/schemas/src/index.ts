@@ -15,6 +15,19 @@ export {
 export type { ProjectSection } from "./reconstruction-labels";
 export { legalDocuments, type LegalDocumentId } from "./legal-documents";
 
+/**
+ * Render a wall-clock instant as `YYYY-MM-DD HH:mm`.
+ *
+ * Hand-written on purpose: `toLocaleString`/`Intl` output differs across the
+ * Web, Android and mini program runtimes, while these clients share one format.
+ */
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
 export const ProfileSchema = z.enum(["fast", "balanced", "quality"]);
 export const JobStatusSchema = z.enum(["QUEUED", "LEASED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"]);
 export const AssetStatusSchema = z.enum(["UPLOADING", "READY", "FAILED"]);

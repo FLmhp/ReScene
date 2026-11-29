@@ -33,6 +33,7 @@ export type SettingsViewProps = {
   onOpenAdmin: () => void;
   appearance: AppearanceSelection;
   onAppearanceChange: (next: AppearanceSelection) => void;
+  appVersion: string;
 };
 
 /** The signed-in settings surface shared by the Web and desktop hosts. */
@@ -52,6 +53,7 @@ export function SettingsView({
   onOpenAdmin,
   appearance,
   onAppearanceChange,
+  appVersion,
 }: SettingsViewProps) {
   // A desktop window keeps the directory visible even at its 960px minimum width.
   const stacked = platform === "web" && narrow;
@@ -208,6 +210,7 @@ export function SettingsView({
                   {selectedLegal.status && <p className="legal-status">{selectedLegal.status}</p>}
                   {selectedLegal.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
                 </article>
+                <p className="settings-version muted">ReScene {appVersion}</p>
               </div>
             ) : null}
           </div>

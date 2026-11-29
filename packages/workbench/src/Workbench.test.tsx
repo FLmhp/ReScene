@@ -1,4 +1,4 @@
-import { ResceneClient, type JobEvent } from "@rescene/api-client";
+import { ResceneApiError, ResceneClient, type JobEvent } from "@rescene/api-client";
 import type { AdminUserPage, AppNotification, JobLog, User } from "@rescene/schemas";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -88,11 +88,14 @@ function stubFetch(routes: Record<string, RouteValue>) {
           return { ...item, ...(summaryFields(resolved) ?? { asset_count: 0, job_count: 0, has_active_jobs: false, cover: null, latest_job: null }) };
         });
       }
-      if (value && typeof value === "object" && "status" in value && typeof (value as { status: unknown }).status === "number") {
-        const spec = value as { status: number; body?: unknown };
-        return new Response(spec.body === undefined ? null : JSON.stringify(spec.body), {
-          status: spec.status,
-          headers: { "Content-Type": "application/json" },
+      if (value && typeof value === "object" && "status" in value && typeof value.status === "number") {
+        const body = "body" in value ? value.body : undefined;
+        const extraHeaders = "headers" in value && value.headers && typeof value.headers === "object"
+          ? Object.fromEntries(Object.entries(value.headers).map(([name, header]) => [name, String(header)]))
+          : {};
+        return new Response(body === undefined ? null : JSON.stringify(body), {
+          status: value.status,
+          headers: { "Content-Type": "application/json", ...extraHeaders },
         });
       }
       return new Response(JSON.stringify(value), {
@@ -125,6 +128,7 @@ function renderWorkbench(client = new ResceneClient("https://api.example"), stor
       tokenStore={store}
       webBaseUrl="https://app.example"
       platform="web"
+      appVersion="0.7.2"
     />,
   );
   return store;
@@ -335,6 +339,7 @@ describe("session gate", () => {
     await userEvent.click(screen.getByRole("button", { name: "协议与许可" }));
     expect(screen.getByRole("heading", { name: "协议与许可" })).toBeTruthy();
     expect(screen.getByText("审核稿 · 尚未生效")).toBeTruthy();
+    expect(screen.getByText("ReScene 0.7.2")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "隐私说明" }));
     expect(screen.getByText(/设备偏好。主题、配色、字体和面板效果保存在当前设备/)).toBeTruthy();
 
@@ -1414,7 +1419,78 @@ describe("project-scoped uploads", () => {
     await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).toContain("clip.mp4 · 上传中"));
 
     await act(async () => { pending.resolve({ assetId: "a2" }); });
-    await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).toContain("clip.mp4 · 完成"));
+    await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).not.toContain("clip.mp4"));
+    expect(document.querySelector(".upload-panel")?.textContent).not.toContain("完成 · 100%");
+  });
+});
+
+describe("v0.7.2 regressions", () => {
+  it("clears a stale restored project and returns to the library", async () => {
+    const client = new ResceneClient("https://api.example", "token-1");
+    vi.spyOn(client, "getWorkspace").mockRejectedValue(new ResceneApiError(403, "Forbidden"));
+    stubFetch(routeTable());
+    const store = renderWorkbench(client, memoryStore({ "rescene-project": "gone", "rescene-job": "job-gone" }));
+
+    await waitFor(() => expect(screen.getByText("上次打开的项目不可用，已返回项目列表")).toBeTruthy());
+    expect(screen.getByRole("heading", { name: "项目列表" })).toBeTruthy();
+    expect(store.data.has("rescene-project")).toBe(false);
+    expect(store.data.has("rescene-job")).toBe(false);
+  });
+
+  it("keeps the asset when deletion is rejected as in use", async () => {
+    stubFetch(routeTable({
+      "DELETE /v1/assets/a1": {
+        status: 409,
+        body: { detail: "Asset is used by a job" },
+        headers: { "x-error-code": "asset.in_use" },
+      },
+    }));
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await screen.findByText("frame.jpg");
+    await userEvent.click(screen.getByRole("button", { name: "删除 frame.jpg" }));
+
+    expect(await screen.findByText("该素材已被任务使用，无法删除。")).toBeTruthy();
+    expect(screen.getByText("frame.jpg")).toBeTruthy();
+  });
+
+  it("dismisses the toast after eight seconds", async () => {
+    vi.useFakeTimers();
+    try {
+      stubFetch(routeTable({ "POST /v1/projects": { status: 500, body: { detail: "创建失败" } } }));
+      renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+
+      fireEvent.click(screen.getByRole("button", { name: "新建项目" }));
+      fireEvent.change(screen.getByLabelText("项目名称"), { target: { value: "Test" } });
+      fireEvent.submit(screen.getByRole("button", { name: "新建项目" }).closest("form")!);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(screen.getByText("创建失败")).toBeTruthy();
+
+      act(() => { vi.advanceTimersByTime(8000); });
+      expect(screen.queryByText("创建失败")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not show the raw status enum for a cancelled job", async () => {
+    const cancelled = {
+      id: "j1", project_id: "p1", profile: "fast", status: "CANCELLED", progress: 0.4,
+      current_stage: "training", attempt: 1, cancel_requested: true,
+      error_code: "CANCELLED", error_message: "Job cancelled",
+      created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:05:00Z", reconstruction_id: null,
+    };
+    stubFetch(routeTable({ "/v1/projects/p1": { ...projectDetail("owner"), jobs: [cancelled] } }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore({ "rescene-project": "p1" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Kitchen" })).toBeTruthy());
+    await userEvent.click(screen.getByRole("button", { name: "任务" }));
+    await userEvent.click(await screen.findByRole("button", { name: /快速预览/ }));
+    expect(await screen.findByText(/已取消 · 已请求取消/)).toBeTruthy();
+    expect(screen.queryByText("CANCELLED")).toBeNull();
   });
 });
 

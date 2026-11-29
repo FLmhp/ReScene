@@ -2030,6 +2030,11 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 .legal-body p:last-child {
   margin-bottom: 0;
 }
+.settings-version {
+  margin: 16px 0 0;
+  text-align: right;
+  font-size: 0.8125rem;
+}
 .settings-layout[data-stacked="true"] {
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;

@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { Workbench, type KeyValueStore, type WorkbenchViewerProps } from "@rescene/workbench";
 import { useState, type ComponentType } from "react";
 
-import { API_BASE as API, WEB_BASE } from "./env";
+import { API_BASE as API, APP_VERSION, WEB_BASE } from "./env";
 
 // next/dynamic resolves React through pnpm's hoisted @types/react, which can be the Taro
 // copy. Erase the viewer's React identity at this boundary and restore the app's own
@@ -38,6 +38,7 @@ export default function Page() {
       tokenStore={tokenStore}
       webBaseUrl={webBaseUrl}
       platform="web"
+      appVersion={APP_VERSION}
     />
   );
 }

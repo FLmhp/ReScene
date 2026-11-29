@@ -34,7 +34,7 @@ import { ProjectCard } from "./ProjectCard";
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
 export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
-export type WorkbenchProps = { client: ResceneClient; uploader: UploadAdapter; viewer: ComponentType<WorkbenchViewerProps>; tokenStore: KeyValueStore; webBaseUrl: string; platform: "web" | "desktop" };
+export type WorkbenchProps = { client: ResceneClient; uploader: UploadAdapter; viewer: ComponentType<WorkbenchViewerProps>; tokenStore: KeyValueStore; webBaseUrl: string; platform: "web" | "desktop"; appVersion: string };
 
 const TOKEN_KEY = "rescene-token";
 const PROJECT_KEY = "rescene-project";
@@ -150,7 +150,7 @@ const SHARE_PRESETS: { value: SharePreset; label: string; ms: number | null }[] 
   { value: "30d", label: "30 天", ms: 2_592_000_000 },
 ];
 
-export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform }: WorkbenchProps) {
+export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
   const [token, setToken] = useState(client.getToken() ?? "");
   const [sessionReady, setSessionReady] = useState(false);
   const [me, setMe] = useState<User | null>(null);
@@ -307,6 +307,11 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     dialog.showModal();
     return () => dialog.close();
   }, [scene]);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 8000);
+    return () => clearTimeout(timer);
+  }, [message]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1024px)");
     const sync = () => {
@@ -523,9 +528,9 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
               ? "当前账号无权访问该项目。"
               : error instanceof Error ? error.message : "无法加载项目。";
             if (error instanceof ResceneApiError && [403, 404].includes(error.status)) {
-              setDetail(null);
-              setDetailError(text);
-              setStaleRefresh(null);
+              // The restored project can belong to a previous account or be gone; return to the list.
+              selectProject("");
+              setMessage("上次打开的项目不可用，已返回项目列表");
             } else if (detailRef.current) {
               // Keep the last snapshot on screen, but say clearly that it is stale.
               setStaleRefresh({ message: text, at: Date.now() });
@@ -1073,6 +1078,35 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     selectProject(project.id);
     await refresh();
   }
+  function settleUploads(projectId: string) {
+    setUploadBatches((batches) => {
+      const batch = batches[projectId];
+      if (!batch) return batches;
+      const items = batch.items.filter((item) => item.status !== "完成");
+      if (items.length) return { ...batches, [projectId]: { ...batch, items, busy: false } };
+      const next = { ...batches };
+      delete next[projectId];
+      return next;
+    });
+  }
+  function removeAsset(assetRow: Asset) {
+    if (!window.confirm(`删除素材「${assetRow.filename}」？`)) return;
+    setMaterialError("");
+    runAction(async () => {
+      try {
+        await client.deleteAsset(assetRow.id);
+      } catch (error) {
+        if (error instanceof ResceneApiError && error.status === 401) { expire(); return; }
+        setMaterialError(explainError(error, "删除失败"));
+        return;
+      }
+      const next = selectedAssetsRef.current.filter((item) => item.id !== assetRow.id);
+      setSelectedAssets(next);
+      persistSelection(selected, next);
+      await refresh();
+      setMessage("素材已删除");
+    });
+  }
   function patchUpload(projectId: string, index: number, patch: Partial<UploadItem>) {
     setUploadBatches((batches) => {
       const batch = batches[projectId];
@@ -1117,7 +1151,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     } catch (error) {
       if (selectedRef.current === projectId) { setMessage(""); setMaterialError(error instanceof Error ? error.message : "素材检查失败"); }
     } finally {
-      setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], busy: false } } : batches);
+      settleUploads(projectId);
     }
   }
   async function retryUpload(index: number) {
@@ -1130,7 +1164,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       await transfer(item.file, item.projectId, index);
       if (selectedRef.current === projectId) await refresh();
     } finally {
-      setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], busy: false } } : batches);
+      settleUploads(projectId);
     }
   }
   async function createJob() {
@@ -1374,6 +1408,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 onOpenAdmin={() => setView("admin")}
                 appearance={effectiveAppearance}
                 onAppearanceChange={changeAppearance}
+                appVersion={appVersion}
               />
             ) : page === "new-project" || page === "claim-invite" ? (
               <section className="panel">
@@ -1529,7 +1564,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                             <span title={assetRow.filename}>{assetRow.filename}</span>
                             <small>{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
                           </label>
-                          {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => { if (!window.confirm(`删除素材「${assetRow.filename}」？`)) return; runAction(async () => { await client.deleteAsset(assetRow.id); const next = selectedAssetsRef.current.filter((item) => item.id !== assetRow.id); setSelectedAssets(next); persistSelection(selected, next); await refresh(); setMessage("素材已删除"); }); }}>删除</button>}
+                          {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
                         </div>
                       ))}
                     </div>
@@ -1573,7 +1608,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                         <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>
                         <p>{Math.round(latest.progress * 100)}% · {RECONSTRUCTION_PROFILES[latest.profile].title}{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
                         {latest.status === "QUEUED" ? <p className="muted">{queuedJobHint(online)}</p> : null}
-                        {(latest.error_code || latest.error_message) && <p className="error" role="status">{jobErrorHint(latest.error_code) || latest.error_message || latest.error_code}</p>}
+                        {latest.status === "FAILED" && (latest.error_code || latest.error_message) && <p className="error" role="status">{jobErrorHint(latest.error_code) || latest.error_message || latest.error_code}</p>}
                         {timeline.length > 0 && (
                           <details>
                             <summary>阶段记录</summary>

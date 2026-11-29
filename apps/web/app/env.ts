@@ -6,3 +6,5 @@ export const API_BASE =
 export const WEB_BASE =
   process.env.NEXT_PUBLIC_WEB_URL ??
   (process.env.NODE_ENV === "production" ? "https://app.rescene.xyz" : "");
+
+export const APP_VERSION = process.env.NEXT_PUBLIC_RESCENE_VERSION ?? "";

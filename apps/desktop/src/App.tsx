@@ -167,6 +167,7 @@ export function App() {
       tokenStore={tokenStore}
       webBaseUrl={WEB}
       platform="desktop"
+      appVersion={__RESCENE_VERSION__}
     />
   );
 }
