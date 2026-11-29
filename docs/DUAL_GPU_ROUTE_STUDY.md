@@ -640,3 +640,46 @@ COLMAP `algorithm`（69.9 s，862），delivery_area 停在 100 步。
 - 本臂只覆盖 A100 `delivery_area`；4090 24 帧、2000 px 分辨率与 `playground` 7000 步未运行。
 - 证据：`$WORK/{fixtures.json,archive/environment-lock.json,specs/training-opt/**,plans/training-opt/**,resources/**,runs/**,evidence/summary.json,training-opt-gate-s{42,43,44}.json,logs/**}`，
   `WORK=/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652`。
+
+## 13. 高分辨率与 24 帧补跑（2026-11-29 第四轮；A100 2000 px、4090 24 帧；未部署）
+
+### 13.1 批次与口径
+
+- 同一提交 `9c16213` 的 `git archive`：A100 `dual-route-20261129T101020Z-9c16213b0184`（delivery_area 80 视图，
+  `preprocess_max_side=2000`、`max_frames=80`），4090 同名批次（golden-kitchen 24 视图，1600 px、`max_frames=24`）。
+- 两台相对各自上一轮的变量分别是分辨率与帧数；base/opt 的差异仍只有 `gsplat_packed` 与
+  `gsplat_train_workers=4`；门限沿用 `summarize_vggt_training_opt.py`（PSNR −0.20 dB、SSIM −0.01、LPIPS +0.01、
+  验证注册率 −0.02；资源须更快或峰值更低）。
+- 两台 100 步 screen 均为 `TRIAL_VALID`：A100 80/80、8/8（几何 63 s）；4090 24/24、3/3。
+
+### 13.2 A100 2000 px（delivery_area，7000 步）
+
+| seed | base PSNR/SSIM/LPIPS | base wall / 采样峰值 | opt PSNR/SSIM/LPIPS | opt wall / 采样峰值 | 门禁 |
+|---|---:|---:|---:|---:|---|
+| 42 | 20.140 / 0.7968 / 0.3598 | 179.3 s / 32,638 MiB | 19.764 / 0.7862 / 0.3846 | 182.2 s / 19,422 MiB | fail：PSNR/SSIM/LPIPS |
+| 43 | 20.110 / 0.7908 / 0.3601 | 180.0 s / 19,422 MiB | 20.129 / 0.7900 / 0.3527 | 182.5 s / 19,422 MiB | fail：资源 |
+| 44 | 19.442 / 0.7825 / 0.3601 | 178.9 s / 19,422 MiB | 19.253 / 0.7841 / 0.3797 | 182.2 s / 19,422 MiB | fail：LPIPS + 资源 |
+
+- s42 的采样峰值 32,638→19,422 MiB 是同 seed 采样相位差异（其余五轮均为 19,422 MiB），不记作优化收益。
+- wall 一律变慢 1.4–1.8%；质量在 s42/s44 回退，s43 基本持平。
+
+### 13.3 4090 24 帧（golden-kitchen，7000 步）
+
+| seed | base PSNR/SSIM/LPIPS | base wall / 采样峰值 | opt PSNR/SSIM/LPIPS | opt wall / 采样峰值 | 门禁 |
+|---|---:|---:|---:|---:|---|
+| 42 | 13.441 / 0.4104 / 0.4716 | 207.8 s / 13,338 MiB | 14.054 / 0.4109 / 0.4458 | 212.5 s / 13,338 MiB | fail：资源 |
+| 43 | 14.693 / 0.4005 / 0.3810 | 211.3 s / 16,074 MiB | 14.646 / 0.4184 / 0.3937 | 211.3 s / 13,338 MiB | fail：LPIPS |
+| 44 | 13.079 / 0.4012 / 0.4853 | 208.2 s / 13,338 MiB | 14.863 / 0.4119 / 0.4057 | 211.2 s / 13,338 MiB | fail：资源 |
+
+- wall 变慢 1.5–2.3%，采样峰值无稳定下降；s43 的 LPIPS +0.013 超出容差。
+- 该场景 24 帧的 PSNR（13–15 dB）明显低于 12 帧基线，24 帧在这里没有质量优势，只作训练优化对照，不与 §5 的
+  4090 12 帧数据混合排名。
+
+### 13.4 结论
+
+- 2000 px 与 24 帧两个新维度仍是 3/3 失败；加上 §10（80/12 帧）与 §12（160 帧）的 9 个配对，共 15 个 seed 配对
+  无一满足「质量非劣且更快或峰值更低」。
+- 维持不采纳：`ProfileConfig` 默认值与生产 `fast-vggt-v1` 未修改；本轮未跑 MV、官方 F1 或路线比选，不改变
+  §5/§9/§11 的分类。
+- 证据：两台同名的 `$WORK/{fixtures.json,archive/environment-lock.json,specs,plans,resources,runs,evidence,training-opt-gate-s{42,43,44}.json,logs}`；
+  `$WORK` 见 §13.1。
