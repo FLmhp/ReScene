@@ -101,11 +101,7 @@ def write_peer_screen_gate(
     peer = study.peer_device(local_device)
     cells = []
     for scene, seed in study.DEVICE_CELLS[peer]["screen"]:
-        failure = (
-            {"level": 100, "reason": "ba_failure", "route": study.ROUTE_VGGT}
-            if recovery and not cells
-            else None
-        )
+        failure = {"level": 100, "reason": "ba_failure", "route": study.ROUTE_VGGT} if recovery and not cells else None
         cells.append(
             {
                 "scene": scene,
@@ -216,7 +212,12 @@ def write_trial(
         "point_metric_method": "eth3d_official",
         "point_threshold": 0.02,
         "evaluation_point_cloud_frame": "colmap",
-        "evaluation_artifact_to_reference": [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+        "evaluation_artifact_to_reference": [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ],
         "evaluation_point_cloud": str(run / "evaluation" / "aligned-reconstruction.ply"),
         "official_evaluator_sha256": "a" * 64,
     }
@@ -239,7 +240,9 @@ def write_trial(
     write_json(run / "metrics.json", base_metrics)
     base_resources = {
         "valid": True,
-        "spec_sha256": hashlib.sha256((work / "specs" / spec["group"]["stage"] / f"{name}.json").read_bytes()).hexdigest(),
+        "spec_sha256": hashlib.sha256(
+            (work / "specs" / spec["group"]["stage"] / f"{name}.json").read_bytes()
+        ).hexdigest(),
         "gpu_samples": 10,
         "peak_owned_gpu_mib_sampled": 6_100,
         "wall_seconds": 90.0,

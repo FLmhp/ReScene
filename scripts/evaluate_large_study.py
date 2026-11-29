@@ -128,10 +128,7 @@ def _run_source_ids(run_dir: Path) -> set[str]:
             not isinstance(mapping, dict)
             or not mapping
             or any(
-                not isinstance(image, str)
-                or not image
-                or not isinstance(source, str)
-                or not source
+                not isinstance(image, str) or not image or not isinstance(source, str) or not source
                 for image, source in mapping.items()
             )
             or len(set(mapping.values())) != len(mapping)
@@ -229,8 +226,7 @@ def source_map(
         target = _origin_path(origin, scene, source)
         if target in targets:
             raise ValueError(
-                f"Frozen sources map to duplicate reference image for {scene}: "
-                f"{target} ({targets[target]}, {source})"
+                f"Frozen sources map to duplicate reference image for {scene}: {target} ({targets[target]}, {source})"
             )
         targets[target] = source
         mapping[source] = target

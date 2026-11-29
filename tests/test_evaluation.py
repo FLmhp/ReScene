@@ -416,9 +416,7 @@ def test_source_map_without_a_run_maps_all_frozen_origins(tmp_path: Path) -> Non
             "inconsistent frame limit",
         ),
         (
-            lambda frozen, fixture: frozen["selected_source_origins"][fixture.sources[0]].update(
-                path="../outside.png"
-            ),
+            lambda frozen, fixture: frozen["selected_source_origins"][fixture.sources[0]].update(path="../outside.png"),
             "escapes the frozen scene",
         ),
     ],

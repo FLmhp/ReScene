@@ -156,11 +156,7 @@ def atomic_json(path: Path, value: object) -> None:
 
 def finite_number(value: object) -> bool:
     """True for a finite int or float that is not a bool."""
-    return (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and math.isfinite(float(value))
-    )
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value))
 
 
 def positive_number(value: object) -> bool:
@@ -196,9 +192,7 @@ def batch_name(work_root: Path, fixtures: dict) -> str:
     """Validate the batch directory name against the source commit."""
     match = BATCH_PATTERN.fullmatch(work_root.name)
     if not match:
-        raise ValueError(
-            f"Work root must be named dual-route-<UTC>-<commit12>, got {work_root.name!r}"
-        )
+        raise ValueError(f"Work root must be named dual-route-<UTC>-<commit12>, got {work_root.name!r}")
     commit = fixtures.get("source_commit")
     if not isinstance(commit, str) or not COMMIT_PATTERN.fullmatch(commit):
         raise ValueError("Fixtures must record a full lowercase 40-character source_commit")
@@ -260,9 +254,7 @@ def _scene_fields(fixtures: dict, scene: str) -> dict:
     ):
         raise ValueError(f"{scene}: validation indexes must be unique and within the source list")
     if len(indexes) != expected["validation"]:
-        raise ValueError(
-            f"{scene}: expected {expected['validation']} frozen validation views, got {len(indexes)}"
-        )
+        raise ValueError(f"{scene}: expected {expected['validation']} frozen validation views, got {len(indexes)}")
     return entry
 
 
@@ -400,10 +392,7 @@ def read_reference_poses(path: Path) -> dict[str, tuple[tuple[float, float, floa
         name = " ".join(fields[9:])
         if name in poses:
             raise ValueError(f"Duplicate reference image name: {name}")
-        center = [
-            -sum(rotation[row][column] * translation[row] for row in range(3))
-            for column in range(3)
-        ]
+        center = [-sum(rotation[row][column] * translation[row] for row in range(3)) for column in range(3)]
         if not all(math.isfinite(value) for value in center):
             raise ValueError(f"Non-finite reference camera center for {name}")
         poses[name] = ((center[0], center[1], center[2]), rotation)
@@ -486,11 +475,7 @@ def sim3_controls(poses: dict[str, tuple[tuple[float, float, float], list[list[f
         rotations,
     )
     expected_recovered_scale = 1.0 / scale
-    if (
-        abs(recovered_scale - expected_recovered_scale) > 1e-6
-        or control_ate > 1e-5
-        or control_rotation > 1e-4
-    ):
+    if abs(recovered_scale - expected_recovered_scale) > 1e-6 or control_ate > 1e-5 or control_rotation > 1e-4:
         raise ValueError(
             "Known Sim(3) positive control failed: "
             f"scale={recovered_scale} expected={expected_recovered_scale} "
@@ -690,9 +675,7 @@ def _check_waves_environment(work_root: Path, stage: str, lock: dict) -> None:
                 raise FileNotFoundError(f"Planned specification is missing: {spec_path}")
             spec = read_json(spec_path)
             if spec.get("environment_lock_sha256") != lock["sha256"]:
-                raise ValueError(
-                    f"Environment lock changed after {path.name}; refusing to plan another wave"
-                )
+                raise ValueError(f"Environment lock changed after {path.name}; refusing to plan another wave")
 
 
 def _existing_wave(work_root: Path, stage: str) -> Path | None:
@@ -751,13 +734,9 @@ def _screen_gate_failures(
         failures.append(f"{label}_source")
     environment = gate.get("environment_lock")
     if lock_sha256 is None:
-        environment_matches = isinstance(environment, dict) and nonempty_string(
-            environment.get("sha256")
-        )
+        environment_matches = isinstance(environment, dict) and nonempty_string(environment.get("sha256"))
     else:
-        environment_matches = (
-            isinstance(environment, dict) and environment.get("sha256") == lock_sha256
-        )
+        environment_matches = isinstance(environment, dict) and environment.get("sha256") == lock_sha256
     if not environment_matches:
         failures.append(f"{label}_environment")
     if gate.get("passed") is not True:
@@ -892,14 +871,10 @@ def plan(fixtures: dict, work_root: Path, stage: str) -> dict:
             label="screen_gate",
         )
         if local_failures:
-            raise ValueError(
-                "Confirm planning requires the local passing screen gate: " + ", ".join(local_failures)
-            )
+            raise ValueError("Confirm planning requires the local passing screen gate: " + ", ".join(local_failures))
         peer_path = peer_screen_gate_path(work_root, fixtures["device"])
         if not peer_path.is_file():
-            raise FileNotFoundError(
-                f"Confirm planning requires the peer screen gate at {peer_path}"
-            )
+            raise FileNotFoundError(f"Confirm planning requires the peer screen gate at {peer_path}")
         try:
             peer_screen = read_json(peer_path)
         except (OSError, ValueError) as error:
@@ -915,13 +890,11 @@ def plan(fixtures: dict, work_root: Path, stage: str) -> dict:
         )
         if peer_failures:
             raise ValueError(
-                "Confirm planning requires the peer device's passing screen gate: "
-                + ", ".join(peer_failures)
+                "Confirm planning requires the peer device's passing screen gate: " + ", ".join(peer_failures)
             )
         if not _combined_recovery_evidence(screen, peer_screen):
             raise ValueError(
-                "Confirm planning requires at least one combined recovery case across the "
-                "two screen gates"
+                "Confirm planning requires at least one combined recovery case across the two screen gates"
             )
     existing = _existing_wave(work_root, stage)
     if existing is not None:
@@ -1196,7 +1169,10 @@ def _selection_failures(run: Path, context: dict) -> list[str]:
     if (manifest.get("counts") or {}).get("selected") != context["views"]:
         failures.append("input_manifest_selected")
     frames = manifest.get("frames")
-    if not isinstance(frames, list) or sum(bool(frame.get("selected")) for frame in frames if isinstance(frame, dict)) != context["views"]:
+    if (
+        not isinstance(frames, list)
+        or sum(bool(frame.get("selected")) for frame in frames if isinstance(frame, dict)) != context["views"]
+    ):
         failures.append("input_manifest_frames")
     expected = set(context["validation_sources"])
     if set(selection.get("validation_source_ids") or []) != expected:
@@ -1708,9 +1684,7 @@ def _official_comparison(candidate: dict, reference: dict, scene_diagonal: float
         "failures": failures,
         "candidate_f1": float(candidate_f1) if finite_number(candidate_f1) else None,
         "reference_f1": float(reference_f1) if finite_number(reference_f1) else None,
-        "candidate_rotation_error": (
-            float(candidate_rotation) if finite_number(candidate_rotation) else None
-        ),
+        "candidate_rotation_error": (float(candidate_rotation) if finite_number(candidate_rotation) else None),
         "reference_rotation_error": float(reference_rotation) if finite_number(reference_rotation) else None,
         "reference_diagonal": scene_diagonal,
     }
@@ -1769,7 +1743,12 @@ def _gate_cell(fixtures: dict, scene: str, seed: int, context: dict, records: di
     if candidate is not None and candidate["status"] != "pass":
         failures.append(f"candidate_7000:{candidate['status']}")
     comparison = None
-    if reference is not None and reference["status"] == "pass" and candidate is not None and candidate["status"] == "pass":
+    if (
+        reference is not None
+        and reference["status"] == "pass"
+        and candidate is not None
+        and candidate["status"] == "pass"
+    ):
         comparison = _threshold_failures(candidate, reference)
         failures.extend(comparison["failures"])
         if fixtures["device"] == "a100":
@@ -1950,18 +1929,14 @@ def gate(fixtures: dict, work_root: Path, stage: str) -> dict:
         for name, trial in cell["trials"].items():
             if trial["status"] == "algorithm_failure":
                 continue
-            failures.extend(
-                f"{cell['scene']}-s{cell['seed']}:{name}:{reason}" for reason in trial["failures"]
-            )
+            failures.extend(f"{cell['scene']}-s{cell['seed']}:{name}:{reason}" for reason in trial["failures"])
     output = {
         "schema_version": 1,
         "batch": batch,
         "stage": stage,
         "device": fixtures["device"],
         "source_commit": fixtures["source_commit"],
-        "peer_screen_gate": (
-            str(peer_screen_gate_path(work_root, fixtures["device"])) if stage == "confirm" else None
-        ),
+        "peer_screen_gate": (str(peer_screen_gate_path(work_root, fixtures["device"])) if stage == "confirm" else None),
         "environment_lock": {
             "path": str(lock["path"]),
             "sha256": lock["sha256"],
