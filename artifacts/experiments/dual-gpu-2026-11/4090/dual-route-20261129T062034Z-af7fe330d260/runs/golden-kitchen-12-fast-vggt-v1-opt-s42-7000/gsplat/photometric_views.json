@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "step": 6999,
+  "split": "val",
+  "train_source_ids": [
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "09.png",
+    "10.png"
+  ],
+  "validation_source_ids": [
+    "00.png",
+    "05.png",
+    "11.png"
+  ],
+  "views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 12.684882164001465,
+      "ssim": 0.3045741617679596,
+      "lpips": 0.5115433931350708,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "05.png",
+      "image_name": "000005.jpg",
+      "psnr": 16.793949127197266,
+      "ssim": 0.2613235414028168,
+      "lpips": 0.3078559935092926,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "11.png",
+      "image_name": "000011.jpg",
+      "psnr": 18.387956619262695,
+      "ssim": 0.4361504316329956,
+      "lpips": 0.3072788417339325,
+      "scoring_height": 520,
+      "scoring_width": 779
+    }
+  ]
+}

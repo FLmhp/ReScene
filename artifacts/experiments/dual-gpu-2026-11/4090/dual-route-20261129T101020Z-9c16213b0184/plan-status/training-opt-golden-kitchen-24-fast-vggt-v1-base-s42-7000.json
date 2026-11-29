@@ -1,0 +1,12 @@
+{
+  "free_bytes": 42768670720,
+  "started_at": "2026-11-29T10:15:06Z",
+  "trials": {
+    "golden-kitchen-24-fast-vggt-v1-base-s42-7000": "valid",
+    "golden-kitchen-24-fast-vggt-v1-base-s43-7000": "valid",
+    "golden-kitchen-24-fast-vggt-v1-base-s44-7000": "valid",
+    "golden-kitchen-24-fast-vggt-v1-opt-s42-7000": "valid",
+    "golden-kitchen-24-fast-vggt-v1-opt-s43-7000": "valid",
+    "golden-kitchen-24-fast-vggt-v1-opt-s44-7000": "valid"
+  }
+}

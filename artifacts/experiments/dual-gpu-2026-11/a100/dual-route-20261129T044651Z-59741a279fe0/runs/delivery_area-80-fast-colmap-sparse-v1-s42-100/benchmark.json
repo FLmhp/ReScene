@@ -1,0 +1,19 @@
+{
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "delivery_area",
+  "candidate_id": "delivery_area-80-fast-colmap-sparse-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T044651Z-59741a279fe0",
+    "device": "a100",
+    "route": "fast-colmap-sparse-v1",
+    "scene_id": "delivery_area",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 80
+  },
+  "config_hash": "abed46c8035b6c6985b052462655c82a0b5aa783791467381f0bf5da3f8a7db5",
+  "repeat": 1,
+  "purpose": "a100 fast-colmap-sparse-v1 screen delivery_area seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

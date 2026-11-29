@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "golden-kitchen",
+  "candidate_id": "golden-kitchen-24-fast-vggt-v1-base-s42-100",
+  "config_hash": "be4e0df018050902ba611eddf72f959ae6daa09462824b24028c3952ebb91bac",
+  "registered_images": 24,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "00.png",
+    "11.png",
+    "23.png"
+  ],
+  "validation_registered_frames": [
+    "00.png",
+    "11.png",
+    "23.png"
+  ],
+  "validation_frames_total": 3,
+  "validation_registered": 3,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.49999556521169497,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 13.179,
+  "total_seconds": 40.7,
+  "psnr": 14.18643315633138,
+  "ssim": 0.37440987428029376,
+  "lpips": 0.7033758163452148,
+  "gaussian_count": 100000,
+  "peak_vram_mb": 221.31298828125,
+  "ply_bytes": 23601477,
+  "spz_bytes": 1395655,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 99,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 12.91602611541748,
+      "ssim": 0.39234599471092224,
+      "lpips": 0.7443395256996155,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "11.png",
+      "image_name": "000011.jpg",
+      "psnr": 17.85369110107422,
+      "ssim": 0.40492427349090576,
+      "lpips": 0.670396625995636,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "23.png",
+      "image_name": "000023.jpg",
+      "psnr": 11.789582252502441,
+      "ssim": 0.32595935463905334,
+      "lpips": 0.6953912973403931,
+      "scoring_height": 520,
+      "scoring_width": 779
+    }
+  ],
+  "timings": {
+    "preprocess": 0.748,
+    "geometry": 26.496,
+    "training": 13.18,
+    "export": 0.278,
+    "evaluation": 0.347
+  }
+}

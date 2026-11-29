@@ -1,0 +1,97 @@
+{
+  "free_bytes": 54001418240,
+  "started_at": "2026-11-29T05:11:36Z",
+  "trials": {
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 17,
+      "peak_owned_gpu_mib_sampled": 388,
+      "phase_gpu": {
+        "geometry": {
+          "mean_utilization_percent": null,
+          "peak_owned_mib": 388,
+          "samples": 0
+        },
+        "preprocess": {
+          "mean_utilization_percent": null,
+          "peak_owned_mib": 0,
+          "samples": 0
+        },
+        "training": {
+          "mean_utilization_percent": 0.0,
+          "peak_owned_mib": 0,
+          "samples": 1
+        }
+      },
+      "profile": "fast",
+      "returncode": 1,
+      "sample_interval_seconds": 0.5,
+      "spec_sha256": "0c9ba4bbb3c99572c8a17da4c9b1b51ce7219c6c50c193c7abe56c0b1313ced0",
+      "trial": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+      "trial_failure": "algorithm",
+      "valid": false,
+      "wall_seconds": 9.73
+    },
+    "golden-kitchen-12-fast-vggt-v1-s42-100": "valid",
+    "playground-12-fast-colmap-sparse-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 20,
+      "peak_owned_gpu_mib_sampled": 388,
+      "phase_gpu": {
+        "geometry": {
+          "mean_utilization_percent": null,
+          "peak_owned_mib": 388,
+          "samples": 0
+        },
+        "preprocess": {
+          "mean_utilization_percent": null,
+          "peak_owned_mib": 0,
+          "samples": 0
+        },
+        "training": {
+          "mean_utilization_percent": 0.0,
+          "peak_owned_mib": 0,
+          "samples": 1
+        }
+      },
+      "profile": "fast",
+      "returncode": 1,
+      "sample_interval_seconds": 0.5,
+      "spec_sha256": "f54a5ab26e09caa97014be0f2574c6d703473588fcf477b2736c00b5073d0617",
+      "trial": "playground-12-fast-colmap-sparse-v1-s42-100",
+      "trial_failure": "algorithm",
+      "valid": false,
+      "wall_seconds": 11.191
+    },
+    "playground-12-fast-vggt-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 126,
+      "peak_owned_gpu_mib_sampled": 15400,
+      "phase_gpu": {
+        "geometry": {
+          "mean_utilization_percent": 32.8,
+          "peak_owned_mib": 15400,
+          "samples": 10
+        },
+        "preprocess": {
+          "mean_utilization_percent": null,
+          "peak_owned_mib": 0,
+          "samples": 0
+        },
+        "training": {
+          "mean_utilization_percent": 26.5,
+          "peak_owned_mib": 702,
+          "samples": 2
+        }
+      },
+      "profile": "fast",
+      "returncode": 1,
+      "sample_interval_seconds": 0.5,
+      "spec_sha256": "d9f0298a54d59d4634b7ba38b5dc27f85b1217bc77da5702db6dbba404caf775",
+      "trial": "playground-12-fast-vggt-v1-s42-100",
+      "trial_failure": "degraded",
+      "valid": false,
+      "wall_seconds": 71.929
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "device": "a100",
+  "source_commit": "87203453cfc342c98516d1b729e69f533f422496",
+  "eth3d_root": "/home/loch/rescene-data/eth3d",
+  "scenes": {
+    "delivery_area": {"views": 80, "timestamps": 20, "validation": [0, 11, 22, 33, 44, 55, 66, 79]},
+    "playground": {"views": 80, "timestamps": 20, "validation": [0, 11, 22, 33, 44, 55, 66, 79]}
+  }
+}

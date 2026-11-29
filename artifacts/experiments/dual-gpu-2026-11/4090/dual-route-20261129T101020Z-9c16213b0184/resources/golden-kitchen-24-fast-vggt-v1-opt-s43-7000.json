@@ -1,0 +1,35 @@
+{
+  "abort_reason": null,
+  "gpu_samples": 367,
+  "peak_owned_gpu_mib_sampled": 13338,
+  "phase_gpu": {
+    "export": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 0,
+      "samples": 0
+    },
+    "geometry": {
+      "mean_utilization_percent": 2.75,
+      "peak_owned_mib": 13338,
+      "samples": 4
+    },
+    "preprocess": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 0,
+      "samples": 0
+    },
+    "training": {
+      "mean_utilization_percent": 71.87,
+      "peak_owned_mib": 2300,
+      "samples": 31
+    }
+  },
+  "profile": "fast",
+  "returncode": 0,
+  "sample_interval_seconds": 0.5,
+  "spec_sha256": "73b09668bea1f9e799d2081456b4251f9d2658ca56f6b75d17a44d2981feb14e",
+  "trial": "golden-kitchen-24-fast-vggt-v1-opt-s43-7000",
+  "trial_failure": null,
+  "valid": true,
+  "wall_seconds": 211.305
+}

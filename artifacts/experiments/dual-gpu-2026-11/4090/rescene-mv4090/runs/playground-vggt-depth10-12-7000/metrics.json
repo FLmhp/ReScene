@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "dataset_id": "mvdust3r-comparison",
+  "scene_id": "playground",
+  "candidate_id": "playground-vggt-depth10-12-7000",
+  "config_hash": null,
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477833684731883598_cam04.png",
+    "01477833701025771598_cam05.png"
+  ],
+  "validation_registered_frames": [
+    "01477833684731883598_cam04.png",
+    "01477833701025771598_cam05.png"
+  ],
+  "validation_frames_total": 2,
+  "validation_registered": 2,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.08335210860192667,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 180.747,
+  "total_seconds": 211.232,
+  "psnr": 9.490590572357178,
+  "ssim": 0.29996633529663086,
+  "lpips": 0.6236596405506134,
+  "gaussian_count": 1121355,
+  "peak_vram_mb": 1913.603515625,
+  "ply_bytes": 264641258,
+  "spz_bytes": 16810170,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 6999,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477833684731883598_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 10.97322940826416,
+      "ssim": 0.37114837765693665,
+      "lpips": 0.5146387219429016
+    },
+    {
+      "source_id": "01477833701025771598_cam05.png",
+      "image_name": "000009.jpg",
+      "psnr": 8.007951736450195,
+      "ssim": 0.22878429293632507,
+      "lpips": 0.7326805591583252
+    }
+  ],
+  "timings": {
+    "preprocess": 2.3,
+    "geometry": 26.076,
+    "training": 180.748,
+    "export": 2.111,
+    "evaluation": 0.315
+  }
+}

@@ -5,6 +5,9 @@
 third_party/
 data/
 runs/
+# Archived study evidence keeps its source run directories.
+!artifacts/experiments/**/runs/
+!artifacts/experiments/**/runs/**
 *.egg-info/
 __pycache__/
 .pytest_cache/

@@ -7,6 +7,10 @@
 第二轮（连续窗口重设计 + VGGT 训练优化对照，批次 `dual-route-20261129T062034Z-af7fe330d260`）见 §9：两机
 screen 仍未通过，无 7000/官方 F1/confirm，COLMAP 线停止；生产默认未变。
 
+训练优化的专项复核（16 个配对、资源与质量口径、复现命令与不采纳决定）见
+[VGGT 训练优化复核报告](VGGT_TRAINING_OPTIMIZATION_REPORT.md)。§9–§13 的原始证据已在本机归档：
+[artifacts/experiments/dual-gpu-2026-11](../artifacts/experiments/dual-gpu-2026-11/README.md)；4090 于 2026-11-29 退役，A100 批次仍在线。
+
 ## 0. 证据分级
 
 | 标签 | 含义 |

@@ -1,0 +1,8 @@
+{
+  "device": "NVIDIA GeForce RTX 4090",
+  "duration_seconds": 31.2,
+  "method": "mvdust3r+_bridge",
+  "stage": "inference",
+  "status": "success",
+  "views": 12
+}

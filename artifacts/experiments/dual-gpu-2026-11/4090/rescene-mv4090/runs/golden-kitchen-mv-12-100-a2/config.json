@@ -1,0 +1,22 @@
+{
+  "colmap_camera_model": "SIMPLE_RADIAL",
+  "colmap_mapper": "incremental",
+  "colmap_mvs_max_image_size": 0,
+  "colmap_poisson_depth": 10,
+  "dense_reconstruction": false,
+  "geometry_backend": "vggt",
+  "gsplat_app_opt": false,
+  "gsplat_data_factor": 1,
+  "gsplat_depth_loss": false,
+  "gsplat_init_points": "sparse",
+  "gsplat_packed": false,
+  "gsplat_steps": 100,
+  "max_frames": 80,
+  "name": "fast",
+  "preprocess_max_side": 1600,
+  "use_bundle_adjustment": false,
+  "vggt_fine_tracking": false,
+  "vggt_max_query_points": 2048,
+  "vggt_max_reprojection_error": 8.0,
+  "vggt_query_frames": 8
+}

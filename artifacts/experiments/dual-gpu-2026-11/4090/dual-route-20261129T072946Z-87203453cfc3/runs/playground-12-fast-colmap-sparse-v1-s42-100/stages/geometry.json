@@ -1,0 +1,9 @@
+{
+  "backend": "colmap",
+  "duration_seconds": 12.969,
+  "error": "BackendError: command failed (1); see /root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/playground-12-fast-colmap-sparse-v1-s42-100/logs/geometry.log",
+  "finished_at": "2026-11-29T07:48:22.992101+00:00",
+  "stage": "geometry",
+  "started_at": "2026-11-29T07:48:10.023127+00:00",
+  "status": "failed"
+}

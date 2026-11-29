@@ -1,0 +1,128 @@
+{
+  "colmap_diff_only_expected": {
+    "geometry_backend": [
+      "vggt",
+      "colmap"
+    ],
+    "use_bundle_adjustment": [
+      false,
+      true
+    ]
+  },
+  "profiles": {
+    "fast": {
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10,
+      "dense_reconstruction": false,
+      "geometry_backend": "vggt",
+      "gsplat_app_opt": false,
+      "gsplat_data_factor": 1,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "gsplat_packed": false,
+      "gsplat_steps": 7000,
+      "max_frames": 80,
+      "name": "fast",
+      "preprocess_max_side": 1600,
+      "use_bundle_adjustment": false,
+      "vggt_fine_tracking": false,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_query_frames": 8
+    },
+    "fast_colmap": {
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10,
+      "dense_reconstruction": false,
+      "geometry_backend": "colmap",
+      "gsplat_app_opt": false,
+      "gsplat_data_factor": 1,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "gsplat_packed": false,
+      "gsplat_steps": 7000,
+      "max_frames": 80,
+      "name": "fast",
+      "preprocess_max_side": 1600,
+      "use_bundle_adjustment": true,
+      "vggt_fine_tracking": false,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_query_frames": 8
+    },
+    "fast_vggt": {
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10,
+      "dense_reconstruction": false,
+      "geometry_backend": "vggt",
+      "gsplat_app_opt": false,
+      "gsplat_data_factor": 1,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "gsplat_packed": false,
+      "gsplat_steps": 7000,
+      "max_frames": 80,
+      "name": "fast",
+      "preprocess_max_side": 1600,
+      "use_bundle_adjustment": false,
+      "vggt_fine_tracking": false,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_query_frames": 8
+    }
+  },
+  "selected_keys": {
+    "colmap_camera_model": {
+      "colmap": "SIMPLE_RADIAL",
+      "fast": "SIMPLE_RADIAL",
+      "vggt": "SIMPLE_RADIAL"
+    },
+    "colmap_mapper": {
+      "colmap": "incremental",
+      "fast": "incremental",
+      "vggt": "incremental"
+    },
+    "dense_reconstruction": {
+      "colmap": false,
+      "fast": false,
+      "vggt": false
+    },
+    "geometry_backend": {
+      "colmap": "colmap",
+      "fast": "vggt",
+      "vggt": "vggt"
+    },
+    "gsplat_steps": {
+      "colmap": 7000,
+      "fast": 7000,
+      "vggt": 7000
+    },
+    "max_frames": {
+      "colmap": 80,
+      "fast": 80,
+      "vggt": 80
+    },
+    "max_side": {
+      "colmap": null,
+      "fast": null,
+      "vggt": null
+    },
+    "name": {
+      "colmap": "fast",
+      "fast": "fast",
+      "vggt": "fast"
+    },
+    "use_bundle_adjustment": {
+      "colmap": true,
+      "fast": false,
+      "vggt": false
+    }
+  },
+  "vggt_equals_profile_fast": true
+}

@@ -1,0 +1,31 @@
+{
+  "argv": [
+    "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+    "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+    "--vggt-run",
+    "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-depth10-12-100",
+    "--views",
+    "12",
+    "--image-list",
+    "/root/autodl-tmp/rescene-mv4090/queue/jobs/playground-mv-depth10-12-100/image-list-v12.json"
+  ],
+  "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+  "deadline_remaining_seconds": 90012.679,
+  "duration_seconds": 0.365,
+  "ended_at": "2026-11-28T19:57:05+00:00",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": null,
+    "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+    "OMP_NUM_THREADS": null,
+    "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+    "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+    "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+  },
+  "label": "image-list",
+  "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/logs/01-image-list.log",
+  "log_bytes": 529,
+  "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/playground-mv-depth10-12-100-a1/commands/01-image-list.json",
+  "returncode": 0,
+  "started_at": "2026-11-28T19:57:05+00:00",
+  "timed_out": false
+}

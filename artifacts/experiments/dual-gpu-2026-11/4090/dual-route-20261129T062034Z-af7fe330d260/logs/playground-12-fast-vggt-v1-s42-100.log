@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/root/scripts/route_experiments_v3.py", line 437, in <module>
+    main()
+  File "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/root/scripts/route_experiments_v3.py", line 383, in main
+    raise RuntimeError("Trial degraded; invalid for comparison")
+RuntimeError: Trial degraded; invalid for comparison

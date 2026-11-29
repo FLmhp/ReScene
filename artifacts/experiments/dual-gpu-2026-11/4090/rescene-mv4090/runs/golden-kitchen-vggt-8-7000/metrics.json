@@ -1,0 +1,63 @@
+{
+  "schema_version": 2,
+  "dataset_id": "mvdust3r-comparison",
+  "scene_id": "images",
+  "candidate_id": "golden-kitchen-vggt-8-7000",
+  "config_hash": null,
+  "registered_images": 8,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "00.png",
+    "24.png"
+  ],
+  "validation_registered_frames": [
+    "00.png",
+    "24.png"
+  ],
+  "validation_frames_total": 2,
+  "validation_registered": 2,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.5000383989054836,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 189.354,
+  "total_seconds": 216.472,
+  "psnr": 12.330300331115723,
+  "ssim": 0.3126534968614578,
+  "lpips": 0.6990850567817688,
+  "gaussian_count": 390312,
+  "peak_vram_mb": 637.19921875,
+  "ply_bytes": 92115109,
+  "spz_bytes": 8009435,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 6999,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 9.698102951049805,
+      "ssim": 0.36222854256629944,
+      "lpips": 0.9578592777252197
+    },
+    {
+      "source_id": "24.png",
+      "image_name": "000007.jpg",
+      "psnr": 14.96249771118164,
+      "ssim": 0.2630784511566162,
+      "lpips": 0.44031083583831787
+    }
+  ],
+  "timings": {
+    "preprocess": 1.108,
+    "geometry": 24.3,
+    "training": 189.354,
+    "export": 1.711,
+    "evaluation": 0.332
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "device": "4090",
+  "eth3d_root": null,
+  "route_overrides": {
+    "fast-colmap-sparse-v1": {
+      "colmap_mapper": "global"
+    }
+  },
+  "scenes": {
+    "golden-kitchen": {
+      "path": "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/inputs/golden-kitchen",
+      "selected_sources": [
+        "00.png",
+        "01.png",
+        "02.png",
+        "03.png",
+        "04.png",
+        "05.png",
+        "06.png",
+        "07.png",
+        "08.png",
+        "09.png",
+        "10.png",
+        "11.png",
+        "12.png",
+        "13.png",
+        "14.png",
+        "15.png",
+        "16.png",
+        "17.png",
+        "18.png",
+        "19.png",
+        "20.png",
+        "21.png",
+        "22.png",
+        "23.png"
+      ],
+      "source_sha256": {
+        "00.png": "54527a575988094058cdc1975b421c48e0f446726473d0ac21ea55ecb24e96a7",
+        "01.png": "0ad4c6d74c16661ed427f8100124aaf53e7fd0577b32c362f13559dfad7027a7",
+        "02.png": "596bd54d26f889fc80cedee81d95dda709fa134d86ac199b6509337e413246d5",
+        "03.png": "78193756310d9abaf81fa28902cf0b284260a0a916b085a7c08a4723eead1dd6",
+        "04.png": "ca551254002a318228e19e46982813f3e489828796e98547ff632043f3002f9d",
+        "05.png": "a8dcd116d782d32b404d7e4aa69f462abbd048a0d8727440ec37f18cc4548ee4",
+        "06.png": "2fcc2b871c6fef6f3a3e0f06a3ffc1f0eee3e40afa2461f7c7c665057decb3e6",
+        "07.png": "28d21898de0e6370790839a40f7f45d84fbb3e6ff5809f0a0e14bd01bdef730e",
+        "08.png": "0137a2bb3eb3e691d8d8b1f8884a9c8f99748888b1db770091d7acdf35fe8efa",
+        "09.png": "1ab59c1ef85d8169b404463f01b7ae4d287da12677126b68a3dce407ca2b9077",
+        "10.png": "f180cbf110bc65b89ad616328ad7d076dc3901a18def4b1337a134cdf65233a0",
+        "11.png": "781196eadae8d907928e877e073289c0998e2b9e513d4f7580e147d15d1ae571",
+        "12.png": "dd59b24dc8962ba0fc7fbb37b53a6d76fec9730c74e7e3235a06902b250e7d44",
+        "13.png": "b4cd39f22c766477bad741ff37a1ee5f71aecde8bb6762d869b4c9dca1ceacfb",
+        "14.png": "5df1f398efc144271e342d7b65447e022a100b93b3850a755fbc66aff5fca0f2",
+        "15.png": "325262829ddb11d1c7df1a8f1fef79a297332dad51870ab0d40a73f1dd6869b1",
+        "16.png": "9779a78d72fc25f2118a270f060afeacbcef149a4f012119ff041effa8727cbf",
+        "17.png": "2549f4f505ea021eebe0bf579b969b6c162d2dee18b0c8e9d7a3c043d200e45b",
+        "18.png": "e1c21131c4732756d5774dd732af86c1d39dea96fd2d613afd570633b3a76ef6",
+        "19.png": "d17680e77c6cb326eb4604e29f9e532db34769ca20b938e944ab53e8bd3798e2",
+        "20.png": "5e9c835a0e0c1bc162a8bff6b93677c58cb53afaadca260b0ca2a388565b4cc2",
+        "21.png": "0747b2d1b44ef538a9aa40a067881ef9d3ed5cacbf954c926a2bdf5f29c114e6",
+        "22.png": "77a0014d7c7d5802ce23cda4e102759274fd8f4c150271a3b61cbb2fe33b69b6",
+        "23.png": "1a9415e9b8f08ff298829ffac779bb1e8dedccb3bf36060d59a7da2a35c4f790"
+      },
+      "validation": {
+        "sources": [
+          0,
+          11,
+          23
+        ]
+      }
+    }
+  },
+  "source_commit": "9c16213b0184419e1849b98bbeba322de447b0d6"
+}

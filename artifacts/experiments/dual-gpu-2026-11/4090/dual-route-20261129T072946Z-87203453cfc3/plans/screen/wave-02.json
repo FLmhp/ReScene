@@ -1,0 +1,18 @@
+[
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-vggt-v1-s42-7000",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/specs/screen/golden-kitchen-12-fast-vggt-v1-s42-7000.json",
+    "wall_estimate_seconds": 2400
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/specs/screen/golden-kitchen-12-fast-colmap-sparse-v1-s42-7000.json",
+    "wall_estimate_seconds": 2400
+  }
+]

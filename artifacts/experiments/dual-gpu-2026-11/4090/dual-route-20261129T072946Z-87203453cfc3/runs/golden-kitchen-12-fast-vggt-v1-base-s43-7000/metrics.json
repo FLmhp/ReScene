@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "golden-kitchen",
+  "candidate_id": "golden-kitchen-12-fast-vggt-v1-base-s43-7000",
+  "config_hash": "bf787cd1e25b6f6f24e45d005487225c6c41a5f9bbb8f8696b2a52ebfc1bc165",
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "00.png",
+    "05.png",
+    "11.png"
+  ],
+  "validation_registered_frames": [
+    "00.png",
+    "05.png",
+    "11.png"
+  ],
+  "validation_frames_total": 3,
+  "validation_registered": 3,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.4999857715548822,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 181.418,
+  "total_seconds": 210.435,
+  "psnr": 16.017144838968914,
+  "ssim": 0.34249680240948993,
+  "lpips": 0.3739278217156728,
+  "gaussian_count": 590433,
+  "peak_vram_mb": 940.50146484375,
+  "ply_bytes": 139343665,
+  "spz_bytes": 13282540,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 6999,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 13.11122989654541,
+      "ssim": 0.32732489705085754,
+      "lpips": 0.5171222686767578,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "05.png",
+      "image_name": "000005.jpg",
+      "psnr": 16.92964744567871,
+      "ssim": 0.2677251100540161,
+      "lpips": 0.30546340346336365,
+      "scoring_height": 520,
+      "scoring_width": 779
+    },
+    {
+      "source_id": "11.png",
+      "image_name": "000011.jpg",
+      "psnr": 18.010557174682617,
+      "ssim": 0.4324404001235962,
+      "lpips": 0.299197793006897,
+      "scoring_height": 520,
+      "scoring_width": 779
+    }
+  ],
+  "timings": {
+    "preprocess": 0.432,
+    "geometry": 25.882,
+    "training": 181.418,
+    "export": 2.705,
+    "evaluation": 0.297
+  }
+}

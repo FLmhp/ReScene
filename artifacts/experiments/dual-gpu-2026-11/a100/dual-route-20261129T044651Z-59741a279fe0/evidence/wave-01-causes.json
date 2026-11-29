@@ -1,0 +1,383 @@
+{
+  "batch": "dual-route-20261129T044651Z-59741a279fe0",
+  "device": "a100",
+  "trials": {
+    "delivery_area-80-fast-colmap-sparse-v1-s42-100": {
+      "artifacts": {
+        "final_ply": null,
+        "scene_spz": null
+      },
+      "degradation": null,
+      "geometry_keeping_reconstruction": true,
+      "geometry_last_registered_frames": 42,
+      "resources": {
+        "abort_reason": null,
+        "gpu_samples": 165,
+        "peak_owned_gpu_mib_sampled": 862,
+        "phase_gpu": {
+          "geometry": {
+            "mean_utilization_percent": 0.0,
+            "peak_owned_mib": 862,
+            "samples": 15
+          },
+          "preprocess": {
+            "mean_utilization_percent": null,
+            "peak_owned_mib": 0,
+            "samples": 0
+          },
+          "training": {
+            "mean_utilization_percent": 0.0,
+            "peak_owned_mib": 0,
+            "samples": 1
+          }
+        },
+        "profile": "fast",
+        "returncode": 1,
+        "sample_interval_seconds": 0.5,
+        "spec_sha256": "c56173c467e03f5287ab49a90937f3f67f4c6eb0e1d6ee4de1faa6770ae9f461",
+        "trial": "delivery_area-80-fast-colmap-sparse-v1-s42-100",
+        "trial_failure": "algorithm",
+        "valid": false,
+        "wall_seconds": 85.508
+      },
+      "stages": {
+        "geometry": {
+          "backend": "colmap",
+          "duration_seconds": 79.309,
+          "finished_at": "2026-11-29T05:19:22.582243+00:00",
+          "stage": "geometry",
+          "started_at": "2026-11-29T05:18:03.272932+00:00",
+          "status": "success"
+        },
+        "preprocess": {
+          "duration_seconds": 1.308,
+          "finished_at": "2026-11-29T05:18:03.272438+00:00",
+          "max_frames": 80,
+          "stage": "preprocess",
+          "started_at": "2026-11-29T05:18:01.964256+00:00",
+          "status": "success"
+        },
+        "training": {
+          "duration_seconds": 4.302,
+          "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100/logs/training.log",
+          "finished_at": "2026-11-29T05:19:26.884114+00:00",
+          "stage": "training",
+          "started_at": "2026-11-29T05:19:22.582509+00:00",
+          "status": "failed",
+          "steps": 100
+        }
+      },
+      "training_error_last": "ValueError: Selected validation sources are missing from registered images",
+      "training_registered_images": "43",
+      "trial_failure": {
+        "detail": "command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100/logs/training.log",
+        "reason": "algorithm"
+      },
+      "trial_validation": null
+    },
+    "delivery_area-80-fast-vggt-v1-s42-100": {
+      "artifacts": {
+        "final_ply": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-vggt-v1-s42-100/gsplat/ply/point_cloud_99.ply",
+        "scene_spz": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-vggt-v1-s42-100/scene.spz"
+      },
+      "degradation": {
+        "config": {
+          "colmap_camera_model": "SIMPLE_RADIAL",
+          "colmap_mapper": "incremental",
+          "colmap_mvs_max_image_size": 0,
+          "colmap_poisson_depth": 10,
+          "dense_reconstruction": false,
+          "geometry_backend": "vggt",
+          "gsplat_app_opt": false,
+          "gsplat_data_factor": 1,
+          "gsplat_depth_loss": false,
+          "gsplat_init_points": "sparse",
+          "gsplat_packed": false,
+          "gsplat_steps": 100,
+          "max_frames": 80,
+          "name": "fast",
+          "preprocess_max_side": 1600,
+          "use_bundle_adjustment": true,
+          "vggt_fine_tracking": false,
+          "vggt_max_query_points": 2048,
+          "vggt_max_reprojection_error": 8.0,
+          "vggt_query_frames": 16
+        },
+        "reason": "empty_sparse",
+        "stage": "geometry"
+      },
+      "geometry_keeping_reconstruction": false,
+      "geometry_last_registered_frames": null,
+      "resources": {
+        "abort_reason": null,
+        "gpu_samples": 272,
+        "peak_owned_gpu_mib_sampled": 36538,
+        "phase_gpu": {
+          "geometry": {
+            "mean_utilization_percent": 40.04,
+            "peak_owned_mib": 36538,
+            "samples": 25
+          },
+          "preprocess": {
+            "mean_utilization_percent": null,
+            "peak_owned_mib": 0,
+            "samples": 0
+          },
+          "training": {
+            "mean_utilization_percent": 0.0,
+            "peak_owned_mib": 820,
+            "samples": 2
+          }
+        },
+        "profile": "fast",
+        "returncode": 1,
+        "sample_interval_seconds": 0.5,
+        "spec_sha256": "ebe077f88212a6d8053a7c0f65b8e94ac455e875fe1034ceaf45fa85a0847cc0",
+        "trial": "delivery_area-80-fast-vggt-v1-s42-100",
+        "trial_failure": "degraded",
+        "valid": false,
+        "wall_seconds": 143.509
+      },
+      "stages": {
+        "export": {
+          "duration_seconds": 0.07,
+          "finished_at": "2026-11-29T05:18:01.576072+00:00",
+          "stage": "export",
+          "started_at": "2026-11-29T05:18:01.506580+00:00",
+          "status": "success"
+        },
+        "geometry": {
+          "backend": "vggt",
+          "duration_seconds": 133.067,
+          "finished_at": "2026-11-29T05:17:52.736394+00:00",
+          "stage": "geometry",
+          "started_at": "2026-11-29T05:15:39.669139+00:00",
+          "status": "success"
+        },
+        "preprocess": {
+          "duration_seconds": 1.215,
+          "finished_at": "2026-11-29T05:15:39.668656+00:00",
+          "max_frames": 80,
+          "stage": "preprocess",
+          "started_at": "2026-11-29T05:15:38.453210+00:00",
+          "status": "success"
+        },
+        "training": {
+          "duration_seconds": 8.769,
+          "finished_at": "2026-11-29T05:18:01.505954+00:00",
+          "stage": "training",
+          "started_at": "2026-11-29T05:17:52.736733+00:00",
+          "status": "success",
+          "steps": 100
+        }
+      },
+      "training_error_last": "loss=0.098| sh degree=0| : 100%|\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588| 100/100 [00:03<00:00, 30.51it/s]",
+      "training_registered_images": "80",
+      "trial_failure": {
+        "reason": "degraded"
+      },
+      "trial_validation": {
+        "degraded": {
+          "config": {
+            "colmap_camera_model": "SIMPLE_RADIAL",
+            "colmap_mapper": "incremental",
+            "colmap_mvs_max_image_size": 0,
+            "colmap_poisson_depth": 10,
+            "dense_reconstruction": false,
+            "geometry_backend": "vggt",
+            "gsplat_app_opt": false,
+            "gsplat_data_factor": 1,
+            "gsplat_depth_loss": false,
+            "gsplat_init_points": "sparse",
+            "gsplat_packed": false,
+            "gsplat_steps": 100,
+            "max_frames": 80,
+            "name": "fast",
+            "preprocess_max_side": 1600,
+            "use_bundle_adjustment": true,
+            "vggt_fine_tracking": false,
+            "vggt_max_query_points": 2048,
+            "vggt_max_reprojection_error": 8.0,
+            "vggt_query_frames": 16
+          },
+          "reason": "empty_sparse",
+          "stage": "geometry"
+        },
+        "reason": "degraded",
+        "valid": false
+      }
+    },
+    "playground-80-fast-colmap-sparse-v1-s42-100": {
+      "artifacts": {
+        "final_ply": null,
+        "scene_spz": null
+      },
+      "degradation": null,
+      "geometry_keeping_reconstruction": true,
+      "geometry_last_registered_frames": 30,
+      "resources": {
+        "abort_reason": null,
+        "gpu_samples": 186,
+        "peak_owned_gpu_mib_sampled": 874,
+        "phase_gpu": {
+          "geometry": {
+            "mean_utilization_percent": 5.29,
+            "peak_owned_mib": 874,
+            "samples": 17
+          },
+          "preprocess": {
+            "mean_utilization_percent": null,
+            "peak_owned_mib": 0,
+            "samples": 0
+          },
+          "training": {
+            "mean_utilization_percent": 0.0,
+            "peak_owned_mib": 0,
+            "samples": 1
+          }
+        },
+        "profile": "fast",
+        "returncode": 1,
+        "sample_interval_seconds": 0.5,
+        "spec_sha256": "ba87f1e40eb8b4c489a1cb6ab57a647419503224bee462d04f5ca7d90f402c72",
+        "trial": "playground-80-fast-colmap-sparse-v1-s42-100",
+        "trial_failure": "algorithm",
+        "valid": false,
+        "wall_seconds": 96.645
+      },
+      "stages": {
+        "geometry": {
+          "backend": "colmap",
+          "duration_seconds": 90.707,
+          "finished_at": "2026-11-29T05:25:12.218156+00:00",
+          "stage": "geometry",
+          "started_at": "2026-11-29T05:23:41.511189+00:00",
+          "status": "success"
+        },
+        "preprocess": {
+          "duration_seconds": 1.229,
+          "finished_at": "2026-11-29T05:23:41.510690+00:00",
+          "max_frames": 80,
+          "stage": "preprocess",
+          "started_at": "2026-11-29T05:23:40.281896+00:00",
+          "status": "success"
+        },
+        "training": {
+          "duration_seconds": 4.397,
+          "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-colmap-sparse-v1-s42-100/logs/training.log",
+          "finished_at": "2026-11-29T05:25:16.615706+00:00",
+          "stage": "training",
+          "started_at": "2026-11-29T05:25:12.218466+00:00",
+          "status": "failed",
+          "steps": 100
+        }
+      },
+      "training_error_last": "ValueError: Selected validation sources are missing from registered images",
+      "training_registered_images": "41",
+      "trial_failure": {
+        "detail": "command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-colmap-sparse-v1-s42-100/logs/training.log",
+        "reason": "algorithm"
+      },
+      "trial_validation": null
+    },
+    "playground-80-fast-vggt-v1-s42-100": {
+      "artifacts": {
+        "final_ply": null,
+        "scene_spz": null
+      },
+      "degradation": {
+        "config": {
+          "colmap_camera_model": "SIMPLE_RADIAL",
+          "colmap_mapper": "incremental",
+          "colmap_mvs_max_image_size": 0,
+          "colmap_poisson_depth": 10,
+          "dense_reconstruction": false,
+          "geometry_backend": "colmap",
+          "gsplat_app_opt": false,
+          "gsplat_data_factor": 1,
+          "gsplat_depth_loss": false,
+          "gsplat_init_points": "sparse",
+          "gsplat_packed": false,
+          "gsplat_steps": 100,
+          "max_frames": 80,
+          "name": "fast",
+          "preprocess_max_side": 1600,
+          "use_bundle_adjustment": false,
+          "vggt_fine_tracking": false,
+          "vggt_max_query_points": 2048,
+          "vggt_max_reprojection_error": 8.0,
+          "vggt_query_frames": 8
+        },
+        "reason": "empty_sparse+ba_failed+colmap_sparse",
+        "stage": "geometry"
+      },
+      "geometry_keeping_reconstruction": true,
+      "geometry_last_registered_frames": 30,
+      "resources": {
+        "abort_reason": null,
+        "gpu_samples": 482,
+        "peak_owned_gpu_mib_sampled": 36456,
+        "phase_gpu": {
+          "geometry": {
+            "mean_utilization_percent": 24.23,
+            "peak_owned_mib": 36456,
+            "samples": 47
+          },
+          "preprocess": {
+            "mean_utilization_percent": null,
+            "peak_owned_mib": 0,
+            "samples": 0
+          },
+          "training": {
+            "mean_utilization_percent": 0.0,
+            "peak_owned_mib": 0,
+            "samples": 1
+          }
+        },
+        "profile": "fast",
+        "returncode": 1,
+        "sample_interval_seconds": 0.5,
+        "spec_sha256": "0cb7fceb126d1b1d0e9fbff913dcc4fae61c2c4099ec61a706e59f3468e6fc05",
+        "trial": "playground-80-fast-vggt-v1-s42-100",
+        "trial_failure": "algorithm",
+        "valid": false,
+        "wall_seconds": 252.807
+      },
+      "stages": {
+        "geometry": {
+          "backend": "vggt",
+          "duration_seconds": 246.919,
+          "finished_at": "2026-11-29T05:23:35.659885+00:00",
+          "stage": "geometry",
+          "started_at": "2026-11-29T05:19:28.740861+00:00",
+          "status": "success"
+        },
+        "preprocess": {
+          "duration_seconds": 1.266,
+          "finished_at": "2026-11-29T05:19:28.740353+00:00",
+          "max_frames": 80,
+          "stage": "preprocess",
+          "started_at": "2026-11-29T05:19:27.473985+00:00",
+          "status": "success"
+        },
+        "training": {
+          "duration_seconds": 4.388,
+          "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-vggt-v1-s42-100/logs/training.log",
+          "finished_at": "2026-11-29T05:23:40.047681+00:00",
+          "stage": "training",
+          "started_at": "2026-11-29T05:23:35.660192+00:00",
+          "status": "failed",
+          "steps": 100
+        }
+      },
+      "training_error_last": "ValueError: Selected validation sources are missing from registered images",
+      "training_registered_images": "40",
+      "trial_failure": {
+        "detail": "command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-vggt-v1-s42-100/logs/training.log",
+        "reason": "algorithm"
+      },
+      "trial_validation": null
+    }
+  },
+  "wave": "screen-wave-01"
+}

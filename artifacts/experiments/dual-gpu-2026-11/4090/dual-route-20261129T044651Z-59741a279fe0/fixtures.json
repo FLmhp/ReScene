@@ -1,0 +1,82 @@
+{
+  "device": "4090",
+  "eth3d_root": null,
+  "scenes": {
+    "golden-kitchen": {
+      "path": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/inputs/golden-kitchen",
+      "selected_sources": [
+        "00.png",
+        "02.png",
+        "04.png",
+        "06.png",
+        "08.png",
+        "12.png",
+        "15.png",
+        "18.png",
+        "19.png",
+        "22.png",
+        "23.png",
+        "24.png"
+      ],
+      "source_sha256": {
+        "00.png": "54527a575988094058cdc1975b421c48e0f446726473d0ac21ea55ecb24e96a7",
+        "02.png": "596bd54d26f889fc80cedee81d95dda709fa134d86ac199b6509337e413246d5",
+        "04.png": "ca551254002a318228e19e46982813f3e489828796e98547ff632043f3002f9d",
+        "06.png": "2fcc2b871c6fef6f3a3e0f06a3ffc1f0eee3e40afa2461f7c7c665057decb3e6",
+        "08.png": "0137a2bb3eb3e691d8d8b1f8884a9c8f99748888b1db770091d7acdf35fe8efa",
+        "12.png": "dd59b24dc8962ba0fc7fbb37b53a6d76fec9730c74e7e3235a06902b250e7d44",
+        "15.png": "325262829ddb11d1c7df1a8f1fef79a297332dad51870ab0d40a73f1dd6869b1",
+        "18.png": "e1c21131c4732756d5774dd732af86c1d39dea96fd2d613afd570633b3a76ef6",
+        "19.png": "d17680e77c6cb326eb4604e29f9e532db34769ca20b938e944ab53e8bd3798e2",
+        "22.png": "77a0014d7c7d5802ce23cda4e102759274fd8f4c150271a3b61cbb2fe33b69b6",
+        "23.png": "1a9415e9b8f08ff298829ffac779bb1e8dedccb3bf36060d59a7da2a35c4f790",
+        "24.png": "5199003307466bf4706a0898f139bf3590946f255d08c6b11d5aa9eede54c83a"
+      },
+      "validation": {
+        "sources": [
+          0,
+          4,
+          11
+        ]
+      }
+    },
+    "playground": {
+      "path": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/inputs/playground",
+      "selected_sources": [
+        "01477833684731883598_cam04.png",
+        "01477833686722539598_cam06.png",
+        "01477833687164907598_cam04.png",
+        "01477833689229291598_cam05.png",
+        "01477833695864811598_cam06.png",
+        "01477833696602091598_cam06.png",
+        "01477833697265643598_cam06.png",
+        "01477833699551211598_cam06.png",
+        "01477833700435947598_cam06.png",
+        "01477833701025771598_cam05.png",
+        "01477833701468139598_cam07.png",
+        "01477833702205419598_cam07.png"
+      ],
+      "source_sha256": {
+        "01477833684731883598_cam04.png": "62e8a157c60b796c524bc7488ce6aa82ebd2230d42eeb77263363d149c0932f3",
+        "01477833686722539598_cam06.png": "b1e5d3c78a3546a3b595a164a65e25bd19eaea7d941d30dc3660ccfe1231e05e",
+        "01477833687164907598_cam04.png": "6c2801083342000ff7bf2867aa7d22d8afc29bdeaca645c1dc49c8da928d087d",
+        "01477833689229291598_cam05.png": "0ad0e786118debd57941f16ce5db09cc807e7d6feb5293828ef173294c77c06f",
+        "01477833695864811598_cam06.png": "40b4dfd83fa862e609751429861a90971246a3c0457460415505ed29538c60e6",
+        "01477833696602091598_cam06.png": "6eba974dba7024cb51ba2f530ab420d813041bed6e152c1b66bf5d8ea90a1205",
+        "01477833697265643598_cam06.png": "3ab5efb5f77fc5edf42921604466d776ec79a348a38792986777b0caa301bf34",
+        "01477833699551211598_cam06.png": "4208113148fc2a78d639d63b97c200de1cd4ea5a7bc45ef1de629ded12b00b72",
+        "01477833700435947598_cam06.png": "8fde0c5d9101ef7ec843ac8f8b5f035b7f09662ad198be1803983f32710c51dc",
+        "01477833701025771598_cam05.png": "bce248c18976ceb21616e4e1d81acfb7e41157c291513119488ac7f8b354da6f",
+        "01477833701468139598_cam07.png": "21a3ebaa5a914ff60a31bc0a10794235ed2e728b757e5c9ed08984d32ed1e936",
+        "01477833702205419598_cam07.png": "74f677657eeb9d3f4375d0496a072e9b3a6fdbc652b2d520f0c5cfe9811eb636"
+      },
+      "validation": {
+        "sources": [
+          0,
+          9
+        ]
+      }
+    }
+  },
+  "source_commit": "59741a279fe0252651d8cad574af6f1c37b1af43"
+}

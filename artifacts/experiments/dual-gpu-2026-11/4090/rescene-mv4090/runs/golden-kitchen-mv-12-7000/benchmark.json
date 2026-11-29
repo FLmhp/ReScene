@@ -1,0 +1,8 @@
+{
+  "candidate_id": "golden-kitchen-mv-12-7000",
+  "config_hash": "0d1e21dfc8835bf6ef4882ae7374e1cbde4601183a055fcae98cff198a0d5eca",
+  "dataset_id": "mvdust3r-comparison",
+  "purpose": "MV-DUSt3R+ geometry with 12 views",
+  "repeat": 1,
+  "scene_id": "golden-kitchen"
+}

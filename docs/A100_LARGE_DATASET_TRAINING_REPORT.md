@@ -1201,6 +1201,7 @@ jq '{raw_p90_within_4px,algorithm,retention}' \
 `gsplat_packed` + 4 workers 的训练优化在 4090 golden-kitchen 与 A100 delivery_area 各 3 个 seed 上全部未通过门禁（资源无收益，
 seed 42/44 与 A100 seed 43 另有 LPIPS/PSNR 回退）；A100 playground 的 COLMAP 7000 恢复探针虽 80/80 注册、`final_step=6999`，
 但 artifact→reference 变换近奇异、官方 F1 为 0，记 `recovery_observed=false`；4090 MV filtered 臂保留 89.21% 点，
-原始点云未过 4 px。生产 `fast-vggt-v1`、`ProfileConfig` 默认与各端配置未变。数值与 gate 路径以 §10 为准，本节不复述。
+原始点云未过 4 px。生产 `fast-vggt-v1`、`ProfileConfig` 默认与各端配置未变。数值与 gate 路径以 §10 为准，本节不复述；
+完整复核（16 个配对、资源口径、复现命令）见 [VGGT 训练优化复核报告](VGGT_TRAINING_OPTIMIZATION_REPORT.md)。
 
 

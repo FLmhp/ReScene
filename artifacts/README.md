@@ -7,6 +7,7 @@
 | 历史 `screenshots/` | 各端真实运行截图 | 见固定提交中的 [截图目录](https://github.com/FLmhp/ReScene/tree/f999157c9ff04df1f33e820f7bd6742444ae6e92/artifacts/screenshots) |
 | 历史 `golden/` | 黄金样例指标与报告 | 见固定提交中的 [黄金样例](https://github.com/FLmhp/ReScene/tree/f999157c9ff04df1f33e820f7bd6742444ae6e92/artifacts/golden) |
 | `release/<版本>/` | `release-manifest.json`、`source-manifest.json` | 发布包的 SHA-256 与源码快照清单；安装包本体在 GitHub Release |
+| `experiments/dual-gpu-2026-11/` | 双 GPU 研究批次的 gate、fixtures、specs、plans、resources、run JSON 与日志 | 仅文本、约 8 MiB；二进制产物与模型权重不进入仓库，见[快照说明](experiments/dual-gpu-2026-11/README.md) |
 | 历史 `test-runs/` | [0.4.1 候选验收](https://github.com/FLmhp/ReScene/blob/f999157c9ff04df1f33e820f7bd6742444ae6e92/artifacts/test-runs/2026-11-20-release-041/report.md) · [0.4.0 四端报告](https://github.com/FLmhp/ReScene/blob/f999157c9ff04df1f33e820f7bd6742444ae6e92/artifacts/test-runs/2026-11-18-ui-v040/report.md) · [工作台与离线恢复验收](https://github.com/FLmhp/ReScene/blob/f999157c9ff04df1f33e820f7bd6742444ae6e92/artifacts/test-runs/2026-11-18-workbench-reliability/report.md) | 客户端、GPU 三路线、校验值与故障演练 |
 
 ## 截图

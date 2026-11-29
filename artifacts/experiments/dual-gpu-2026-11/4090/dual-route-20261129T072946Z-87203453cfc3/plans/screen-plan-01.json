@@ -1,0 +1,14 @@
+{
+  "batch": "dual-route-20261129T072946Z-87203453cfc3",
+  "device": "4090",
+  "plan": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/plans/screen/wave-01.json",
+  "reused": false,
+  "stage": "screen",
+  "trials": [
+    "golden-kitchen-12-fast-vggt-v1-s42-100",
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+    "playground-12-fast-vggt-v1-s42-100",
+    "playground-12-fast-colmap-sparse-v1-s42-100"
+  ],
+  "wave": 1
+}

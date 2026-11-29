@@ -1,0 +1,283 @@
+{
+  "weights": "/root/autodl-tmp/rescene-mv4090/models/MVDp_s2.pth",
+  "weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+  "weights_bytes": 7938711245,
+  "repo": "/root/autodl-tmp/rescene-mv4090/upstream",
+  "repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+  "images_dir": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100/images",
+  "views": 12,
+  "input_sources": [
+    "000000.jpg",
+    "000001.jpg",
+    "000002.jpg",
+    "000003.jpg",
+    "000004.jpg",
+    "000005.jpg",
+    "000006.jpg",
+    "000007.jpg",
+    "000008.jpg",
+    "000009.jpg",
+    "000010.jpg",
+    "000011.jpg"
+  ],
+  "model_reference_views": 4,
+  "crop": [
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    },
+    {
+      "W1": 779.0,
+      "H1": 520.0,
+      "W2": 336.0,
+      "H2": 224.0,
+      "crop_left": 56.0,
+      "crop_top": 0.0
+    }
+  ],
+  "crop_size": 224,
+  "focal_224": 286.6968994140625,
+  "world_frame": "first view camera; cam_from_world[0] is identity",
+  "confidence_quantile": 0.05,
+  "points": 506723,
+  "torch": "2.5.1+cu124",
+  "cuda": "12.4",
+  "device": "NVIDIA GeForce RTX 4090",
+  "peak_memory_mib": 3240,
+  "model_load_seconds": 19.358,
+  "inference_seconds": 1.657,
+  "postprocess_seconds": 2.46,
+  "pnp": [
+    {
+      "view": 0,
+      "pose": "first_view_identity",
+      "mask_points": 47670
+    },
+    {
+      "view": 1,
+      "pose": "pnp",
+      "mask_points": 47667
+    },
+    {
+      "view": 2,
+      "pose": "pnp",
+      "mask_points": 42629
+    },
+    {
+      "view": 3,
+      "pose": "pnp",
+      "mask_points": 42645
+    },
+    {
+      "view": 4,
+      "pose": "pnp",
+      "mask_points": 47667
+    },
+    {
+      "view": 5,
+      "pose": "pnp",
+      "mask_points": 44849
+    },
+    {
+      "view": 6,
+      "pose": "pnp",
+      "mask_points": 31437
+    },
+    {
+      "view": 7,
+      "pose": "pnp",
+      "mask_points": 47667
+    },
+    {
+      "view": 8,
+      "pose": "pnp",
+      "mask_points": 43094
+    },
+    {
+      "view": 9,
+      "pose": "pnp",
+      "mask_points": 33843
+    },
+    {
+      "view": 10,
+      "pose": "pnp",
+      "mask_points": 33778
+    },
+    {
+      "view": 11,
+      "pose": "pnp",
+      "mask_points": 43777
+    }
+  ],
+  "reprojection": [
+    {
+      "view": 0,
+      "points": 47670,
+      "inliers_8px": 47441,
+      "median_error_px": 2.663383416216462,
+      "p95_error_px": 6.3292109791876126
+    },
+    {
+      "view": 1,
+      "points": 47667,
+      "inliers_8px": 47353,
+      "median_error_px": 2.1272061132891293,
+      "p95_error_px": 7.326004174079949
+    },
+    {
+      "view": 2,
+      "points": 42629,
+      "inliers_8px": 42358,
+      "median_error_px": 2.5829314909242242,
+      "p95_error_px": 7.315965132587744
+    },
+    {
+      "view": 3,
+      "points": 42645,
+      "inliers_8px": 42609,
+      "median_error_px": 1.924531172397108,
+      "p95_error_px": 5.395642112952348
+    },
+    {
+      "view": 4,
+      "points": 47667,
+      "inliers_8px": 47288,
+      "median_error_px": 2.1056500760568038,
+      "p95_error_px": 6.893615430776722
+    },
+    {
+      "view": 5,
+      "points": 44849,
+      "inliers_8px": 44498,
+      "median_error_px": 3.1128326879008963,
+      "p95_error_px": 10.029297434343453
+    },
+    {
+      "view": 6,
+      "points": 31437,
+      "inliers_8px": 31055,
+      "median_error_px": 2.5064785749109353,
+      "p95_error_px": 10.32346714054421
+    },
+    {
+      "view": 7,
+      "points": 47667,
+      "inliers_8px": 47513,
+      "median_error_px": 1.867193451980753,
+      "p95_error_px": 5.71438686168176
+    },
+    {
+      "view": 8,
+      "points": 43094,
+      "inliers_8px": 42666,
+      "median_error_px": 1.9248716723206192,
+      "p95_error_px": 7.57957467998554
+    },
+    {
+      "view": 9,
+      "points": 33843,
+      "inliers_8px": 33589,
+      "median_error_px": 1.9140526733963472,
+      "p95_error_px": 6.291239138858347
+    },
+    {
+      "view": 10,
+      "points": 33778,
+      "inliers_8px": 33430,
+      "median_error_px": 2.399292789404578,
+      "p95_error_px": 8.359901547651946
+    },
+    {
+      "view": 11,
+      "points": 43777,
+      "inliers_8px": 43634,
+      "median_error_px": 1.6250392205153437,
+      "p95_error_px": 5.269123121050744
+    }
+  ],
+  "elapsed_seconds": 31.7
+}

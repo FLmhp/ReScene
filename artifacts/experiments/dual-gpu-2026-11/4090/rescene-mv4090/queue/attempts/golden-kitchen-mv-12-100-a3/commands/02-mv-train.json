@@ -1,0 +1,44 @@
+{
+  "argv": [
+    "/root/autodl-tmp/rescene-mv4090/rescene/.venv/bin/python",
+    "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+    "--mv",
+    "--vggt-run",
+    "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-100",
+    "--npz",
+    "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-100/sparse-input-v12-seed42.npz",
+    "--output",
+    "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-mv-12-100-a2",
+    "--scene-id",
+    "golden-kitchen",
+    "--views",
+    "12",
+    "--steps",
+    "100",
+    "--seed",
+    "42"
+  ],
+  "cwd": "/root/autodl-tmp/rescene-mv4090/rescene",
+  "deadline_remaining_seconds": 91247.553,
+  "duration_seconds": 18.513,
+  "ended_at": "2026-11-28T19:36:48+00:00",
+  "environment": {
+    "CUDA_VISIBLE_DEVICES": null,
+    "LD_LIBRARY_PATH": "/root/autodl-tmp/rescene-mv4090/system-libs/usr/lib/x86_64-linux-gnu:/root/autodl-tmp/rescene-mv4090/rescene/.venv/lib/python3.11/site-packages/nvidia/cuda_runtime/lib",
+    "OMP_NUM_THREADS": null,
+    "PYTHONPATH": "/root/autodl-tmp/rescene-mv4090/rescene/src",
+    "RESCENE_ROOT": "/root/autodl-tmp/rescene-mv4090/rescene",
+    "TORCH_HOME": "/root/autodl-tmp/rescene-mv4090/rescene/.cache/torch"
+  },
+  "gpu": {
+    "foreign_pids": [],
+    "waited_seconds": 0.043
+  },
+  "label": "mv-train",
+  "log": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/logs/02-mv-train.log",
+  "log_bytes": 1818,
+  "record": "/root/autodl-tmp/rescene-mv4090/queue/attempts/golden-kitchen-mv-12-100-a3/commands/02-mv-train.json",
+  "returncode": 0,
+  "started_at": "2026-11-28T19:36:30+00:00",
+  "timed_out": false
+}

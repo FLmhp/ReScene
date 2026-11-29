@@ -1,0 +1,4 @@
+{
+  "detail": "command failed (1); see /home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100/logs/geometry.log",
+  "reason": "algorithm"
+}

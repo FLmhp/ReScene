@@ -1,0 +1,47 @@
+{
+  "device": "a100",
+  "fixtures": "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/fixtures.json",
+  "plans": [
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/plans/training-opt/wave-01.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/plans/training-opt/wave-opt-only.json"
+  ],
+  "scenes": {
+    "delivery_area": {
+      "path": "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/inputs/delivery_area",
+      "validation": [
+        0,
+        21,
+        42,
+        63,
+        84,
+        105,
+        126,
+        159
+      ],
+      "views": 160
+    },
+    "playground": {
+      "path": "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/inputs/playground",
+      "validation": [
+        0,
+        21,
+        42,
+        63,
+        84,
+        105,
+        126,
+        159
+      ],
+      "views": 160
+    }
+  },
+  "specs": [
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-base-s42-7000.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-opt-s42-7000.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-base-s43-7000.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-opt-s43-7000.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-base-s44-7000.json",
+    "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652/specs/training-opt/delivery_area-160-fast-vggt-v1-opt-s44-7000.json"
+  ],
+  "work_root": "/home/loch/rescene-data/dual-route-20261129T093301-9022d7709652"
+}

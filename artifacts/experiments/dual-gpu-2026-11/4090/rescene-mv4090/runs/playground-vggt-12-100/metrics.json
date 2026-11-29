@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "dataset_id": "mvdust3r-comparison",
+  "scene_id": "80",
+  "candidate_id": "playground-vggt-12-100",
+  "config_hash": null,
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477833684731883598_cam04.png",
+    "01477833701025771598_cam05.png"
+  ],
+  "validation_registered_frames": [
+    "01477833684731883598_cam04.png"
+  ],
+  "validation_frames_total": 2,
+  "validation_registered": 1,
+  "validation_registration_rate": 0.5,
+  "reprojection_error": 0.45909294870170636,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 11.604,
+  "total_seconds": 74.616,
+  "psnr": 11.217249393463135,
+  "ssim": 0.47067147493362427,
+  "lpips": 0.8608132600784302,
+  "gaussian_count": 2285,
+  "peak_vram_mb": 145.44580078125,
+  "ply_bytes": 540735,
+  "spz_bytes": 33279,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": {
+    "stage": "geometry",
+    "reason": "empty_sparse",
+    "config": {
+      "name": "fast",
+      "geometry_backend": "vggt",
+      "max_frames": 12,
+      "use_bundle_adjustment": true,
+      "dense_reconstruction": false,
+      "gsplat_steps": 100,
+      "gsplat_data_factor": 1,
+      "preprocess_max_side": 1600,
+      "gsplat_packed": false,
+      "gsplat_app_opt": false,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "vggt_query_frames": 12,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_fine_tracking": false,
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10
+    }
+  },
+  "photometric_step": 99,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477833684731883598_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 11.713531494140625,
+      "ssim": 0.5653018951416016,
+      "lpips": 0.8167142868041992
+    },
+    {
+      "source_id": "01477833701025771598_cam05.png",
+      "image_name": "000009.jpg",
+      "psnr": 10.720967292785645,
+      "ssim": 0.376041054725647,
+      "lpips": 0.9049122333526611
+    }
+  ],
+  "timings": {
+    "preprocess": 2.543,
+    "geometry": 60.374,
+    "training": 11.605,
+    "export": 0.097,
+    "evaluation": 0.094
+  }
+}

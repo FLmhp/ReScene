@@ -1,0 +1,30 @@
+{
+  "abort_reason": null,
+  "gpu_samples": 30,
+  "peak_owned_gpu_mib_sampled": 682,
+  "phase_gpu": {
+    "geometry": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 388,
+      "samples": 0
+    },
+    "preprocess": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 0,
+      "samples": 0
+    },
+    "training": {
+      "mean_utilization_percent": 22.0,
+      "peak_owned_mib": 682,
+      "samples": 2
+    }
+  },
+  "profile": "fast",
+  "returncode": 0,
+  "sample_interval_seconds": 0.5,
+  "spec_sha256": "3adcd911e1ce93ab490b30ce18c3fc4bad4a1699e2b447856fa5cc6dd35f188a",
+  "trial": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+  "trial_failure": null,
+  "valid": true,
+  "wall_seconds": 17.126
+}

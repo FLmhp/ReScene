@@ -1,0 +1,19 @@
+{
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-80-fast-colmap-sparse-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T072946Z-87203453cfc3",
+    "device": "a100",
+    "route": "fast-colmap-sparse-v1",
+    "scene_id": "playground",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 80
+  },
+  "config_hash": "fd8a59c3b41733bb72814f4270b8985e5eb1e6e178422a1013ea57147068bf2c",
+  "repeat": 1,
+  "purpose": "a100 fast-colmap-sparse-v1 screen playground seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

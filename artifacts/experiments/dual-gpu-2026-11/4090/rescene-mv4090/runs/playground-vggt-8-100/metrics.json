@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "dataset_id": "mvdust3r-comparison",
+  "scene_id": "80",
+  "candidate_id": "playground-vggt-8-100",
+  "config_hash": null,
+  "registered_images": 8,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477833684731883598_cam04.png"
+  ],
+  "validation_registered_frames": [
+    "01477833684731883598_cam04.png"
+  ],
+  "validation_frames_total": 1,
+  "validation_registered": 1,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.3856628055437468,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 11.699,
+  "total_seconds": 65.739,
+  "psnr": 10.79677963256836,
+  "ssim": 0.5181594491004944,
+  "lpips": 0.8395259380340576,
+  "gaussian_count": 162,
+  "peak_vram_mb": 143.2265625,
+  "ply_bytes": 39706,
+  "spz_bytes": 2971,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": {
+    "stage": "geometry",
+    "reason": "empty_sparse",
+    "config": {
+      "name": "fast",
+      "geometry_backend": "vggt",
+      "max_frames": 8,
+      "use_bundle_adjustment": true,
+      "dense_reconstruction": false,
+      "gsplat_steps": 100,
+      "gsplat_data_factor": 1,
+      "preprocess_max_side": 1600,
+      "gsplat_packed": false,
+      "gsplat_app_opt": false,
+      "gsplat_depth_loss": false,
+      "gsplat_init_points": "sparse",
+      "vggt_query_frames": 8,
+      "vggt_max_query_points": 2048,
+      "vggt_max_reprojection_error": 8.0,
+      "vggt_fine_tracking": false,
+      "colmap_camera_model": "SIMPLE_RADIAL",
+      "colmap_mapper": "incremental",
+      "colmap_mvs_max_image_size": 0,
+      "colmap_poisson_depth": 10
+    }
+  },
+  "photometric_step": 99,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477833684731883598_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 10.79677963256836,
+      "ssim": 0.5181594491004944,
+      "lpips": 0.8395259380340576
+    }
+  ],
+  "timings": {
+    "preprocess": 2.47,
+    "geometry": 51.476,
+    "training": 11.7,
+    "export": 0.095,
+    "evaluation": 0.115
+  }
+}

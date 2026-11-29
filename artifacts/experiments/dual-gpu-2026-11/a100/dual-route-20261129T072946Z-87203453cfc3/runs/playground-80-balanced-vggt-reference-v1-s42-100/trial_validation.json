@@ -1,0 +1,38 @@
+{
+  "candidate_id": "playground-80-balanced-vggt-reference-v1-s42-100",
+  "final_step": 99,
+  "ply_points": 6054,
+  "pose_and_gt_geometry": "official ETH3D 2 cm point F1 and reference camera poses",
+  "rendered_validation_sources": [
+    "01477833684658155598_cam04.png",
+    "01477833684805611598_cam07.png",
+    "01477833685026795598_cam06.png",
+    "01477833685247979598_cam05.png",
+    "01477833685469163598_cam04.png",
+    "01477833685616619598_cam07.png",
+    "01477833685837803598_cam06.png",
+    "01477833686058987598_cam07.png"
+  ],
+  "spz_points": 6054,
+  "supported_validation_sources": [
+    "01477833684658155598_cam04.png",
+    "01477833684805611598_cam07.png",
+    "01477833685026795598_cam06.png",
+    "01477833685247979598_cam05.png",
+    "01477833685469163598_cam04.png",
+    "01477833685616619598_cam07.png",
+    "01477833685837803598_cam06.png",
+    "01477833686058987598_cam07.png"
+  ],
+  "valid": true,
+  "validation_sources": [
+    "01477833684658155598_cam04.png",
+    "01477833684805611598_cam07.png",
+    "01477833685026795598_cam06.png",
+    "01477833685247979598_cam05.png",
+    "01477833685469163598_cam04.png",
+    "01477833685616619598_cam07.png",
+    "01477833685837803598_cam06.png",
+    "01477833686058987598_cam07.png"
+  ]
+}

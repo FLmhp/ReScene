@@ -1,0 +1,69 @@
+{
+  "allow_missing_validation": false,
+  "batch": "dual-route-20261129T062034Z-af7fe330d260",
+  "candidate_id": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+  "dataset": "rescene-public-manyview",
+  "environment_lock": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/archive/environment-lock.json",
+  "environment_lock_sha256": "fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d",
+  "fast_geometry_backend": "colmap",
+  "frame_limit": 12,
+  "group": {
+    "batch": "dual-route-20261129T062034Z-af7fe330d260",
+    "device": "4090",
+    "route": "fast-colmap-sparse-v1",
+    "scene_id": "golden-kitchen",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 12
+  },
+  "keep_artifacts": true,
+  "overrides": {
+    "colmap_mapper": "global"
+  },
+  "pose_and_gt_geometry": "not measured; photometric holdout only",
+  "profile": "fast",
+  "purpose": "4090 fast-colmap-sparse-v1 screen golden-kitchen seed 42 100 steps",
+  "retain_frozen_sources": true,
+  "scene": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/inputs/golden-kitchen",
+  "scene_id": "golden-kitchen",
+  "seed": 42,
+  "selected_sources": [
+    "00.png",
+    "01.png",
+    "02.png",
+    "03.png",
+    "04.png",
+    "05.png",
+    "06.png",
+    "07.png",
+    "08.png",
+    "09.png",
+    "10.png",
+    "11.png"
+  ],
+  "size": 12,
+  "source_commit": "af7fe330d2601a373bf43e1cda575c98ebee508c",
+  "source_sha256": {
+    "00.png": "54527a575988094058cdc1975b421c48e0f446726473d0ac21ea55ecb24e96a7",
+    "01.png": "0ad4c6d74c16661ed427f8100124aaf53e7fd0577b32c362f13559dfad7027a7",
+    "02.png": "596bd54d26f889fc80cedee81d95dda709fa134d86ac199b6509337e413246d5",
+    "03.png": "78193756310d9abaf81fa28902cf0b284260a0a916b085a7c08a4723eead1dd6",
+    "04.png": "ca551254002a318228e19e46982813f3e489828796e98547ff632043f3002f9d",
+    "05.png": "a8dcd116d782d32b404d7e4aa69f462abbd048a0d8727440ec37f18cc4548ee4",
+    "06.png": "2fcc2b871c6fef6f3a3e0f06a3ffc1f0eee3e40afa2461f7c7c665057decb3e6",
+    "07.png": "28d21898de0e6370790839a40f7f45d84fbb3e6ff5809f0a0e14bd01bdef730e",
+    "08.png": "0137a2bb3eb3e691d8d8b1f8884a9c8f99748888b1db770091d7acdf35fe8efa",
+    "09.png": "1ab59c1ef85d8169b404463f01b7ae4d287da12677126b68a3dce407ca2b9077",
+    "10.png": "f180cbf110bc65b89ad616328ad7d076dc3901a18def4b1337a134cdf65233a0",
+    "11.png": "781196eadae8d907928e877e073289c0998e2b9e513d4f7580e147d15d1ae571"
+  },
+  "steps": 100,
+  "validation": {
+    "sources": [
+      0,
+      5,
+      11
+    ]
+  }
+}

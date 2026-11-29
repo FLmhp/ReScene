@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root/scripts/route_experiments_v3.py", line 437, in <module>
+    main()
+  File "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root/scripts/route_experiments_v3.py", line 347, in main
+    run = run_pipeline(
+          ^^^^^^^^^^^^^
+  File "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root/src/rescene/pipeline.py", line 805, in run_pipeline
+    run_command(
+  File "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/root/src/rescene/backends.py", line 40, in run_command
+    raise BackendError(f"command failed ({result.returncode}); see {log_path}", log_offset=offset)
+rescene.backends.BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/playground-80-fast-colmap-sparse-v1-s42-100/logs/training.log

@@ -1,0 +1,19 @@
+{
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "delivery_area",
+  "candidate_id": "delivery_area-160-fast-vggt-v1-opt-s44-7000",
+  "group": {
+    "batch": "dual-route-20261129T093301-9022d7709652",
+    "device": "a100",
+    "route": "fast-vggt-v1",
+    "scene_id": "delivery_area",
+    "seed": 44,
+    "stage": "training-opt",
+    "steps": 7000,
+    "views": 160
+  },
+  "config_hash": "196cd13d8930c6f25061c58892bde66108195e3b70f1bf2843c072a01c9c2083",
+  "repeat": 1,
+  "purpose": "a100 delivery_area fast-vggt-v1 training-opt packed seed 44 7000 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}
