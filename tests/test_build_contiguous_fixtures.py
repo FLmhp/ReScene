@@ -260,6 +260,7 @@ def test_a100_sixteen_hundred_window_uses_its_own_subset(tmp_path):
     spec = read_json(work / "specs" / "training-opt" / "delivery_area-160-fast-vggt-v1-base-s42-7000.json")
     assert spec["size"] == 160
     assert spec["frame_limit"] == 160
+    assert spec["overrides"] == {"max_frames": 160}
 
 
 def test_a100_batch_rebuilds_the_eighty_subset_and_keeps_the_original_manifest(tmp_path):

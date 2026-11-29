@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from rescene.config import profile_config  # noqa: E402
 from rescene.preprocess import discover_images, sha256_file, source_id  # noqa: E402
 from scripts import dual_gpu_route_study as study  # noqa: E402
 
@@ -187,6 +188,8 @@ def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) ->
         if scene not in fixtures["scenes"]:
             continue
         context = study.scene_context(fixtures, scene)
+        profile_limit = profile_config(study.ROUTE_PROFILE[study.ROUTE_VGGT]).max_frames
+        window_overrides = {"max_frames": context["views"]} if context["views"] > profile_limit else {}
         for seed in TRAINING_SEEDS:
             base = study.build_spec(
                 fixtures,
@@ -201,12 +204,13 @@ def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) ->
             )
             base["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-base-s{seed}-{TRAINING_STEPS}"
             base["purpose"] = f"{device} {scene} fast-vggt-v1 training-opt baseline seed {seed} {TRAINING_STEPS} steps"
+            base["overrides"] = dict(window_overrides)
             optimized = json.loads(json.dumps(base))
             optimized["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-opt-s{seed}-{TRAINING_STEPS}"
             optimized["purpose"] = (
                 f"{device} {scene} fast-vggt-v1 training-opt packed seed {seed} {TRAINING_STEPS} steps"
             )
-            optimized["overrides"] = dict(TRAINING_OVERRIDES)
+            optimized["overrides"] = {**window_overrides, **TRAINING_OVERRIDES}
             for spec, is_optimized in ((base, False), (optimized, True)):
                 path = study.spec_path(work_root, "training-opt", spec["candidate_id"])
                 write_new_json(path, spec)
