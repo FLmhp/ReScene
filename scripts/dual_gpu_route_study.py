@@ -274,12 +274,13 @@ def _a100_scene_assets(fixtures: dict, scene: str, selected: list[str], hashes: 
     if (subset.get("validation") or {}).get("sources") != indexes:
         raise ValueError(f"{scene}: fixture validation indexes differ from frozen subsets['80']")
     origins = frozen.get("selected_source_origins")
-    if not isinstance(origins, dict) or set(origins) != set(selected):
+    if not isinstance(origins, dict) or not set(selected) <= set(origins):
         raise ValueError(f"{scene}: frozen.json must map every selected source to an origin")
-    for source, origin in origins.items():
+    selected_origins = {source: origins[source] for source in selected}
+    for source, origin in selected_origins.items():
         if not isinstance(origin, dict) or not nonempty_string(origin.get("path")):
             raise ValueError(f"{scene}: invalid origin for {source}")
-    origin_paths = [str(origin["path"]) for origin in origins.values()]
+    origin_paths = [str(origin["path"]) for origin in selected_origins.values()]
     duplicates = sorted({path for path in origin_paths if origin_paths.count(path) > 1})
     if duplicates:
         raise ValueError(f"{scene}: duplicate frozen origin reference paths: {duplicates[:5]}")
@@ -311,7 +312,7 @@ def _a100_scene_assets(fixtures: dict, scene: str, selected: list[str], hashes: 
     frozen_poses = {path: poses[path] for path in origin_paths}
     return {
         "eth3d_root": eth3d,
-        "origins": origins,
+        "origins": selected_origins,
         "poses": frozen_poses,
         "centers": centers,
         "diagonal": diagonal(centers[path] for path in origin_paths),

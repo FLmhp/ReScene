@@ -11,6 +11,7 @@
 | 历史实测 | 上一轮已落地产物（§5），本轮未重跑 |
 | 分支代码 | 已写入工作树、未在 GPU/生产上执行，不代表可用 |
 | 连接观测 | SSH/网络层，仅证明可达性 |
+| 初步只读 | 现有资产的 CPU 对照；非新批次 pin、非 GPU 结果 |
 | 未运行 / blocked | 无产物；不得写成通过或用旧数据补数 |
 
 ## 1. 候选与不可变边界
@@ -133,8 +134,8 @@ O=evaluation/official.json、F1s=evaluation/official-f1-gsplat.json、R=resource
 4. **官方证据不均**：`eth3d_official` 仅 #3/#4/#7/#8/#11 的 O 与 #10 的 F1s 侧车；#1/#2/#13/#17 为 pose_only、F1=null；
    #6 无 O；所有候选失败均无 evaluation/ 目录；没有任何候选 gate 使用 point_fscore，gate note 已明示。
 5. **验证身份缺口**：历史 spec 均 `allow_missing_validation=true`、`keep_artifacts=false`、每尺寸 8 个验证源、仅 seed 42；
-   `trial_validation.json` 记 `pose_and_gt_geometry="not measured for this scene"`；本批无 reference→reference、
-   已知 Sim(3) 正对照或冻结源 origin 检查。
+   `trial_validation.json` 记 `pose_and_gt_geometry="not measured for this scene"`；历史批次本身无 reference→reference、
+   已知 Sim(3) 正对照或冻结源 origin 检查；本轮初步只读对照见 §5.6，不能补作历史证据。
 6. **不可读原因**：`runs/forest-quality-baseline-250/logs/geometry.log` 超过只读 SSH 1 MiB 文本上限，只能读
    `stages/geometry.json`；精确 COLMAP 错误文本是已记录缺口，不是推断。
 7. **环境身份**：summary 固定 `environment-lock.json` SHA-256
@@ -156,13 +157,30 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
   depth=1.0 仅运行完整性、非质量证明；MV 100 的 view 6 在 4 px 后保留 0 点，attempt failed。
 - 4090 证据路径 `D/runs`、`D/queue/attempts`、`D/logs`；未与 A100 做同代码/同环境锁校准。
 
-## 6. 本轮状态：未运行 / blocked
+### 5.6 本轮初步只读对照（A100 既有资产，非新批次 pin、非 GPU 试次）
+
+主机 `locx.top`（`debian13`），runtime `/home/loch/rescene-stage-b979710/.venv/bin/python`
+（Python 3.11.17、numpy 2.4.6、pycolmap 4.2.1）；`src/rescene/evaluation.py` SHA-256
+`fad96f856cf8af989c9ece16e5ad5344897734aabe1de28beb48dffcc247c2d4`；执行源码本地 HEAD
+`ac2781b9cb80756db91b2776c5f10a1b0f7ff3ea`（`c72a332` 的 style-only 后继）。仅 CPU/只读，未写远端文件、未跑训练或评测。
+
+- 四场景 `delivery_area`/`forest`/`playground`/`terrains`：80/80 冻结源经 `source_map` 一一映射到官方 reference
+  模型（无缺失、无重复），80/80 `subsets["80"]["source_sha256"]` 匹配；250 个冻结 origin 也全部一一映射。
+- `reference→reference`：有限，残差在浮点容差内（ATE ~1e-15，旋转误差 ~1e-7–2e-6°）。
+- 已知非平凡 Sim(3) 正对照（提交的 scale=1.7 用例及额外全轴用例）恢复 scale/rotation/translation，各场景 `passed=true`；
+  共线相机中心与非有限中心负对照按预期拒绝。资产 reference camera 数 948/1028/960/660。
+- 这是 2026-11-29 对现有资产的初步核对，**不是**新批次已 pin 的 source/model/frozen SHA，不替代 §4 预检或 GPU 试次，
+  也不改变 §5.1–§5.5 的历史分类。
+
+## 6. 本轮状态：初步预检与未运行项
 
 - 无新 GPU 试次、无官方评测、无 `screen`/`confirm` 门禁 JSON、无 fixture 或新环境锁、无批次目录。
+- 分支 PR CI 仅 4 个既有基线 Ruff-format 文件失败；未运行本地测试。
 - 生产侧只做只读 SSH/GPU/进程检查：未变更配置/服务/数据，未提交 golden 任务或使用生产 API/Worker/OSS/staging；
   未部署客户端，`VERSION` 未改；生产身份未确认。
 - 连接/只读观测：A100 (`locx.top`) → hostname `debian13`、A100-PCIE-40GB 40960 MiB、`/home/loch/rescene-data` 余 88G、
-  `nvidia-smi` 无 compute 行、历史 `.gpu.lock` inode 665093；5090 → `autodl-container-a98141bf32-4768cb53`、RTX 5090 32607 MiB、无 compute 行。
+  `nvidia-smi` 无 compute 行、历史 `.gpu.lock` inode 665093；5090 → `autodl-container-a98141bf32-4768cb53`、RTX 5090 32607 MiB、无 compute 行；
+  研究别名 `xwj` SSH 在认证前显式关闭，设备身份未确认。
 - 上述仅说明连接与可见状态；不证明 GPU 锁可用、环境身份、Worker/生产身份、staging、队列或试次就绪；相关步骤仍未运行。
 
 ## 7. 生产激活前置条件（未执行）

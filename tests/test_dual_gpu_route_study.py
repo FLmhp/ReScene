@@ -689,6 +689,73 @@ def test_confirm_requires_peer_gate_and_combined_recovery(tmp_path, monkeypatch)
     assert len(read_json(Path(confirm["plan"]))) == 8
 
 
+def make_a100_origin_assets(tmp_path: Path) -> tuple[dict, list[str], dict, Path, dict]:
+    eth3d = tmp_path / "eth3d"
+    scene = "delivery_area"
+    ready = eth3d / "ready" / scene
+    ready.mkdir(parents=True)
+    selected = [f"source-{index:03d}.png" for index in range(80)]
+    hashes = dict.fromkeys(selected, "1" * 64)
+    origins = {source: {"path": f"cameras/{index:03d}.png"} for index, source in enumerate(selected)}
+    origins.update({f"extra-{index:03d}.png": {"path": f"extra/{index:03d}.png"} for index in range(170)})
+    frozen = {
+        "subsets": {
+            "80": {
+                "selected_sources": selected,
+                "source_sha256": hashes,
+                "validation": {"sources": [0, 1]},
+            }
+        },
+        "selected_source_origins": origins,
+    }
+    write_json(ready / "frozen.json", frozen)
+    model = eth3d / "reference" / scene / "rig_calibration_undistorted"
+    model.mkdir(parents=True)
+    lines = []
+    for index, source in enumerate(selected):
+        center_x = float(index % 10)
+        center_y = float(index // 10)
+        center_z = float(index // 40)
+        lines.append(f"{index + 1} 1 0 0 0 {-center_x} {-center_y} {-center_z} 1 {origins[source]['path']}")
+        lines.append("")
+    (model / "images.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    ground_truth = eth3d / "reference" / scene / "rig_scan_eval" / "scan_alignment.mlp"
+    ground_truth.parent.mkdir(parents=True)
+    ground_truth.write_bytes(b"mlp")
+    evaluator = eth3d / "evaluator"
+    evaluator.write_bytes(b"evaluator")
+    fixtures = {
+        "device": "a100",
+        "source_commit": COMMIT,
+        "eth3d_root": str(eth3d),
+        "scenes": {},
+        "official": {"evaluator": str(evaluator)},
+    }
+    return fixtures, selected, hashes, ready / "frozen.json", frozen
+
+
+def test_a100_frozen_origins_allow_full_manifest_superset(tmp_path):
+    fixtures, selected, hashes, frozen_path, frozen = make_a100_origin_assets(tmp_path)
+    assets = study._a100_scene_assets(fixtures, "delivery_area", selected, hashes, [0, 1])
+    assert len(frozen["selected_source_origins"]) == 250
+    assert set(assets["origins"]) == set(selected)
+    assert len(assets["origins"]) == 80
+    assert len(assets["poses"]) == 80
+    assert assets["controls"]["passed"] is True
+
+    invalid = json.loads(json.dumps(frozen))
+    del invalid["selected_source_origins"][selected[0]]
+    write_json(frozen_path, invalid)
+    with pytest.raises(ValueError, match="must map every selected source"):
+        study._a100_scene_assets(fixtures, "delivery_area", selected, hashes, [0, 1])
+
+    missing_target = json.loads(json.dumps(frozen))
+    missing_target["selected_source_origins"][selected[0]]["path"] = "missing/target.png"
+    write_json(frozen_path, missing_target)
+    with pytest.raises(ValueError, match="missing frozen origins"):
+        study._a100_scene_assets(fixtures, "delivery_area", selected, hashes, [0, 1])
+
+
 def test_a100_duplicate_origin_paths_are_rejected(tmp_path):
     eth3d = tmp_path / "eth3d"
     scene = "delivery_area"
