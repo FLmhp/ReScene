@@ -61,6 +61,8 @@ screen 仍未通过，无 7000/官方 F1/confirm，COLMAP 线停止；生产默�
 - A100 官方评测复用 `scripts/evaluate_large_study.py`（`--frozen-root` 指向 `ready`，`--scene` 显式），2 cm F1；
   必须 `available=true`、`point_metric_method="eth3d_official"`、threshold=0.02、评测器/MLP/参考模型身份一致，
   `evaluation_registered_images` 等于全部已注册相机。4090 只做 photometric/覆盖，不借 80 图真值。
+- 自提交 `4c49f6b` 起，Sim(3) 对齐旋转由相机朝向（SO(3) 均值）求解，中心只提供尺度与平移；
+  `pose_rotation_error`/`pose_ate` 与更早的表不可直接比较（旧旋转误差是中心拟合产物）。
 - 7000 步候选完整性：`trial_validation.valid=true`、无 degradation/OOM、step 6999、split=val、验证 8/8 或 3/3、2/2
   的 sparse+render、PLY/SPZ 点一致、注册率 ≥0.95、total/wall 正有限、`max(采样峰值,训练器峰值)` ≤37/22 GiB
   （A100/4090）、无外部 compute 且采样有效。
@@ -544,9 +546,10 @@ VGGT 几何是两个不同来源，本轮也没有对同一份几何做 A/B。`m
 | BALANCED 参考 | 25.360 | 0.8684 | 0.1488 | 80/80、8/8 | 205.8 | 21912 | 0.0 | 0.0438 | 24.54 | fail |
 
 两个 7000 步试次都 `final_step=6999`、PLY/SPZ 点一致（385198/442074），`evaluation/official.json` 为 `available=true`、
-`point_metric_method=eth3d_official`、2 cm 阈值；失败项是 `artifact_to_colmap_transform` 与 `evaluation_transform`：
-`metrics.evaluation_artifact_to_reference` 存在但近奇异（首行尺度约 0.0058），官方 F1 因此为 0.0。**`recovery_observed=false`**，
-不重跑、不换窗口、不用 proxy 补。100 步（覆盖/资源证据）：playground COLMAP `18.599`（104.2 s，874）、BALANCED `17.401`
+`point_metric_method=eth3d_official`、2 cm 阈值；门禁记录失败项 `artifact_to_colmap_transform` 与 `evaluation_transform`，
+但保留的 `geometry_frames.json`/`metrics.json` 中两个变换的行列式分别为 24.3/5.06e-5（COLMAP）与 5.04e-4/2.75e-5
+（BALANCED），均高于 1e-12，按当前代码无法复现该失败项（见 §11）。官方 F1=0 的实际原因是参考相机轨迹只有 16 cm，
+尺度不可观测，**不是** artifact 变换近奇异。**`recovery_observed=false`**，不重跑、不换窗口、不用 proxy 补。100 步（覆盖/资源证据）：playground COLMAP `18.599`（104.2 s，874）、BALANCED `17.401`
 （72.9 s，28018）、VGGT `degraded` `18.938`（190.6 s，35436）；delivery_area VGGT `10.305`（42.7 s，15114）、
 COLMAP `algorithm`（69.9 s，862），delivery_area 停在 100 步。
 
@@ -566,3 +569,41 @@ COLMAP `algorithm`（69.9 s，862），delivery_area 停在 100 步。
 - 历史 §5/§9 的分类未改写：4090 playground 仍是 `algorithm`/`degraded`，A100 delivery_area COLMAP 仍是 `algorithm`。
   本轮没有 7000 步以上的质量结论，也没有恢复案例；证据保留在
   `$WORK/{evidence,resources,specs,plans,logs,runs,preflight,mv}`，`WORK` 与 §9 同名批次约定一致。
+
+## 11. 连续窗口对齐复核（2026-11-29，离线重算；非新 GPU 试次）
+
+### 11.1 结论
+
+- 连续窗口的位姿本身可用：把对齐旋转改为由相机朝向求解后，两个 7000 步试次的旋转误差从 101.24°/24.54° 降到
+  1.83°/1.42°，ATE 0.0425/0.0438 → 0.0557/0.0452 m（离线重算，未写回 `metrics.json`）。
+- 官方 F1 仍为 0（accuracy/completeness 均为 0），原因不是窗口几何坏了，也不是 artifact 变换近奇异，而是
+  **参考相机轨迹只有 16 cm**：尺度和平移不可观测。
+- §10.5 原「近奇异（首行尺度约 0.0058）」作废：首行量级不是行列式。保留批次的 `trainer_to_colmap` 3×3 行列式为
+  24.3（COLMAP）/5.04e-4（BALANCED），`evaluation_artifact_to_reference` 为 5.06e-5/2.75e-5，均高于门禁阈值 1e-12。
+
+### 11.2 证据（批次 `dual-route-20261129T072946Z-87203453cfc3`，保留产物）
+
+| 量 | playground COLMAP 7000 | playground BALANCED 7000 |
+|---|---:|---:|
+| 匹配相机 | 80 | 80 |
+| 时间戳 / 时长 | 20 / 1.401 s（73.7 ms 间隔） | 同 |
+| 参考相机中心包围盒 | 0.159 × 0.107 × 0.114 m | 同 |
+| 旋转误差（中心拟合 → 朝向拟合） | 101.24° → 1.83° | 24.54° → 1.42° |
+| ATE（中心拟合 → 朝向拟合） | 0.0425 → 0.0557 m | 0.0438 → 0.0452 m |
+| 官方 F1（重算） | 0.0（acc 0，comp 0） | 0.0（acc 0，comp 0） |
+
+- 参考模型全量（958 张）也只有 1.38 × 1.98 × 0.32 m；同一时间戳四相机中心相距约 6 cm。连续窗口把可用基线从
+  全量约 1.6 m 缩到 16 cm，中心-only Umeyama 的旋转与尺度同时欠定；朝向拟合能定住旋转，但定不住尺度。
+- 对照 `playground-quality-baseline-250`（diverse，245 匹配相机）：旋转误差 40.48° → 18.21°，ATE 0.5757 → 0.6379 m，
+  官方 F1 0.0165。diverse 也只是「勉强可测」；历史 F1 上限约 0.02 与基线尺度限制一致，不能据此断言几何正确。
+
+### 11.3 口径与后续
+
+- 自提交 `4c49f6b` 起，`pose_errors` 用相机朝向的 SO(3) 均值求旋转，`similarity_alignment` 新增可选 `rotations`
+  并校验正交性；`pose_rotation_error` 与更早的表不可混用。
+- 连续窗口继续用于训练/光度对照，不作为几何验收依据；官方 F1 只在 diverse 子集报告，并注明参考基线尺度。
+- 扩到 40 时间戳（160 帧 ≈ 2.8 s）按 1.4 s/16 cm 线性外推只有约 30 cm（估算），仍不足以稳定尺度；若下一轮要做
+  几何验收，fixture 必须覆盖整段采集，或改用 rig 标定外参约束尺度。
+- 更大帧数/更高分辨率的训练优化对照不依赖上述几何基线（门禁为 PSNR/SSIM/LPIPS/注册/资源），但需要重建 A100
+  批次环境：`$WORK/root` 已在本轮清理中删除，评测器二进制保留在 `/home/loch/ReScene/third_party/multi-view-evaluation/build/`
+  （SHA-256 `0065594…`，与批次记录一致）。
