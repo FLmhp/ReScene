@@ -128,6 +128,36 @@ def test_pose_errors_are_zero_after_similarity_alignment() -> None:
     assert rotation_error < 1e-5
 
 
+def test_pose_errors_recover_a_stationary_rig_from_orientations() -> None:
+    """The centre-only fit is ambiguous when a rig capture barely moves."""
+    offsets = np.asarray([[0.03, 0, 0], [-0.03, 0, 0], [0, 0.03, 0], [0, -0.03, 0]])
+    centers = np.tile(offsets, (20, 1))
+    alignment = np.asarray([[0.0, -1, 0], [1, 0, 0], [0, 0, 1]])
+    target = 2.0 * (centers @ alignment.T) + np.asarray([1.0, 2, 3])
+    target_rotations = np.repeat(np.eye(3)[None, ...], len(centers), axis=0)
+    predicted_rotations = target_rotations @ alignment
+
+    ate, rotation_error, (scale, rotation, translation) = pose_errors(
+        centers, target, predicted_rotations, target_rotations
+    )
+
+    assert np.isclose(scale, 2.0)
+    assert np.allclose(rotation, alignment)
+    assert np.allclose(translation, [1, 2, 3])
+    assert ate < 1e-12
+    assert rotation_error < 1e-5
+
+
+def test_similarity_alignment_rejects_non_orthonormal_rotations() -> None:
+    source = np.asarray([[0.0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    identity = np.repeat(np.eye(3)[None, ...], len(source), axis=0)
+    broken = identity.copy()
+    broken[0] = np.diag([2.0, 1.0, 1.0])
+
+    with pytest.raises(ValueError, match="orthonormal"):
+        similarity_alignment(source, source, rotations=(broken, identity))
+
+
 def test_read_ascii_ply_xyz_ignores_other_properties(tmp_path: Path) -> None:
     path = tmp_path / "cloud.ply"
     path.write_text(
