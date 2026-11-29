@@ -304,6 +304,28 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
   `WORK` 分别为 `/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0` 与
   `/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0`。
 
+### 6.8 global-mapper 探索性优化（4090，非批准候选）
+
+- 目的：在相同冻结 12 图、相同 `SIMPLE_RADIAL`/独立内参/BA/1600 px/100 步下，只把
+  `colmap_mapper` 从 `incremental` 改为 `global`，检验覆盖失败是否由 mapper 选择主导。
+  这是**探索性优化**，路由名 `fast-colmap-global-v1`，不是 §1 的批准候选，不进入正式 gate，也不改任何门限。
+- 规格与波次：`$WORK/specs/optimization/*-fast-colmap-global-v1-s42-100.json`（golden SHA `415861c8…c4b3`、
+  playground SHA `d711a8e1…916d`），`$WORK/plans/optimization/wave-01.json`（SHA `e637aacd…6a0b`）。
+  两 spec 预检输出与 incremental 候选逐字节相同（golden `cfc3d99f…`、playground `d9939c8d…`）；
+  `trial_config` 仅 `colmap_mapper=global` 与路由标识不同。共 2 个 100 步试次，无重试。
+- 结果（2026-11-29T05:44Z 左右，UTC；`$WORK/resources/<trial>.json`）：
+  - golden：geometry `success`（1.694 s），global 重建注册 11/12（训练日志 `[Parser] 11 images, taken by 11 cameras`），
+    但冻结验证 `00.png`、`08.png` 仍缺 sparse 支持；100 步训练实际执行，`trial_validation` 记
+    `frozen_views_missing`（`required_views=3`），`valid=false`，wall 14.86 s，采样峰值 680 MiB。
+  - playground：geometry `success`（5.8 s），global 保留 2 个 reconstruction；训练仍抛
+    `ValueError: Selected validation sources are missing from registered images`，`trial_failure.reason=algorithm`，
+    `valid=false`，wall 13.687 s，采样峰值 388 MiB。
+- 解释：global 把 golden 的注册覆盖从 incremental 的 5/12 提升到 11/12，**但仍未覆盖全部冻结验证视图**；
+  playground 仍失败。因此 mapper 选择不是唯一瓶颈，剩余失败集中在降采样后的匹配/重叠覆盖。没有 7000 步、
+  没有官方 F1、没有 confirm；该探索结果不改变 §6.4 的“候选不晋级”结论，也不构成生产证据。
+  当前不继续参数扫描；若要让 COLMAP 在 FAST 稀疏子集上可用，需要重新设计路线（例如更密的帧集或其他匹配器），
+  那属于新的计划与评审，而不是在本批内降门限或重跑。
+
 ## 7. 生产激活前置条件（未执行）
 
 **当前状态（2026-11-29）：未满足，未激活。** §6 两机 screen 均 `passed=false`；无 7000 步、无官方 F1、
