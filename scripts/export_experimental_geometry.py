@@ -186,12 +186,9 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
     # Each predicted point belongs to exactly one source image. Keep that single real
     # observation instead of inventing cross-view BA tracks.
     with (sparse / "points3D.txt").open("w", encoding="utf-8") as stream:
-        for point_id, (point, color, view, rank) in enumerate(
-            zip(points, colors, image_ids, ranks, strict=True), 1
-        ):
+        for point_id, (point, color, view, rank) in enumerate(zip(points, colors, image_ids, ranks, strict=True), 1):
             stream.write(
-                f"{point_id} {' '.join(map(str, point))} {' '.join(map(str, color))} -1 "
-                f"{int(view) + 1} {int(rank)}\n"
+                f"{point_id} {' '.join(map(str, point))} {' '.join(map(str, color))} -1 {int(view) + 1} {int(rank)}\n"
             )
     reconstruction = pycolmap.Reconstruction(sparse)
     if reconstruction.num_reg_images() != len(names) or reconstruction.num_points3D() != len(points):
@@ -203,9 +200,7 @@ def export_geometry(predictions: Path, scene: Path) -> dict:
         reconstruction.write(sparse)
     if not (sparse / "points3D.bin").is_file():
         raise ValueError("Binary sparse model was not written")
-    _verify_tracked_reconstruction(
-        _reload_binary(sparse), names, points, image_ids, pixels, view_indices, ranks
-    )
+    _verify_tracked_reconstruction(_reload_binary(sparse), names, points, image_ids, pixels, view_indices, ranks)
     return {"registered": len(names), "points": len(points), "views": per_view}
 
 

@@ -305,10 +305,7 @@ MV_IDENTITY_SCRIPTS = ("infer", "exporter", "experiment")
 def current_mv_identity(workdir: Path) -> dict[str, str | None]:
     """Return the current geometry/training algorithm identity."""
     paths = work_paths(workdir)
-    return {
-        name: sha256_file(paths[name]) if paths[name].is_file() else None
-        for name in MV_IDENTITY_SCRIPTS
-    }
+    return {name: sha256_file(paths[name]) if paths[name].is_file() else None for name in MV_IDENTITY_SCRIPTS}
 
 
 def scene_input_dir(workdir: Path, scene: str) -> Path:
@@ -393,7 +390,9 @@ def leg_store(state: dict[str, Any], objective_id: str, views: int, leg: str) ->
     return record
 
 
-def set_leg(state: dict[str, Any], objective_id: str, views: int, leg: str, status: str, **fields: Any) -> dict[str, Any]:
+def set_leg(
+    state: dict[str, Any], objective_id: str, views: int, leg: str, status: str, **fields: Any
+) -> dict[str, Any]:
     record = leg_store(state, objective_id, views, leg)
     record["status"] = status
     record["updated_at"] = iso_now()
@@ -497,9 +496,7 @@ def new_state() -> dict[str, Any]:
 def bind_deadline(state: dict[str, Any], deadline_epoch: float) -> None:
     previous = state.get("deadline_epoch")
     if previous is not None and abs(float(previous) - deadline_epoch) > 1.0:
-        raise QueueError(
-            f"refusing to reset the campaign deadline: state has {previous}, requested {deadline_epoch}"
-        )
+        raise QueueError(f"refusing to reset the campaign deadline: state has {previous}, requested {deadline_epoch}")
     state["deadline_epoch"] = deadline_epoch
 
 
@@ -655,21 +652,14 @@ def recover_state(state: dict[str, Any], algorithm: Mapping[str, str | None] | N
             status = record.get("status")
             attempts = record.get("attempts")
             last_attempt = (
-                attempts[-1]
-                if isinstance(attempts, list) and attempts and isinstance(attempts[-1], dict)
-                else {}
+                attempts[-1] if isinstance(attempts, list) and attempts and isinstance(attempts[-1], dict) else {}
             )
             previous_algorithm = last_attempt.get("algorithm") or record.get("algorithm")
             validation_invalid = bool(last_attempt.get("validation_invalid")) or (
                 "MV run is incomplete" in str(last_attempt.get("error", ""))
             )
             if status in {"running", "failed"}:
-                if (
-                    leg == "mv"
-                    and algorithm is not None
-                    and previous_algorithm == algorithm
-                    and validation_invalid
-                ):
+                if leg == "mv" and algorithm is not None and previous_algorithm == algorithm and validation_invalid:
                     continue
                 if leg == "mv" and algorithm is not None and previous_algorithm != algorithm:
                     record["algorithm"] = dict(algorithm)
@@ -678,32 +668,21 @@ def recover_state(state: dict[str, Any], algorithm: Mapping[str, str | None] | N
                 record["recovered_from"] = status
                 record["recovered_at"] = iso_now()
                 notes.append(f"{objective.objective_id}/{views}/{leg}: {status} -> pending")
-            if (
-                status == "blocked_12"
-                and leg == "mv"
-                and algorithm is not None
-                and previous_algorithm != algorithm
-            ):
+            if status == "blocked_12" and leg == "mv" and algorithm is not None and previous_algorithm != algorithm:
                 record["status"] = "pending"
                 record["algorithm"] = dict(algorithm)
                 record["recovered_from"] = "blocked_12"
                 record["recovered_at"] = iso_now()
                 notes.append(f"{objective.objective_id}/{views}/mv: blocked_12 -> pending (new algorithm identity)")
-        failed_oom = [
-            leg
-            for leg in ("vggt", "mv")
-            if (variant.get(leg) or {}).get("status") == "failed_oom"
-        ]
+        failed_oom = [leg for leg in ("vggt", "mv") if (variant.get(leg) or {}).get("status") == "failed_oom"]
         if views == PREFERRED_VIEWS and failed_oom and not objective.external_vggt:
             apply_oom_fallback(state, objective.objective_id, PREFERRED_VIEWS, "recovered from state")
             notes.append(f"{objective.objective_id}: recovered 12-view OOM -> 8 views")
-        blocked = [
-            leg
-            for leg in ("vggt", "mv")
-            if (variant.get(leg) or {}).get("status") == "blocked_12"
-        ]
+        blocked = [leg for leg in ("vggt", "mv") if (variant.get(leg) or {}).get("status") == "blocked_12"]
         if views == PREFERRED_VIEWS and blocked and not objective.external_vggt:
-            apply_coverage_fallback(state, objective.objective_id, PREFERRED_VIEWS, "recovered blocked 12-view validation")
+            apply_coverage_fallback(
+                state, objective.objective_id, PREFERRED_VIEWS, "recovered blocked 12-view validation"
+            )
             propagate_scene_12_block(state, objective.scene, "recovered blocked 12-view validation")
             notes.append(f"{objective.objective_id}: recovered 12-view block -> 8 views")
     notes.extend(normalize_orphan_mv_legs(state))
@@ -777,7 +756,9 @@ def validate_completed_run(run_dir: Path, steps: int, views: int) -> Validation:
             return Validation(False, f"metric {key} is missing or non-finite")
     mapping = selection.get("image_to_source_id")
     if not isinstance(mapping, dict) or len(mapping) != views:
-        return Validation(False, f"selection has {len(mapping) if isinstance(mapping, dict) else 'invalid'} images, expected {views}")
+        return Validation(
+            False, f"selection has {len(mapping) if isinstance(mapping, dict) else 'invalid'} images, expected {views}"
+        )
     train = selection.get("train_source_ids")
     validation = selection.get("validation_source_ids")
     if not isinstance(train, list) or not isinstance(validation, list) or not train or not validation:
@@ -814,9 +795,7 @@ def manifest_identity(manifest: Mapping[str, Any]) -> str:
                 }
             )
     payload = {"counts": manifest.get("counts"), "selected": selected}
-    return hashlib.sha256(
-        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()
+    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
 def validate_mv_run(run_dir: Path, vggt_run: Path, steps: int, views: int) -> Validation:
@@ -1011,9 +990,7 @@ def _scan_invalid_runs(
             if status == "complete" or status in TERMINAL_LEG_FAILURES:
                 continue
             for path in existing_run_dirs(runs_root, run_base_name(objective, leg, views)):
-                if leg == "mv" and (
-                    algorithm is None or mv_provenance_identity(path) != algorithm
-                ):
+                if leg == "mv" and (algorithm is None or mv_provenance_identity(path) != algorithm):
                     continue
                 metrics = invalid_completed_metrics(path, objective.steps, views)
                 if metrics is None:
@@ -1192,10 +1169,7 @@ def snapshot_resources(workdir: Path) -> dict[str, Any]:
         },
         "training_python": file_stamp(paths["training_python"]),
         "mv_python": file_stamp(paths["mv_python"]),
-        "scripts": {
-            name: file_stamp(paths[name])
-            for name in ("experiment", "infer", "exporter")
-        },
+        "scripts": {name: file_stamp(paths[name]) for name in ("experiment", "infer", "exporter")},
         "queue_script": file_stamp(Path(__file__).resolve()),
         "rescene_files": {
             name: file_stamp(paths["rescene"] / name)
@@ -1943,7 +1917,9 @@ def run_vggt_job(
         oom = detect_oom(Path(str(record["log"])))
         attempt["oom_detected"] = oom
         if record["timed_out"]:
-            return fail_job(workdir, state, objective, views, "vggt", attempt_dir, attempt, "deadline", "deadline during VGGT")
+            return fail_job(
+                workdir, state, objective, views, "vggt", attempt_dir, attempt, "deadline", "deadline during VGGT"
+            )
         if record["returncode"] != 0:
             status = "failed_oom" if oom else "failed"
             return fail_job(
@@ -2118,7 +2094,17 @@ def run_mv_job(
             record = ctx.run("mv-train", command, paths["rescene"], training_env(workdir), gpu=True)
             attempt["oom_detected"] = detect_oom(Path(str(record["log"])))
             if record["timed_out"]:
-                return fail_job(workdir, state, objective, views, "mv", attempt_dir, attempt, "deadline", "deadline during MV training")
+                return fail_job(
+                    workdir,
+                    state,
+                    objective,
+                    views,
+                    "mv",
+                    attempt_dir,
+                    attempt,
+                    "deadline",
+                    "deadline during MV training",
+                )
             if record["returncode"] != 0:
                 if attempt["oom_detected"]:
                     return fail_job(
@@ -2189,7 +2175,17 @@ def run_mv_job(
             ]
             record = ctx.run("report", command, paths["rescene"], training_env(workdir))
             if record["timed_out"]:
-                return fail_job(workdir, state, objective, views, "mv", attempt_dir, attempt, "deadline", "deadline during MV report")
+                return fail_job(
+                    workdir,
+                    state,
+                    objective,
+                    views,
+                    "mv",
+                    attempt_dir,
+                    attempt,
+                    "deadline",
+                    "deadline during MV report",
+                )
             if record["returncode"] != 0:
                 return fail_job(
                     workdir,

@@ -53,9 +53,7 @@ def _project_assigned_points(
     points = []
     pixels = []
     for view in image_indices:
-        camera_point = np.array(
-            [rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2), rng.uniform(2.0, 5.0)]
-        )
+        camera_point = np.array([rng.uniform(-0.25, 0.25), rng.uniform(-0.2, 0.2), rng.uniform(2.0, 5.0)])
         points.append(poses[view, :3, :3].T @ (camera_point - poses[view, :3, 3]))
         homogeneous = intrinsics[view] @ camera_point
         pixels.append(homogeneous[:2] / homogeneous[2])
