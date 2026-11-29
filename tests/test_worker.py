@@ -27,8 +27,10 @@ from rescene_worker.main import (
     execute,
     execute_attempt,
     is_resumed_stage,
+    load_config,
     monitor_job,
     restore_archive,
+    run_forever,
     safe_cleanup,
     stage_progress,
 )
@@ -160,6 +162,36 @@ def test_gpu_timeout_releases_slot_and_next_idle_poll_leases(tmp_path, monkeypat
         worker.run_forever()
     assert state["released"] == 2
     api.post.assert_called_once_with("/v1/worker/lease")
+
+
+def _worker_env(monkeypatch, tmp_path, rollout):
+    token = tmp_path / "token"
+    token.write_text("secret", encoding="utf-8")
+    monkeypatch.setenv("RESCENE_WORKER_TOKEN_FILE", str(token))
+    monkeypatch.setenv("RESCENE_API_URL", "https://api.example/")
+    monkeypatch.setenv("RESCENE_FAST_GEOMETRY_ROLLOUT", rollout)
+
+
+def test_worker_config_accepts_the_supported_fast_rollouts(tmp_path, monkeypatch):
+    _worker_env(monkeypatch, tmp_path, "vggt")
+    assert load_config().api_url == "https://api.example"
+
+    monkeypatch.setenv("RESCENE_FAST_GEOMETRY_ROLLOUT", "colmap")
+    assert load_config().token == "secret"
+
+    monkeypatch.setenv("RESCENE_FAST_GEOMETRY_ROLLOUT", "canary:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+    assert load_config().token == "secret"
+
+
+def test_worker_never_leases_with_an_invalid_fast_rollout(tmp_path, monkeypatch):
+    _worker_env(monkeypatch, tmp_path, "canary:not-a-uuid")
+    api = Mock()
+    monkeypatch.setattr("rescene_worker.main.Api", lambda *args, **kwargs: api)
+
+    with pytest.raises(ValueError, match="canary IDs"):
+        run_forever()
+
+    api.post.assert_not_called()
 
 
 def test_stage_progress_is_bounded():

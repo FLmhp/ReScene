@@ -245,9 +245,7 @@ def report(args: argparse.Namespace) -> int:
     for label, run in (("vggt", args.vggt_run), ("mv", args.output)):
         metrics = read_json(run / "metrics.json")
         if metrics.get("photometric_step") != args.steps - 1:
-            raise ValueError(
-                f"{label} run used step {metrics.get('photometric_step')}, expected {args.steps - 1}"
-            )
+            raise ValueError(f"{label} run used step {metrics.get('photometric_step')}, expected {args.steps - 1}")
         rows.append(
             {
                 "leg": label,

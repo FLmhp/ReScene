@@ -722,7 +722,13 @@ def run_pipeline(
                     )
                     geometry_config = fallback
             if not _sparse_has_points(run_dir):
-                if geometry_config.name.value != "fast" or geometry_config.use_bundle_adjustment:
+                # This recovery switches algorithms, so it belongs only to the VGGT FAST
+                # route; a sparse COLMAP route must fail instead of falling back to VGGT.
+                if (
+                    geometry_config.name.value != "fast"
+                    or geometry_config.geometry_backend != "vggt"
+                    or geometry_config.use_bundle_adjustment
+                ):
                     raise RuntimeError("Geometry completed without sparse 3D points")
                 fallback = replace(
                     geometry_config,

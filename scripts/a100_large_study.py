@@ -153,7 +153,11 @@ def write_environment_lock() -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
     digest = sha256_file(path)
-    print(json.dumps({"environment_lock": str(path), "sha256": digest, "source_tree_sha256": payload["source_tree_sha256"]}))
+    print(
+        json.dumps(
+            {"environment_lock": str(path), "sha256": digest, "source_tree_sha256": payload["source_tree_sha256"]}
+        )
+    )
 
 
 def subset_manifest(scene: str, size: int) -> dict:
@@ -432,7 +436,12 @@ def preflight(plans: list[Path]) -> None:
     failures = []
     for plan_path in plans:
         for trial in read_json_dict(plan_path):
-            command = [sys.executable, str(root() / "scripts" / "route_experiments_v3.py"), trial["spec"], "--preflight"]
+            command = [
+                sys.executable,
+                str(root() / "scripts" / "route_experiments_v3.py"),
+                trial["spec"],
+                "--preflight",
+            ]
             completed = subprocess.run(command, cwd=root(), capture_output=True, text=True, check=False)
             status = "ok" if completed.returncode == 0 else "failed"
             print(json.dumps({"spec": Path(trial["spec"]).name, "status": status}))
@@ -656,8 +665,10 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
     elif peak > GPU_LIMIT_MIB:
         failures.append("gpu_headroom")
     base_seconds, candidate_seconds = metric(base, "total_seconds"), metric(candidate, "total_seconds")
-    ratio = 1.0 if (base_seconds, candidate_seconds) == (None, None) else (
-        candidate_seconds / base_seconds if base_seconds else None
+    ratio = (
+        1.0
+        if (base_seconds, candidate_seconds) == (None, None)
+        else (candidate_seconds / base_seconds if base_seconds else None)
     )
     if ratio is None:
         failures.append("total_seconds_missing")
@@ -671,8 +682,9 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
         ):
             failures.append("total_seconds")
     if "mapping_ratio" in settings:
-        base_mapping, candidate_mapping = phase_seconds(base, "mapping_seconds"), phase_seconds(
-            candidate, "mapping_seconds"
+        base_mapping, candidate_mapping = (
+            phase_seconds(base, "mapping_seconds"),
+            phase_seconds(candidate, "mapping_seconds"),
         )
         if base_mapping is None or candidate_mapping is None:
             failures.append("mapping_seconds_missing")
@@ -689,9 +701,9 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
         "passed": not failures,
         "failures": failures,
         "notes": notes,
-        "psnr_delta": None if metric(candidate, "psnr") is None or metric(base, "psnr") is None else round(
-            metric(candidate, "psnr") - metric(base, "psnr"), 4
-        ),
+        "psnr_delta": None
+        if metric(candidate, "psnr") is None or metric(base, "psnr") is None
+        else round(metric(candidate, "psnr") - metric(base, "psnr"), 4),
         "total_seconds_ratio": None if ratio is None else round(ratio, 4),
     }
 

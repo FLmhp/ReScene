@@ -438,7 +438,9 @@ def main() -> int:
             if not valid_depth.any():
                 raise ValueError(f"view {index} has no points in front of its camera")
             projected = np.empty((len(selected), 2), dtype=np.float64)
-            projected[valid_depth] = (camera_points[valid_depth] @ intrinsics[index].T)[:, :2] / depth[valid_depth, None]
+            projected[valid_depth] = (camera_points[valid_depth] @ intrinsics[index].T)[:, :2] / depth[
+                valid_depth, None
+            ]
             errors = np.full(len(selected), np.inf, dtype=np.float64)
             errors[valid_depth] = np.linalg.norm(projected[valid_depth] - pixels[valid_depth], axis=1)
             valid_observations = valid_depth & in_bounds & np.isfinite(errors)
@@ -448,8 +450,7 @@ def main() -> int:
             raw_p90 = raw_stats["p90_error_px"]
             raw_p90_pass_all = raw_p90_pass_all and raw_p90 <= MAX_EXPORT_REPROJECTION_PX
             raw_pass_all = raw_pass_all and bool(
-                valid_observations.all()
-                and np.all(errors[valid_observations] <= MAX_EXPORT_REPROJECTION_PX)
+                valid_observations.all() and np.all(errors[valid_observations] <= MAX_EXPORT_REPROJECTION_PX)
             )
 
             keep = reprojection_consistent_subset(errors, valid_observations)
@@ -468,9 +469,9 @@ def main() -> int:
                 )
 
             projected_224 = np.empty((len(selected), 2), dtype=np.float64)
-            projected_224[valid_depth] = (
-                camera_points[valid_depth] @ intrinsics_224.T
-            )[:, :2] / depth[valid_depth, None]
+            projected_224[valid_depth] = (camera_points[valid_depth] @ intrinsics_224.T)[:, :2] / depth[
+                valid_depth, None
+            ]
             error_224 = np.full(len(selected), np.inf, dtype=np.float64)
             error_224[valid_depth] = np.linalg.norm(projected_224[valid_depth] - grid[valid_depth], axis=1)
             raw_inliers_8px = int((error_224[valid_observations] < 8).sum())
@@ -577,9 +578,7 @@ def main() -> int:
             "torch": torch.__version__,
             "cuda": torch.version.cuda,
             "device": (
-                torch.cuda.get_device_name(device)
-                if device.type == "cuda" and torch.cuda.is_available()
-                else None
+                torch.cuda.get_device_name(device) if device.type == "cuda" and torch.cuda.is_available() else None
             ),
             "peak_memory_mib": peak_memory_mib,
             "model_load_seconds": model_load_seconds,
