@@ -24,8 +24,7 @@ from rescene.preprocess import discover_images, sha256_file, source_id  # noqa: 
 from scripts import dual_gpu_route_study as study  # noqa: E402
 
 RIG_CAMERAS = (4, 5, 6, 7)
-A100_VIEWS = 80
-A100_TIMESTAMPS = 20
+A100_WINDOWS = (20, 40)
 TRAINING_SCENES = {"4090": ("golden-kitchen",), "a100": ("delivery_area",)}
 TRAINING_SEEDS = (42, 43, 44)
 TRAINING_STEPS = 7_000
@@ -50,29 +49,29 @@ def write_new_json(path: Path, value: object) -> None:
     os.replace(temporary, path)
 
 
-def _scene_config(device: str, scene: str, entry: object) -> tuple[int, list[int]]:
+def _scene_config(device: str, scene: str, entry: object) -> tuple[int, list[int], int | None]:
     """Validate one scene entry against the study's frozen device cell."""
     if not isinstance(entry, dict):
         raise ValueError(f"{scene}: scene configuration must be a mapping")
     expected = study.DEVICE_SCENES[device][scene]
     views = entry.get("views")
-    if views != expected["views"]:
-        raise ValueError(f"{scene}: views must be {expected['views']} for {device}")
     validation = entry.get("validation")
     if not isinstance(validation, list) or len(validation) != expected["validation"]:
         raise ValueError(f"{scene}: validation must list {expected['validation']} zero-based indexes")
-    if any(type(index) is not int or not 0 <= index < int(expected["views"]) for index in validation) or len(
+    timestamps = None
+    if device == "a100":
+        timestamps = entry.get("timestamps")
+        if type(timestamps) is not int or timestamps not in A100_WINDOWS:
+            raise ValueError(f"{scene}: timestamps must be one of {A100_WINDOWS}")
+        if views != len(RIG_CAMERAS) * timestamps:
+            raise ValueError(f"{scene}: A100 views must equal {len(RIG_CAMERAS)} cameras times {timestamps} timestamps")
+    elif views != expected["views"]:
+        raise ValueError(f"{scene}: views must be {expected['views']} for {device}")
+    if any(type(index) is not int or not 0 <= index < int(views) for index in validation) or len(
         set(validation)
     ) != len(validation):
         raise ValueError(f"{scene}: validation indexes must be unique and inside the window")
-    if device == "a100":
-        if views != A100_VIEWS:
-            raise ValueError(f"{scene}: the A100 window is fixed at {A100_VIEWS} views")
-        if entry.get("timestamps") != A100_TIMESTAMPS:
-            raise ValueError(f"{scene}: the A100 window is fixed at {A100_TIMESTAMPS} timestamps")
-        if views != len(RIG_CAMERAS) * A100_TIMESTAMPS:
-            raise ValueError(f"{scene}: A100 views must equal {len(RIG_CAMERAS)} cameras times the timestamp count")
-    return int(expected["views"]), list(validation)
+    return int(views), list(validation), timestamps
 
 
 def select_4090_window(source: Path, views: int) -> list[str]:
@@ -164,7 +163,7 @@ def merge_frozen(
             raise ValueError(f"{scene}: frozen origin for {name} conflicts with the batch window")
         merged_origins[name] = origin
     subsets = dict(frozen.get("subsets") or {})
-    subsets["80"] = {
+    subsets[str(len(selected))] = {
         "scene": str(destination),
         "scene_id": scene,
         "selected_sources": list(selected),
@@ -261,16 +260,16 @@ def build(config_path: Path, work_root: Path) -> dict:
     prepared = {}
     for scene in scenes:
         entry = scenes[scene]
-        indexes = windows[scene][1]
+        views, indexes, timestamps = windows[scene]
         if device == "4090":
             source = Path(str(entry.get("source") or ""))
-            prepared[scene] = (source, select_4090_window(source, windows[scene][0]), indexes)
+            prepared[scene] = (source, select_4090_window(source, views), indexes)
         else:
             ready = eth3d / "ready" / scene / "frozen.json"
             if not ready.is_file():
                 raise FileNotFoundError(f"Missing A100 frozen metadata: {ready}")
             frozen = read_json(ready)
-            source_root, grouped, window = select_a100_window(scene, frozen, A100_TIMESTAMPS)
+            source_root, grouped, window = select_a100_window(scene, frozen, int(timestamps))
             prepared[scene] = (frozen, source_root, grouped, window, indexes)
     lock = study.environment_lock(work_root) if training else None
     work_root.mkdir(parents=True, exist_ok=True)

@@ -45,6 +45,7 @@ ROUTE_PROFILE = {
 }
 ROUTE_BACKEND = {ROUTE_VGGT: "vggt", ROUTE_COLMAP: "colmap"}
 GPU_LIMIT_MIB = {"a100": 37 * 1024, "4090": 22 * 1024}
+A100_WINDOW_VIEWS = (80, 160)
 DEVICE_DATASET = {"a100": "eth3d-lowres-manyview", "4090": "rescene-public-manyview"}
 DEVICE_SCENES = {
     "a100": {
@@ -256,8 +257,9 @@ def _scene_fields(fixtures: dict, scene: str) -> dict:
         raise ValueError(f"{scene}: selected_sources must be a nonempty string list")
     if len(selected) != len(set(selected)):
         raise ValueError(f"{scene}: selected_sources contains duplicates")
-    if len(selected) != expected["views"]:
-        raise ValueError(f"{scene}: expected {expected['views']} frozen views, got {len(selected)}")
+    allowed_views = A100_WINDOW_VIEWS if fixtures["device"] == "a100" else (expected["views"],)
+    if len(selected) not in allowed_views:
+        raise ValueError(f"{scene}: expected frozen views in {allowed_views}, got {len(selected)}")
     if not isinstance(hashes, dict) or set(hashes) != set(selected):
         raise ValueError(f"{scene}: source_sha256 must cover exactly the selected sources")
     if any(not isinstance(value, str) or not SHA256_PATTERN.fullmatch(value) for value in hashes.values()):
@@ -283,15 +285,16 @@ def _a100_scene_assets(fixtures: dict, scene: str, selected: list[str], hashes: 
     if not frozen_path.is_file():
         raise FileNotFoundError(f"Missing A100 frozen metadata: {frozen_path}")
     frozen = read_json(frozen_path)
-    subset = (frozen.get("subsets") or {}).get("80")
+    subset_key = str(len(selected))
+    subset = (frozen.get("subsets") or {}).get(subset_key)
     if not isinstance(subset, dict):
-        raise ValueError(f"{scene}: frozen.json has no subsets['80']")
+        raise ValueError(f"{scene}: frozen.json has no subsets['{subset_key}']")
     if subset.get("selected_sources") != selected:
-        raise ValueError(f"{scene}: fixture selected_sources differ from frozen subsets['80']")
+        raise ValueError(f"{scene}: fixture selected_sources differ from frozen subsets['{subset_key}']")
     if subset.get("source_sha256") != hashes:
-        raise ValueError(f"{scene}: fixture source_sha256 differs from frozen subsets['80']")
+        raise ValueError(f"{scene}: fixture source_sha256 differs from frozen subsets['{subset_key}']")
     if (subset.get("validation") or {}).get("sources") != indexes:
-        raise ValueError(f"{scene}: fixture validation indexes differ from frozen subsets['80']")
+        raise ValueError(f"{scene}: fixture validation indexes differ from frozen subsets['{subset_key}']")
     origins = frozen.get("selected_source_origins")
     if not isinstance(origins, dict) or not set(selected) <= set(origins):
         raise ValueError(f"{scene}: frozen.json must map every selected source to an origin")

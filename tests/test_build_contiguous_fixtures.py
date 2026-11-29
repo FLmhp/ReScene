@@ -177,12 +177,12 @@ def make_rig(root: Path, timestamps: list[int], *, incomplete: int | None = None
     return root
 
 
-def make_a100_eth3d(tmp_path: Path, *, count: int = 21, scene: str = "delivery_area") -> Path:
+def make_a100_eth3d(tmp_path: Path, *, count: int = 21, scene: str = "delivery_area", window: int = 20) -> Path:
     """Build an ETH3D-like rig where the last timestamp lacks camera 7."""
     eth3d = tmp_path / "eth3d"
     stamps = [1_477_843_917_000_000_000 + index * 1_000_000_000 for index in range(count)]
     rig = make_rig(eth3d / "unpacked" / scene / "images", stamps, incomplete=count - 1)
-    window = stamps[:20]
+    window = stamps[:window]
     origins = {
         f"{timestamp:020d}_cam{camera:02d}.png": {
             "camera": camera,
@@ -229,6 +229,37 @@ def make_a100_eth3d(tmp_path: Path, *, count: int = 21, scene: str = "delivery_a
         },
     )
     return eth3d
+
+
+def test_a100_sixteen_hundred_window_uses_its_own_subset(tmp_path):
+    work = make_work(tmp_path)
+    eth3d = make_a100_eth3d(tmp_path, count=41, window=40)
+    config = make_config(
+        tmp_path,
+        {
+            "device": "a100",
+            "source_commit": COMMIT,
+            "eth3d_root": str(eth3d),
+            "official": {"evaluator": str(eth3d / "evaluator")},
+            "scenes": {
+                "delivery_area": {
+                    "views": 160,
+                    "timestamps": 40,
+                    "validation": [0, 21, 42, 63, 84, 105, 126, 159],
+                }
+            },
+        },
+    )
+    result = builder.build(config, work)
+
+    assert result["scenes"]["delivery_area"]["views"] == 160
+    frozen = read_json(work / "fixtures" / "eth3d-ready" / "delivery_area" / "frozen.json")
+    assert len(frozen["subsets"]["160"]["selected_sources"]) == 160
+    assert frozen["subsets"]["160"]["frame_limit"] == 160
+    assert frozen["subsets"]["160"]["validation"] == {"sources": [0, 21, 42, 63, 84, 105, 126, 159]}
+    spec = read_json(work / "specs" / "training-opt" / "delivery_area-160-fast-vggt-v1-base-s42-7000.json")
+    assert spec["size"] == 160
+    assert spec["frame_limit"] == 160
 
 
 def test_a100_batch_rebuilds_the_eighty_subset_and_keeps_the_original_manifest(tmp_path):
@@ -356,7 +387,7 @@ def test_a100_batch_rejects_a_short_rig_before_writing(tmp_path):
     assert not (work / "fixtures.json").exists()
 
 
-def test_a100_window_is_fixed_at_eighty_views(tmp_path):
+def test_a100_window_rejects_an_unknown_timestamp_count(tmp_path):
     work = make_work(tmp_path)
     eth3d = make_a100_eth3d(tmp_path)
     config = make_config(
@@ -368,7 +399,7 @@ def test_a100_window_is_fixed_at_eighty_views(tmp_path):
             "scenes": {"delivery_area": {"views": 8, "timestamps": 2, "validation": [0, 1, 2, 3, 4, 5, 6, 7]}},
         },
     )
-    with pytest.raises(ValueError, match="views must be 80"):
+    with pytest.raises(ValueError, match=r"timestamps must be one of \(20, 40\)"):
         builder.build(config, work)
 
 

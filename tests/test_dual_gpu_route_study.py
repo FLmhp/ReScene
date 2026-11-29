@@ -831,7 +831,7 @@ def test_a100_duplicate_origin_paths_are_rejected(tmp_path):
         ready / "frozen.json",
         {
             "subsets": {
-                "80": {
+                "2": {
                     "selected_sources": selected,
                     "source_sha256": hashes,
                     "validation": {"sources": [0]},
