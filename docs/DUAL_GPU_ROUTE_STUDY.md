@@ -4,6 +4,8 @@
 `59741a2`，共 8 个 100 步试次），但 **screen 门禁未通过：没有 7000 步、没有官方 F1、没有 confirm，也没有生产
 激活或真实 checkpoint 恢复**。生产 FAST 仍为 `fast-vggt-v1`；生产侧只做过只读检查，未变更配置/服务/数据，
 未提交任务。适配器 SPZ 缺陷已在独立提交 `b9e529f` 修复并验证，但不回写本批证据。§5 历史账本与本轮 screen 严格分开。
+第二轮（连续窗口重设计 + VGGT 训练优化对照，批次 `dual-route-20261129T062034Z-af7fe330d260`）见 §9：两机
+screen 仍未通过，无 7000/官方 F1/confirm，COLMAP 线停止；生产默认未变。
 
 ## 0. 证据分级
 
@@ -353,3 +355,102 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
 
 - [单 RTX 5090 系统部署与运维](单5090系统部署与运维.md)（备份、部署、回滚）
 - [RTX 5090 大数据集训练运行手册](5090大数据集训练运行手册.md)（冻结划分、显存口径） · [开发与发布指南](../CONTRIBUTING.md)（提交、CI、源/部署身份分离）
+
+## 9. 连续窗口重设计批次（2026-11-29 第二轮；两机 screen 未通过，未部署）
+
+进度：代码 `af7fe330d2601a373bf43e1cda575c98ebee508c`（PR #10 CI run `46232968906` success），批次
+`dual-route-20261129T062034Z-af7fe330d260`，两机同一 `git archive`（SHA `5913dc7f7181be51a8505b81e941a1403442a98580c7ba282e8c3107ee3928d3`），
+统一绝对截止 2026-11-30T12:20:34Z（epoch `1796041234`）。本节只做研究：生产 FAST 仍为 `fast-vggt-v1`，
+`VERSION`、API/Web/客户端/Worker/OSS、生产 5090 均未触碰。
+
+### 9.1 输入改造（相对 §6 的唯一变量）
+
+- 4090：每场景取源目录排序后的前 12 帧——golden-kitchen `00.png`–`11.png`，playground 前 5 个时间戳的
+  4 相机；不再是 `_coverage_limit` 的多样性 12 图。
+- A100：每场景取四相机齐全的前 20 个时间戳（80 图）；批次内 `frozen.json` 的 `subsets["80"]` 与
+  `validation_source_ids` 指向连续窗口，`160`/`250` 与原 `eth3d/ready` 文件逐字节未变（测试与本机核对均覆盖）。
+- 其余沿用 §1/§3：`SIMPLE_RADIAL`、独立内参、BA、sparse-only、1600 px、12/80 帧上限、100→7000 步；
+  mapper 由适配器新字段 `route_overrides` 固定为 `global`（`config.json` 实测 `colmap_mapper=global`），
+  未新增 route ID、未改门限、未扫描窗口。
+- 身份：4090 环境锁 `fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d`（与 §6 同值，
+  `src/rescene` 未改）、fixtures `754bacbb644b1b0d105491213ded703ddc825a2dc0b0c8ef94c67b0868d6873b`、
+  screen wave `144f06117538ee0faaec091f79d521e83a21801c9f57aa25925ae749e2c5cd95`；A100 环境锁
+  `a1df68c67c0ec4650fc2d614a180f54d062f5a5a316fd87f23ac6d2afdf577ba`、fixtures
+  `e0f6d23070f773f12ddc49aad0c7e38154db941aef2b4d874c04f2b5b4d231d1`、批次 frozen
+  `02064f1d…50f2`（delivery_area）与 `4aba5210…0284`（playground）、screen wave
+  `ce467bcef601da7dd129023a8e76d9fc05776585f8efca64498be32ea8e38c43`。
+- 预检：同场景两臂 `selection` 逐字节相同（4090 golden `d5174941…`、playground `685c2f3c…`；A100
+  delivery_area `7a5e6525…`、playground `1a5ebee0…`），train/val 无交集（4090 9/3 与 10/2，A100 72/8），
+  验证 ID 等于配置、`selected_sources` 全覆盖。
+
+### 9.2 4090 screen（100 步，2 场景 × 2 路线）
+
+| 场景 | 路线 | `trial_validation` | 注册 | 验证渲染/稀疏 | 点数 | wall | 采样峰值 |
+|---|---|---|---|---|---|---|---|
+| golden-kitchen | VGGT | valid | 12/12 | 3/3 | 100000 | 45.700 s | 15400 MiB |
+| golden-kitchen | COLMAP(global) | valid | 12/12 | 3/3 | 433 | 17.721 s | 882 MiB |
+| playground | VGGT | degraded `empty_sparse` | — | — | — | 90.056 s | 15268 MiB |
+| playground | COLMAP(global) | geometry 失败 | 0 | — | — | 19.445 s | 388 MiB |
+
+- golden COLMAP：`global` 得到 1 个 component、12 图全部重建、`Kept 1 reconstruction(s)`，验证 `00/05/11`
+  都有渲染与真实稀疏支持（433 点，PLY/SPZ 一致），`trial_validation.valid=true`。
+- playground COLMAP：同一 component 的 12 图在 global mapper 阶段 `Failed to create sparse model`，适配器
+  记 `COLMAP did not register a reconstruction`；该场景连续窗口无可用重建。
+- playground VGGT 控制臂在 geometry 降级为 `empty_sparse`，因此 playground 没有健康同机参考。
+- gate `$WORK/route-gate-screen.json`（`65d2cba5d67e42ecbaffdd9f68ec18d0c74c8a72acfa060851438c2009425427`）：
+  `passed=false`、`recovery_observed=false`。golden cell 失败项为 `fast_7000:not_planned`、`reference_unavailable`、
+  `unplanned:fast-vggt-v1-7000`（候选 100 本身已过）；playground cell 为 `candidate_100:unclassified`、
+  `reference_unavailable` 及该试次的校验缺项。按计划 COLMAP 线在此停止：没有 7000、没有官方 F1、没有 confirm，
+  不重跑、不换窗口、不降门限。
+- 与 §6.8 的对照（同场景同 100 步）：incremental 5/12 → global 11/12（多样性窗口）→ global 12/12（连续窗口），
+  说明时间重叠是 golden 覆盖的主因；playground 仍失败，说明它另有独立瓶颈（12 图内匹配与初始化不足），
+  不能用 golden 的修复外推。
+
+### 9.3 4090 VGGT 训练优化对照（golden-kitchen 12 图，7000 步）
+
+| 臂 | overrides | PSNR | SSIM | LPIPS | 验证注册率 | wall | 采样峰值 |
+|---|---|---|---|---|---|---|---|
+| base | `{}` | 15.705 | 0.342 | 0.404 | 1.0 | 218.335 s | 15400 MiB |
+| opt | `gsplat_packed=true`、`gsplat_train_workers=4` | 15.956 | 0.334 | 0.376 | 1.0 | 220.268 s | 15362 MiB |
+
+- 两臂同一连续 fixture、同一 seed 42、step 6999、split val、验证 3/3，spec SHA `88f1f51e…5356`（base）与
+  `219fe701…efd1`（opt），wave `c6ebfa059d343d4cc61b7a3e266cec98d4b9f36e820ed1c034865ddd6e85c78e`。
+- 门禁 `$WORK/training-opt-gate.json`（`904a2595f80ecb301fa73424109cf37aec577e76e6ac3315b0cd39adf0acda70`）
+  `passed=true`：PSNR +0.25 dB、SSIM −0.0084、LPIPS −0.028、注册率相同，均在预登记非劣阈值内；资源条件由
+  “峰值更低”满足（wall 更慢 1.9 s，未满足 wall 条件）。
+- 按计划记为“可采用的训练优化”，但差值在采样噪声量级（峰值 −38 MiB/0.25%，wall +0.9%），**不是可测证的资源收益**，
+  也不作为生产切换依据；结论限于 4090 golden、单 seed、12 图，不外推到 A100 或生产。
+
+### 9.4 A100 screen（100 步，2 场景 × 2 路线）
+
+| 场景 | 路线 | `trial_validation` | 注册 | 验证渲染/稀疏 | 点数 | wall | 采样峰值 |
+|---|---|---|---|---|---|---|---|
+| delivery_area | VGGT | valid | 80/80 | 8/8 | 100000 | 42.567 s | 19422 MiB |
+| delivery_area | COLMAP(global) | geometry 失败 | 0 | — | — | 71.469 s | 862 MiB |
+| playground | VGGT | degraded `empty_sparse` | — | — | — | 189.097 s | 35436 MiB |
+| playground | COLMAP(global) | valid | 80/80 | 8/8 | 8690 | 102.231 s | 874 MiB |
+
+- delivery_area COLMAP：global pipeline 找到 1 个 80 图 component、rotation averaging 成功，随后
+  `Failed to create sparse model`，适配器记 `COLMAP did not register a reconstruction`（无重建）。
+- playground COLMAP：`Kept 9122 tracks`、`Kept 1 reconstruction(s)`，8/8 验证有渲染与稀疏支持
+  （8690 点，PLY/SPZ 一致）。
+- 两机两个场景的失败方向相反（4090 挂 playground，A100 挂 delivery_area），本轮不做跨场景/跨设备补数。
+- gate `$WORK/route-gate-screen.json`（`ea5ccf7c8571a6a31c95227034fd2d3c3990260c98f0a1237157774119f38bd7`）：
+  `passed=false`。delivery_area cell 为 `candidate_100:unclassified` + `reference_unavailable` 及其校验缺项；
+  playground cell 为 `reference_100:not_planned` + `reference_unavailable`（控制臂降级，未补 BALANCED）。
+  A100 的 7000、官方 ETH3D 2 cm F1/pose/ATE、confirm 全部未运行，`evaluate_large_study.py` 无对象可评。
+
+### 9.5 未运行项、口径与结论
+
+- 未运行：两机 COLMAP 7000、A100 官方评测、confirm（seed 43/44）、terrains/forest 留出、BALANCED 参考、
+  checkpoint 恢复（含候选中断恢复）、staging/pilot/全局切换。失败格未重跑，deadline 未改。
+- 门禁标签缺口（只记录，未修正）：`COLMAP did not register a reconstruction` 不在 `ALLOWED_FAILURE_REASONS`
+  白名单内，两机的该几何失败因此记为 `candidate_100:unclassified` 而非 `algorithm_failure`。它不改变任何
+  pass/fail（候选 100 本就不合格），本轮不改分类逻辑，避免用事后改标签重写结果。
+- 结论：连续窗口把 4090 golden 的 COLMAP 覆盖从 11/12 修到 12/12，但 playground 与 A100 delivery_area 仍无法
+  建立重建；COLMAP 线未通过，候选不晋级。VGGT 训练优化门禁通过但资源差值在噪声内，生产保持 `fast-vggt-v1`。
+  100 步仍只作覆盖/资源/失败证据，不作质量结论；连续窗口不是生产证据，也没有恢复案例，故不进入 confirm。
+- 证据保留：4090 `$WORK/{route-gate-screen.json,training-opt-gate.json,fixtures.json,archive/environment-lock.json,plans/**,specs/training-opt/**,resources/**,runs/**,preflight/**,logs/**}`；
+  A100 `$WORK/{route-gate-screen.json,fixtures.json,fixtures/eth3d-ready/*/frozen.json,archive/environment-lock.json,plans/screen/wave-01.json,preflight/**,resources/**,runs/**,logs/**}`；
+  `WORK` 分别为 `/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260` 与
+  `/home/loch/rescene-data/dual-route-20261129T062034Z-af7fe330d260`。
