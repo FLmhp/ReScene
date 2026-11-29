@@ -95,7 +95,7 @@ def test_4090_batch_copies_the_contiguous_window_and_refuses_to_repeat(tmp_path)
         builder.build(config, work)
 
 
-def test_4090_training_pair_is_bounded_to_the_contiguous_fixture(tmp_path):
+def test_4090_training_pairs_cover_every_seed(tmp_path):
     work = make_work(tmp_path)
     golden = make_images(tmp_path / "golden", 12)
     config = make_config(
@@ -110,44 +110,55 @@ def test_4090_training_pair_is_bounded_to_the_contiguous_fixture(tmp_path):
     result = builder.build(config, work)
 
     lock = work / "archive" / "environment-lock.json"
-    base = read_json(work / "specs" / "training-opt" / "golden-kitchen-12-fast-vggt-v1-base-s42-7000.json")
-    optimized = read_json(work / "specs" / "training-opt" / "golden-kitchen-12-fast-vggt-v1-opt-s42-7000.json")
-    assert result["specs"] == [
-        str(work / "specs" / "training-opt" / "golden-kitchen-12-fast-vggt-v1-base-s42-7000.json"),
-        str(work / "specs" / "training-opt" / "golden-kitchen-12-fast-vggt-v1-opt-s42-7000.json"),
-    ]
-    for spec in (base, optimized):
-        assert spec["fast_geometry_backend"] == "vggt"
-        assert spec["profile"] == "fast"
-        assert spec["steps"] == 7000
-        assert spec["seed"] == 42
-        assert spec["frame_limit"] == 12
-        assert spec["allow_missing_validation"] is False
-        assert spec["retain_frozen_sources"] is True
-        assert spec["keep_artifacts"] is True
-        assert spec["selected_sources"] == [f"{index:03d}.png" for index in range(12)]
-        assert spec["validation"] == {"sources": [0, 5, 11]}
-        assert spec["environment_lock"] == str(lock)
-        assert spec["environment_lock_sha256"] == digest(lock)
-    assert base["overrides"] == {}
-    assert optimized["overrides"] == {"gsplat_packed": True, "gsplat_train_workers": 4}
-    assert base["candidate_id"] == "golden-kitchen-12-fast-vggt-v1-base-s42-7000"
-    assert optimized["candidate_id"] == "golden-kitchen-12-fast-vggt-v1-opt-s42-7000"
-    assert base["group"] == optimized["group"]
-    assert base["group"]["route"] == "fast-vggt-v1"
+    expected = []
+    for seed in (42, 43, 44):
+        expected += [
+            f"golden-kitchen-12-fast-vggt-v1-base-s{seed}-7000",
+            f"golden-kitchen-12-fast-vggt-v1-opt-s{seed}-7000",
+        ]
+    assert result["specs"] == [str(work / "specs" / "training-opt" / f"{name}.json") for name in expected]
+    for index, seed in enumerate((42, 43, 44)):
+        base = read_json(work / "specs" / "training-opt" / f"golden-kitchen-12-fast-vggt-v1-base-s{seed}-7000.json")
+        optimized = read_json(work / "specs" / "training-opt" / f"golden-kitchen-12-fast-vggt-v1-opt-s{seed}-7000.json")
+        for spec in (base, optimized):
+            assert spec["fast_geometry_backend"] == "vggt"
+            assert spec["profile"] == "fast"
+            assert spec["steps"] == 7000
+            assert spec["seed"] == seed
+            assert spec["size"] == 12
+            assert spec["frame_limit"] == 12
+            assert spec["allow_missing_validation"] is False
+            assert spec["retain_frozen_sources"] is True
+            assert spec["keep_artifacts"] is True
+            assert spec["selected_sources"] == [f"{position:03d}.png" for position in range(12)]
+            assert spec["validation"] == {"sources": [0, 5, 11]}
+            assert spec["environment_lock"] == str(lock)
+            assert spec["environment_lock_sha256"] == digest(lock)
+        assert base["overrides"] == {}
+        assert optimized["overrides"] == {"gsplat_packed": True, "gsplat_train_workers": 4}
+        assert base["candidate_id"] == expected[index * 2]
+        assert optimized["candidate_id"] == expected[index * 2 + 1]
+        assert base["group"] == optimized["group"]
+        assert base["group"]["route"] == "fast-vggt-v1"
+        assert base["group"]["seed"] == seed
+        assert base["group"]["stage"] == "training-opt"
 
-    baseline_config = trial_config(base)
-    optimized_config = trial_config(optimized)
-    assert baseline_config.gsplat_packed is False
-    assert baseline_config.gsplat_train_workers is None
-    assert optimized_config.gsplat_packed is True
-    assert optimized_config.gsplat_train_workers == 4
-    assert optimized_config.gsplat_steps == baseline_config.gsplat_steps == 7000
+        baseline_config = trial_config(base)
+        optimized_config = trial_config(optimized)
+        assert baseline_config.gsplat_packed is False
+        assert baseline_config.gsplat_train_workers is None
+        assert optimized_config.gsplat_packed is True
+        assert optimized_config.gsplat_train_workers == 4
+        assert optimized_config.gsplat_steps == baseline_config.gsplat_steps == 7000
 
     wave = read_json(work / "plans" / "training-opt" / "wave-01.json")
     opt_only = read_json(work / "plans" / "training-opt" / "wave-opt-only.json")
-    assert [entry["name"] for entry in wave] == [base["candidate_id"], optimized["candidate_id"]]
-    assert [entry["name"] for entry in opt_only] == [optimized["candidate_id"]]
+    assert [entry["name"] for entry in wave] == expected
+    assert [entry["name"] for entry in opt_only] == expected[1::2]
+    assert result["plans"] == [
+        str(work / "plans" / "training-opt" / "wave-01.json"),
+        str(work / "plans" / "training-opt" / "wave-opt-only.json"),
+    ]
     for entry in wave + opt_only:
         assert entry["profile"] == "fast"
         assert entry["repeat"] == 1
@@ -166,10 +177,9 @@ def make_rig(root: Path, timestamps: list[int], *, incomplete: int | None = None
     return root
 
 
-def make_a100_eth3d(tmp_path: Path, *, count: int = 21) -> Path:
+def make_a100_eth3d(tmp_path: Path, *, count: int = 21, scene: str = "delivery_area") -> Path:
     """Build an ETH3D-like rig where the last timestamp lacks camera 7."""
     eth3d = tmp_path / "eth3d"
-    scene = "delivery_area"
     stamps = [1_477_843_917_000_000_000 + index * 1_000_000_000 for index in range(count)]
     rig = make_rig(eth3d / "unpacked" / scene / "images", stamps, incomplete=count - 1)
     window = stamps[:20]
@@ -236,8 +246,12 @@ def test_a100_batch_rebuilds_the_eighty_subset_and_keeps_the_original_manifest(t
             "scenes": {"delivery_area": {"views": 80, "timestamps": 20, "validation": [0, 11, 22, 33, 44, 55, 66, 79]}},
         },
     )
-    builder.build(config, work)
+    result = builder.build(config, work)
 
+    # The batch also writes the six training-opt specs from the same frozen window.
+    assert [Path(path).name for path in result["specs"]] == [
+        f"delivery_area-80-fast-vggt-v1-{arm}-s{seed}-7000.json" for seed in (42, 43, 44) for arm in ("base", "opt")
+    ]
     inputs = work / "inputs" / "delivery_area"
     names = sorted(path.name for path in inputs.iterdir())
     assert len(names) == 80
@@ -275,6 +289,53 @@ def test_a100_batch_rebuilds_the_eighty_subset_and_keeps_the_original_manifest(t
 
     with pytest.raises(FileExistsError, match="Refusing to overwrite"):
         builder.build(config, work)
+
+
+def test_a100_training_pairs_exist_only_for_delivery_area(tmp_path):
+    work = make_work(tmp_path)
+    make_a100_eth3d(tmp_path)
+    make_a100_eth3d(tmp_path, scene="playground")
+    config = make_config(
+        tmp_path,
+        {
+            "device": "a100",
+            "source_commit": COMMIT,
+            "eth3d_root": str(tmp_path / "eth3d"),
+            "official": {"evaluator": str(tmp_path / "eth3d" / "evaluator")},
+            "scenes": {
+                "delivery_area": {"views": 80, "timestamps": 20, "validation": [0, 11, 22, 33, 44, 55, 66, 79]},
+                "playground": {"views": 80, "timestamps": 20, "validation": [0, 11, 22, 33, 44, 55, 66, 79]},
+            },
+        },
+    )
+    result = builder.build(config, work)
+
+    expected = []
+    for seed in (42, 43, 44):
+        expected += [
+            f"delivery_area-80-fast-vggt-v1-base-s{seed}-7000",
+            f"delivery_area-80-fast-vggt-v1-opt-s{seed}-7000",
+        ]
+    assert result["specs"] == [str(work / "specs" / "training-opt" / f"{name}.json") for name in expected]
+    assert not any("playground" in str(path) for path in result["specs"])
+    for index, seed in enumerate((42, 43, 44)):
+        base = read_json(work / "specs" / "training-opt" / f"delivery_area-80-fast-vggt-v1-base-s{seed}-7000.json")
+        optimized = read_json(work / "specs" / "training-opt" / f"delivery_area-80-fast-vggt-v1-opt-s{seed}-7000.json")
+        for spec in (base, optimized):
+            assert spec["seed"] == seed
+            assert spec["size"] == 80
+            assert spec["frame_limit"] == 80
+            assert spec["validation"] == {"sources": [0, 11, 22, 33, 44, 55, 66, 79]}
+            assert spec["official_assets"]["evaluator"] == str(tmp_path / "eth3d" / "evaluator")
+        assert base["overrides"] == {}
+        assert optimized["overrides"] == {"gsplat_packed": True, "gsplat_train_workers": 4}
+        assert optimized["candidate_id"] == expected[index * 2 + 1]
+        assert trial_config(optimized).gsplat_packed is True
+
+    wave = read_json(work / "plans" / "training-opt" / "wave-01.json")
+    opt_only = read_json(work / "plans" / "training-opt" / "wave-opt-only.json")
+    assert [entry["name"] for entry in wave] == expected
+    assert [entry["name"] for entry in opt_only] == expected[1::2]
 
 
 def test_a100_batch_rejects_a_short_rig_before_writing(tmp_path):

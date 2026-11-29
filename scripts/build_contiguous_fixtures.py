@@ -26,8 +26,8 @@ from scripts import dual_gpu_route_study as study  # noqa: E402
 RIG_CAMERAS = (4, 5, 6, 7)
 A100_VIEWS = 80
 A100_TIMESTAMPS = 20
-TRAINING_SCENE = "golden-kitchen"
-TRAINING_SEED = 42
+TRAINING_SCENES = {"4090": ("golden-kitchen",), "a100": ("delivery_area",)}
+TRAINING_SEEDS = (42, 43, 44)
 TRAINING_STEPS = 7_000
 TRAINING_OVERRIDES = {"gsplat_packed": True, "gsplat_train_workers": 4}
 COLMAP_OVERRIDES = {"colmap_mapper": "global"}
@@ -179,39 +179,45 @@ def merge_frozen(
     return payload
 
 
-def _training_specs(work_root: Path, fixtures: dict, lock: dict) -> tuple[list[Path], list[dict]]:
-    """Write the 4090 golden training-opt pair and its two waves."""
-    context = study.scene_context(fixtures, TRAINING_SCENE)
-    base = study.build_spec(
-        fixtures,
-        work_root,
-        "training-opt",
-        TRAINING_SCENE,
-        TRAINING_SEED,
-        study.ROUTE_VGGT,
-        TRAINING_STEPS,
-        context,
-        lock,
-    )
-    base["candidate_id"] = (
-        f"{TRAINING_SCENE}-{context['views']}-{study.ROUTE_VGGT}-base-s{TRAINING_SEED}-{TRAINING_STEPS}"
-    )
-    base["purpose"] = f"4090 {TRAINING_SCENE} fast-vggt-v1 training-opt baseline seed {TRAINING_SEED} 7000 steps"
-    optimized = json.loads(json.dumps(base))
-    optimized["candidate_id"] = (
-        f"{TRAINING_SCENE}-{context['views']}-{study.ROUTE_VGGT}-opt-s{TRAINING_SEED}-{TRAINING_STEPS}"
-    )
-    optimized["purpose"] = f"4090 {TRAINING_SCENE} fast-vggt-v1 training-opt packed seed {TRAINING_SEED} 7000 steps"
-    optimized["overrides"] = dict(TRAINING_OVERRIDES)
-    specs = []
-    entries = []
-    for spec in (base, optimized):
-        path = study.spec_path(work_root, "training-opt", spec["candidate_id"])
-        write_new_json(path, spec)
-        specs.append(path)
-        entries.append(study._trial_entry(path, spec))
+def _training_specs(work_root: Path, fixtures: dict, lock: dict, device: str) -> tuple[list[Path], list[dict]]:
+    """Write every per-seed training-opt baseline/optimized pair and its two waves."""
+    specs: list[Path] = []
+    entries: list[dict] = []
+    opt_entries: list[dict] = []
+    for scene in TRAINING_SCENES[device]:
+        if scene not in fixtures["scenes"]:
+            continue
+        context = study.scene_context(fixtures, scene)
+        for seed in TRAINING_SEEDS:
+            base = study.build_spec(
+                fixtures,
+                work_root,
+                "training-opt",
+                scene,
+                seed,
+                study.ROUTE_VGGT,
+                TRAINING_STEPS,
+                context,
+                lock,
+            )
+            base["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-base-s{seed}-{TRAINING_STEPS}"
+            base["purpose"] = f"{device} {scene} fast-vggt-v1 training-opt baseline seed {seed} {TRAINING_STEPS} steps"
+            optimized = json.loads(json.dumps(base))
+            optimized["candidate_id"] = f"{scene}-{context['views']}-{study.ROUTE_VGGT}-opt-s{seed}-{TRAINING_STEPS}"
+            optimized["purpose"] = (
+                f"{device} {scene} fast-vggt-v1 training-opt packed seed {seed} {TRAINING_STEPS} steps"
+            )
+            optimized["overrides"] = dict(TRAINING_OVERRIDES)
+            for spec, is_optimized in ((base, False), (optimized, True)):
+                path = study.spec_path(work_root, "training-opt", spec["candidate_id"])
+                write_new_json(path, spec)
+                specs.append(path)
+                entry = study._trial_entry(path, spec)
+                entries.append(entry)
+                if is_optimized:
+                    opt_entries.append(entry)
     write_new_json(work_root / "plans" / "training-opt" / "wave-01.json", entries)
-    write_new_json(work_root / "plans" / "training-opt" / "wave-opt-only.json", entries[-1:])
+    write_new_json(work_root / "plans" / "training-opt" / "wave-opt-only.json", opt_entries)
     return specs, [
         work_root / "plans" / "training-opt" / "wave-01.json",
         work_root / "plans" / "training-opt" / "wave-opt-only.json",
@@ -251,7 +257,7 @@ def build(config_path: Path, work_root: Path) -> dict:
     for target in targets:
         if target.exists():
             raise FileExistsError(f"Refusing to overwrite an existing batch path: {target}")
-    training = device == "4090" and TRAINING_SCENE in scenes
+    training = device in TRAINING_SCENES and any(scene in scenes for scene in TRAINING_SCENES[device])
     prepared = {}
     for scene in scenes:
         entry = scenes[scene]
@@ -308,7 +314,7 @@ def build(config_path: Path, work_root: Path) -> dict:
     specs: list[Path] = []
     plans: list[Path] = []
     if training:
-        specs, plans = _training_specs(work_root, fixtures, lock)
+        specs, plans = _training_specs(work_root, fixtures, lock, device)
     return {
         "work_root": str(work_root),
         "fixtures": str(fixtures_path),
