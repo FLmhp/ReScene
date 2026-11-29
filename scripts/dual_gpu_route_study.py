@@ -112,6 +112,11 @@ ALLOWED_FAILURE_REASONS = (
     "insufficient registered",
     "insufficient registration",
 )
+FROZEN_VIEWS_MISSING_MARKERS = (
+    # Raised by gsplat_runner when registered cameras omit a frozen validation source.
+    "validation sources are missing from registered images",
+    "frozen_views_missing",
+)
 OOM_MARKERS = ("out of memory", "cuda oom", "cuda_oom", "cublas_status_alloc_failed")
 TIMEOUT_MARKERS = ("deadline", "timed out", "timeout", "stage runtime bound")
 EXTERNAL_MARKERS = ("external gpu", "foreign gpu", "external pid")
@@ -1023,7 +1028,8 @@ def _tail(path: Path, limit: int = 65_536) -> str:
         return ""
 
 
-def _evidence_text(run: Path, resources: dict, failure: dict, validation: dict) -> str:
+def _record_text(run: Path, resources: dict, failure: dict, validation: dict) -> list[str]:
+    """Collect explicit failure records shared by every evidence view."""
     parts = [str(resources.get("abort_reason") or ""), str(resources.get("trial_failure") or "")]
     parts.extend(str(failure.get(key) or "") for key in ("reason", "detail"))
     parts.append(str(validation.get("reason") or ""))
@@ -1039,19 +1045,58 @@ def _evidence_text(run: Path, resources: dict, failure: dict, validation: dict) 
             parts.append(json.dumps(read_json(failure_path)))
         except (OSError, ValueError):
             parts.append(_tail(failure_path))
+    return parts
+
+
+def _stage_evidence(run: Path) -> list[tuple[str, str, str]]:
+    """Return each stage's name, status, and serialized record."""
+    evidence = []
     for path in sorted((run / "stages").glob("*.json")):
         try:
-            parts.append(json.dumps(read_json(path)))
+            document = read_json(path)
         except (OSError, ValueError):
-            parts.append(_tail(path))
+            evidence.append((path.stem, "", _tail(path)))
+            continue
+        evidence.append(
+            (path.stem, str(document.get("status") or "") if isinstance(document, dict) else "", json.dumps(document))
+        )
+    return evidence
+
+
+def _evidence_text(
+    run: Path,
+    resources: dict,
+    failure: dict,
+    validation: dict,
+    *,
+    exclude_successful_stages: bool = False,
+) -> str:
+    """Return lowercased evidence text, optionally excluding successful stages.
+
+    Successful stage logs can carry initialization warnings that did not fail
+    the stage. Excluding them keeps those warnings from being attributed to a
+    later terminal failure, while safety markers still scan the full text.
+    """
+    parts = _record_text(run, resources, failure, validation)
+    stages = _stage_evidence(run)
+    successful = {name for name, status, _ in stages if status == "success"} if exclude_successful_stages else set()
+    for name, _status, serialized in stages:
+        if name not in successful:
+            parts.append(serialized)
     for path in (run / "logs").glob("*.log"):
-        parts.append(_tail(path))
+        if path.stem.removesuffix("-retry") not in successful:
+            parts.append(_tail(path))
     return "\n".join(part for part in parts if part).lower()
 
 
 def classify_failure(run: Path, resources: dict, failure: dict, validation: dict) -> dict | None:
-    """Return a deterministic algorithm failure, or an execution failure marker."""
+    """Return a deterministic algorithm failure, or an execution failure marker.
+
+    Safety markers inspect all evidence, while algorithm attribution only uses
+    terminal failure records and stages that did not succeed.
+    """
     text = _evidence_text(run, resources, failure, validation)
+    terminal = _evidence_text(run, resources, failure, validation, exclude_successful_stages=True)
     abort = str(resources.get("abort_reason") or "").lower()
     reason = str(failure.get("reason") or "").lower()
     if any(marker in abort for marker in EXTERNAL_MARKERS):
@@ -1068,18 +1113,18 @@ def classify_failure(run: Path, resources: dict, failure: dict, validation: dict
         return {"kind": "execution", "reason": "timeout"}
     if any(marker in text for marker in RESOURCE_MARKERS):
         return {"kind": "execution", "reason": "execution_error"}
-    if reason == "frozen_views_missing" or "frozen_views_missing" in text:
+    if reason == "frozen_views_missing" or any(marker in terminal for marker in FROZEN_VIEWS_MISSING_MARKERS):
         return {"kind": "algorithm", "reason": "frozen_views_missing"}
     if resources.get("valid") is True and not failure and validation.get("valid") is not False:
         return None
-    if "empty_sparse" in text or "without sparse 3d points" in text:
+    if "empty_sparse" in terminal or "without sparse 3d points" in terminal:
         return {"kind": "algorithm", "reason": "empty_sparse"}
-    if "no reconstruction can be built with ba" in text:
+    if "no reconstruction can be built with ba" in terminal:
         return {"kind": "algorithm", "reason": "ba_failure"}
-    if any(marker in text for marker in NONFINITE_MARKERS):
+    if any(marker in terminal for marker in NONFINITE_MARKERS):
         return {"kind": "algorithm", "reason": "training_nonfinite"}
     for marker in ALLOWED_FAILURE_REASONS:
-        if marker in text:
+        if marker in terminal:
             return {"kind": "algorithm", "reason": marker.replace(" ", "_")}
     if resources.get("valid") is False:
         return {"kind": "execution", "reason": "unclassified"}

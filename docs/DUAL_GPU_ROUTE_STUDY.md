@@ -1,15 +1,17 @@
 # 双 GPU FAST 几何路线研究与生产切换
 
-规划基准 `2ad3125`，分支 `codex/dual-gpu-fast-colmap`。**本轮仅文档与分支代码，未运行 GPU 试次、官方评测或门禁；
-对生产 5090 只做过只读 SSH/GPU/进程检查，未变更生产、未提交任务；未部署客户端或改版本。** 生产身份未确认；
-未标“历史实测”的数字均非本轮观测。
+规划基准 `2ad3125`，分支 `codex/dual-gpu-fast-colmap`。本轮已完成两机 screen 实测（§6：批次源码固定为
+`59741a2`，共 8 个 100 步试次），但 **screen 门禁未通过：没有 7000 步、没有官方 F1、没有 confirm，也没有生产
+激活或真实 checkpoint 恢复**。生产 FAST 仍为 `fast-vggt-v1`；生产侧只做过只读检查，未变更配置/服务/数据，
+未提交任务。适配器 SPZ 缺陷已在独立提交 `b9e529f` 修复并验证，但不回写本批证据。§5 历史账本与本轮 screen 严格分开。
 
 ## 0. 证据分级
 
 | 标签 | 含义 |
 |---|---|
-| 历史实测 | 上一轮已落地产物（§5），本轮未重跑 |
-| 分支代码 | 已写入工作树、未在 GPU/生产上执行，不代表可用 |
+| 本轮 screen 实测 | 2026-11-29 批次 `dual-route-20261129T044651Z-59741a279fe0` 的真实 GPU 100 步试次（§6）；只证明覆盖/资源/失败，不是质量或晋级证据 |
+| 历史实测 | 上一轮已落地产物（§5），本轮未重跑，也不与本轮 screen 合并 |
+| 分支代码 | 已写入工作树并在 screen 批次中按冻结源码执行，但未投产，不代表可用 |
 | 连接观测 | SSH/网络层，仅证明可达性 |
 | 初步只读 | 现有资产的 CPU 对照；非新批次 pin、非 GPU 结果 |
 | 未运行 / blocked | 无产物；不得写成通过或用旧数据补数 |
@@ -19,11 +21,11 @@
 - 候选 `fast-colmap-sparse-v1`：FAST + `geometry_backend="colmap"`、`use_bundle_adjustment=True`；其余继承 FAST
   （80 帧、1600 px、7000 步、sparse 初始化、`SIMPLE_RADIAL`、独立内参、incremental mapper、dense/MVS/meshing 关闭）。
 - 对照 `fast-vggt-v1` 为现行默认；`balanced-vggt-reference-v1` 只在原 FAST 真实算法失败时作同机非劣性参考。
-- 入口（分支代码，未验证）：`config.py::fast_geometry_config(backend)`；实验规格顶层 `fast_geometry_backend`
+- 入口（分支代码；screen 批次已按冻结源码执行，未投产）：`config.py::fast_geometry_config(backend)`；实验规格顶层 `fast_geometry_backend`
   仅供 FAST 试次，旧规格哈希不变；`PROFILES` 与通用 `with_overrides` 不动。
 - 选 COLMAP 因其已在生产引擎路径，不引入新权重/环境；它尚未获胜，只有 §4 门禁能触发切换。
 
-## 2. 路由与恢复约束（分支代码，未运行）
+## 2. 路由与恢复约束（分支代码；仅 screen 试次，未投产）
 
 - 路由只读 Worker 环境 `RESCENE_FAST_GEOMETRY_ROLLOUT`：未设置/`vggt` → 旧路线；`colmap` → 全部 FAST；
   `canary:<uuid>[,…]` → 精确 job ID；非法/空值 `ValueError`，Worker 在领取租约前退出。API、用户输入、job JSON 不能决定路由。
@@ -31,6 +33,7 @@
   不符则拒绝复用，不覆盖归档、不拼接产物。已恢复路线优先于当前开关。
 - COLMAP 空点失败，不得进入 VGGT 的 empty-sparse 回退；生产降级不自动切回 VGGT，由切换事务回滚 Worker。
 - `benchmark.json`/`metrics.json` 在有键时记录 `geometry_route`，旧输出不新增空值。
+- 本轮 **未执行任何 checkpoint 恢复或候选 checkpoint 中断恢复**；§6 的 screen 失败不验证恢复、fencing 或生产路由。
 
 ## 3. 同机配对实验
 
@@ -46,6 +49,8 @@
 - 每波只输出一个 `plans/<stage>/wave-NN.json`，不覆盖；100 步只查覆盖/空点/OOM/导出，不按 PSNR 选路线；失败不重试。
 - 原 FAST 仅在真实算法失败（非 OOM/时限/外部 PID/归档或依赖错误）且候选 100 合格时，才补同机 BALANCED 100/7000。
 - 4090 不上 80 视图、不按 OOM 降为 8；A100 的 terrains/forest 留出集在确认阶段不得调参。
+- 执行状态见 §6：本轮两机只完成 screen 的 100 步 wave-01；候选 100 未过完整性，`plan` 返回
+  `no eligible trials`，故上表的 7000 步、BALANCED 参考与 confirm 均未发生。
 
 ## 4. 评测与门禁
 
@@ -157,7 +162,7 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
   depth=1.0 仅运行完整性、非质量证明；MV 100 的 view 6 在 4 px 后保留 0 点，attempt failed。
 - 4090 证据路径 `D/runs`、`D/queue/attempts`、`D/logs`；未与 A100 做同代码/同环境锁校准。
 
-### 5.6 本轮初步只读对照（A100 既有资产，非新批次 pin、非 GPU 试次）
+### 5.6 既有资产只读对照（2026-11-29，非新批次 pin、非 GPU 试次）
 
 主机 `locx.top`（`debian13`），runtime `/home/loch/rescene-stage-b979710/.venv/bin/python`
 （Python 3.11.17、numpy 2.4.6、pycolmap 4.2.1）；`src/rescene/evaluation.py` SHA-256
@@ -172,18 +177,137 @@ golden-kitchen 12 视图、7000 步、seed 42；MV 为 `filtered_mv_geometry`（
 - 这是 2026-11-29 对现有资产的初步核对，**不是**新批次已 pin 的 source/model/frozen SHA，不替代 §4 预检或 GPU 试次，
   也不改变 §5.1–§5.5 的历史分类。
 
-## 6. 本轮状态：初步预检与未运行项
+## 6. 本轮 screen 实测（2026-11-29；未确认、未部署）
 
-- 无新 GPU 试次、无官方评测、无 `screen`/`confirm` 门禁 JSON、无 fixture 或新环境锁、无批次目录。
-- 分支 PR CI 仅 4 个既有基线 Ruff-format 文件失败；未运行本地测试。
-- 生产侧只做只读 SSH/GPU/进程检查：未变更配置/服务/数据，未提交 golden 任务或使用生产 API/Worker/OSS/staging；
-  未部署客户端，`VERSION` 未改；生产身份未确认。
-- 连接/只读观测：A100 (`locx.top`) → hostname `debian13`、A100-PCIE-40GB 40960 MiB、`/home/loch/rescene-data` 余 88G、
-  `nvidia-smi` 无 compute 行、历史 `.gpu.lock` inode 665093；5090 → `autodl-container-a98141bf32-4768cb53`、RTX 5090 32607 MiB、无 compute 行；
-  研究别名 `xwj` SSH 在认证前显式关闭，设备身份未确认。
-- 上述仅说明连接与可见状态；不证明 GPU 锁可用、环境身份、Worker/生产身份、staging、队列或试次就绪；相关步骤仍未运行。
+本节只记录本轮真实 GPU 观测，与 §5 历史账本严格分开，也不改写 §5 的分类。批次
+`dual-route-20261129T044651Z-59741a279fe0`；两机使用同一完整源码提交
+`59741a279fe0252651d8cad574af6f1c37b1af43`（source tree
+`46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28`，archive `e3d4a20c…04aa`）
+的 `git archive`，各自独立目录与原 runtime。**只执行了 screen 的 wave-01（每机 4×100 步，共 8 臂）；
+没有 7000 步、没有官方 ETH3D F1、没有 confirm、没有生产激活、没有真实 checkpoint 恢复。**
+100 步只用于覆盖/空点/注册/资源和导出检查，不能按 PSNR 选路线，也不能当质量结论。
+
+### 6.1 环境与启动
+
+- A100 `locx.top`：根 `/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0`；environment-lock
+  `a1df68c6…77ba`、fixtures `e744381c…1ff6`、wave-01 `957aee96…8e30`、评测器 `00655940…be44f`；
+  启动空闲 93.5 GiB；复用历史 `.gpu.lock` inode 665093。主机时钟比控制端慢 32.1 s，报告本地
+  `05:15:38` 折算为 **`2026-11-29T05:16:10Z` UTC**；结束后锁释放、无 compute PID。
+- 4090 `rescene-4090`：根 `/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0`；environment-lock
+  `fb5aee5a…691d`、fixtures `fac413d3…`、wave-01 `546116f5…575a`；启动 `2026-11-29T05:11:35Z`、
+  supervisor 结束 `05:16:19Z`（UTC；主机本地为 UTC+8，preflight 文件 `12:51` 本地 = `04:51` UTC）；
+  50.6 GiB → 50.3 GiB 空闲；复用既有 `.gpu.lock` inode 9096532694。结束无残留
+  supervisor/trial/colmap 进程、GPU 0 MiB、锁 probe free。
+- 两机均用固定 `--deadline-epoch 1796036910`（`start+30h`），截止未重置；A100 明确未调整系统时钟。
+- 预检：A100 4/4 规格重新 `--preflight`，输出与准备阶段逐字节相同；80 源、train 72 / val 8，验证 ID 与冻结集合一致，
+  两臂完整 `selection` 相等。4090 4/4 `--preflight` exit 0、stderr 为空；golden 验证源 `00/08/24`、
+  playground `cam04/cam05`，源 ID 与历史 `photometric_selection.json` 一致，图像映射
+  `000000..000011.jpg`，两臂 `selection` 逐字节相同。两机均未按后端挑图，未使用客户数据。
+
+### 6.2 8 个 100 步试次
+
+| 设备 | 试次（scene / route / seed / steps） | wall (s) | 采样峰值 (MiB) | 实际结果 |
+|---|---|---:|---:|---|
+| A100 | delivery_area / `fast-vggt-v1` / 42 / 100 | 143.5 | 36538 | `trial_validation.valid=false`；degradation `{empty_sparse}` 后回退 COLMAP；训练/导出完成但按降级拒绝 |
+| A100 | delivery_area / `fast-colmap-sparse-v1` / 42 / 100 | 85.5 | 862 | geometry stage 成功；注册 43/80；训练 proximal `ValueError: Selected validation sources are missing from registered images` |
+| A100 | playground / `fast-vggt-v1` / 42 / 100 | 252.8 | 36456 | degradation `{empty_sparse, ba_failed, colmap_sparse}`；注册 40/80；训练同一 ValueError |
+| A100 | playground / `fast-colmap-sparse-v1` / 42 / 100 | 96.6 | 874 | geometry stage 成功；注册 41/80；训练同一 ValueError |
+| 4090 | golden-kitchen / `fast-vggt-v1` / 42 / 100 | 181.5 | 15400 | `trial_validation.valid=true`；唯一有效 100 步对照，但不是 gate 通过 |
+| 4090 | golden-kitchen / `fast-colmap-sparse-v1` / 42 / 100 | 9.7 | 388 | geometry stage 成功（1.36 s），模型 5/12；训练同一 ValueError；gate 标签 `no_good_initial_image_pair` 为日志分类，见 §6.3 |
+| 4090 | playground / `fast-vggt-v1` / 42 / 100 | 71.9 | 15400 | `{empty_sparse}` 降级，`trial_validation` invalid |
+| 4090 | playground / `fast-colmap-sparse-v1` / 42 / 100 | 11.2 | 388 | geometry stage 成功（3.433 s），模型 4/12；训练同一 ValueError；gate 标签同上 |
+
+- wall 取 resources/summary 的 `wall_seconds`；采样峰值为 supervisor 进程树 `nvidia-smi` 采样，不是训练器自报。
+  4090 VGGT 训练器另自报 `220.5 MB` / `146.2 MB`，与采样 MiB 的单位/对象不同，未合并取大，本表只列采样值。
+- A100 四臂全部 `valid=false`，supervisor exit 1，资源/阶段/plan-status 保留；36.5 GiB 接近 37 GiB 上限但
+  未判 OOM，失败原因是覆盖或降级。4090 两候选 `returncode=1`、`valid=false`，无重试、无降级。
+- golden VGGT 的 `valid=true` 只说明 100 步能跑通并产出指标；12 视图不适用 80 图官方真值，也不是质量/晋级证据。
+
+### 6.3 失败分层：proximal 错误、gate 标签、部分几何成功
+
+1. **直接失败（observed）**：4090 两候选在训练阶段由 gsplat `registered_split` 抛出
+   `ValueError: Selected validation sources are missing from registered images`；`logs/training.log` 解析到
+   golden 5 图/5 相机、playground 4 图/4 相机，并伴随非 PINHOLE 畸变警告。A100 两候选的 proximal 错误相同，
+   注册数为 43/80 与 41/80。
+2. **gate 标签不是 proximal 异常**：4090 `route-gate-screen.json` 的 `no_good_initial_image_pair` 来自
+   `scripts/dual_gpu_route_study.py` 对 `logs/*.log` 尾部的日志扫描，是允许失败原因的子串匹配；同时
+   `stages/geometry.json` 明确 `status=success`、backend=colmap。**不得把该标签写成 COLMAP 抛出的错误，
+   也不得把 geometry `success` 写成通过。** A100 gate 的 `candidate_100:algorithm_failure` 同样是门禁分类，
+   其 proximal 证据仍是训练 ValueError。
+3. **可能贡献，未证明为唯一原因**：4090 golden/playground 各有 66 个 exhaustive 对，分别 16、22 对存活；
+   gate 报 14、21 对达到 ≥20 verified inliers。COLMAP 使用逐图 `SIMPLE_RADIAL`（golden f≈934.80 px）、
+   无 pose prior；playground 不同分辨率混合焦距、初始对 `#10/#12`、Cholesky 线性求解失败、最终 BA
+   `NO_CONVERGENCE`；`colmap_runner` 的 largest-model 选择不检查冻结验证覆盖。这些是候选原因，不是已证实的
+   单一根因；二进制 sparse 未解析，**具体哪些源 ID 被注册仍属推断**。
+4. 已观察到、足以判失败的事实是：冻结验证图未全部进入训练注册集合，而本批 `allow_missing_validation=false`。
+   因此即使把 gate 标签改成更准确的措辞，候选 100 仍不满足完整性。
+
+### 6.4 Gate 结果与后续准入
+
+- A100 `route-gate-screen.json`（SHA `b57efde966ce9775984a61ee368987953bed4ccd45f58dd587f73ab61f70bd17`）：
+  `passed=false`；两个 cell 均为 `candidate_100:algorithm_failure` + `reference_unavailable`，无恢复案例。
+- 4090 `route-gate-screen.json`（SHA `5d90ffa0b93f271922e4433bc3e14d5f62ac61dc2a9e68232dbbd7cd34ed17b7`）：
+  `passed=false`，`recovery_observed=false`；failures 为两场景的 `candidate_100:algorithm_failure`、
+  `reference_unavailable`，以及 `golden-kitchen-s42:fast-vggt-v1-100:splat_points_mismatch`（后者是 §6.5 的误报）。
+- 两机 `--action plan` 均返回 `{"plan": null, "reason": "no eligible trials"}`（exit 2）；仅有
+  `plans/screen/wave-01.json`，没有 wave-02、没有 7k、没有 BALANCED 参考、没有 confirm。
+- `reference_unavailable` 表示没有可用的同机健康参考，不是通过，也不能拿另一台设备补数。没有“旧 FAST 真实失败、
+  候选通过”的格；本批无恢复案例、无官方评测对象，候选不晋级，生产 FAST 保持 `fast-vggt-v1`。
+
+### 6.5 SPZ 路径遮蔽缺陷（与覆盖失败独立）
+
+- 批次源码 `59741a2` 的 `scripts/dual_gpu_route_study.py::_splat_failures` 先令
+  `spz = run / "scene.spz"`，随后 `import spz` 把同名局部变量重绑定为模块，`load_spz` 收到模块而返回 0 点，
+  于是所有试次被误报 `splat_points_mismatch`。A100 用冻结函数直接复现：同一真实产物
+  `reload=False → []`，`reload=True → ['splat_points_mismatch']`；独立直接重载 PLY/SPZ 均为 25157 点。
+  4090 直接重载 golden `100000/100000`、playground `2287/2287`；golden VGGT 的 trial 级失败项只有该误报
+  （场景仍有 `reference_unavailable`，不是 trial 通过）；A100 顶层 gate 未列该项，但仍用同一冻结函数复现了误报。
+- 修复提交为 `b9e529f18bf717e479a68f89d150c91e8cc94e7a`，**独立于批次源码 `59741a2`**：把路径变量改为
+  `spz_path`，测试改为校验传入路径并解析真实最小 PLY/SPZ，另加真实点数不一致的拒绝用例；
+  `tests/test_dual_gpu_route_study.py` 19 项通过，CI 绿。只修路径与测试装置，不改门限或门禁逻辑。
+- 本批 fixtures/产物不可变，源码身份仍固定在 `59741a2`，未用 `b9e529f` 重跑；`route-gate-screen.json` 不变，
+  **修复只消除误报，不能把本批改写成通过，也不替代真实覆盖失败证据**。本节缺陷与 §6.3 的 proximal
+  训练错误是两件独立的事。
+
+### 6.6 4090 runtime 口径 caveat
+
+- 默认导入（试次子进程、`colmap_runner`、metrics/evaluation）= site-packages `pycolmap` 4.2.1
+  （dist `pycolmap-cuda12==4.2.1`）。VGGT 控制路径在 import 前把 `.compat/pycolmap310` 置顶，为 3.10.0，
+  `.so` SHA `eb59bc7f…`；只有 `vggt_command` 传 `--pycolmap-dir`。这是既有双代码路径，不是批次中途换环境。
+- 本批 `environment-lock.json`（`fb5aee5a…691d`）不含包版本；四个 trial 的 `environment.json`
+  同为 `e9df1d49…`，也无 pycolmap 字段；`host-preflight.json`（`d2358101…`）把 `pycolmap_compat`
+  写成 `"4.2.1"`，而 `pycolmap_compat_sha256=eb59bc7f…` 指向 3.10.0 的 `.so`，字段标签混用。
+  历史运行时锁 `5c382fedeb4c2751942c2bc32e91524be4701709ea7a19d6b51c38bc0bc49343` 同时记录
+  `pycolmap-cuda12==4.2.1` 与 `compat_packages={"pycolmap":"3.10.0"}`；`runtime-packages.json`
+  （`958b10f6…`）145/145 一致、无 `only_current`/`only_historical`。
+- 结论：**pycolmap 身份不能只从本批锁钉死**，需结合历史锁与 preflight 清单；这是报告口径/锁字段缺口，
+  不是已观测的环境变化。该 caveat 不把任何失败改判为通过，也不把 golden 100 步对照升级为质量证据。
+- 全节不把 `geometry status=success`、SPZ 修复、pycolmap 口径澄清或 golden 100 步对照中的任何一项写成
+  gate 通过或生产晋级；失败分类以 §6.2–§6.4 的原始记录为准。
+
+### 6.7 与 §5 的边界及未运行项
+
+- §5（`a100-large-v1` 与 4090 7000 配对）原样保留，本轮未重跑其中任何格；§6 的 8 臂不并入 §5.1–§5.5，
+  §5.6 的 CPU 只读对照也不作为本批 pin。
+- 未运行：7000 步、confirm 的 seed 43/44、terrains/forest 留出、BALANCED 参考、官方 ETH3D 2 cm F1、
+  新批次 Sim(3)/引用映射正对照、checkpoint 恢复（含候选几何 checkpoint 中断恢复）、staging、生产 pilot
+  与全局切换。VGGT 仍为生产默认。
+- 生产侧只做只读检查：未变更配置/服务/数据，未提交任务，未使用生产 API/Worker/OSS/staging，未部署客户端，
+  `VERSION` 未改；生产身份与现网版本未在本轮重新确认。
+- 证据（均保留）：A100 `$WORK/route-gate-screen.json`、`$WORK/evidence/wave-01-causes.json`
+  （`8dd8c838…78dda`）、`$WORK/evidence/direct-splat-reload-delivery_area-80-fast-vggt-v1-s42-100.json`
+  （`2630b955…95b1e`）、`$WORK/evidence/gate-defect-splat-shadow.json`（`8e47228d…a1e26`）、
+  `$WORK/logs/screen-wave-01-supervisor.log`、`screen-gate.log`、`screen-plan-after-wave-01.log`；
+  4090 `$WORK/route-gate-screen.json`、`$WORK/resources/*.json`、
+  `$WORK/runs/*/{stages,logs,metrics.json,trial_failure.json,degradation.json}`、
+  `$WORK/logs/screen-wave-01.log`、`screen-wave-01-summary.json`（`8a9f4c7d…`）、`$WORK/preflight/recheck/*`。
+  `WORK` 分别为 `/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0` 与
+  `/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0`。
 
 ## 7. 生产激活前置条件（未执行）
+
+**当前状态（2026-11-29）：未满足，未激活。** §6 两机 screen 均 `passed=false`；无 7000 步、无官方 F1、
+无 confirm、无真实恢复案例；候选不晋级，生产 FAST 继续 `fast-vggt-v1`。以下 1–7 均未执行。
 
 1. §4 两阶段门禁在 A100 与 4090 通过，且至少一格旧 FAST 真实失败、候选通过；精确提交过 `check.yml` 与审阅。
 2. 只部署 Worker：不发客户端、不改 `VERSION`、API/Web/Compose、Caddy、schema 或 OSS 策略；提交与镜像/运行身份分开记录。

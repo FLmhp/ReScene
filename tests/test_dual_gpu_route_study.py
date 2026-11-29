@@ -920,3 +920,152 @@ def test_environment_lock_change_blocks_the_next_wave(tmp_path):
     write_json(lock_path, changed)
     with pytest.raises(ValueError, match="Environment lock changed"):
         study.plan(loaded, work, "screen")
+
+
+def write_classifier_trial(
+    tmp_path: Path,
+    *,
+    geometry_status: str,
+    geometry_log: str,
+    geometry_error: str | None = None,
+    training_status: str | None = "failed",
+    training_log: str = "",
+    abort_reason: str | None = None,
+) -> tuple[Path, dict, dict, dict]:
+    """Write the minimal run evidence consumed by classify_failure."""
+    run = tmp_path / "run"
+    geometry = {"status": geometry_status, "backend": "colmap"}
+    if geometry_error is not None:
+        geometry["error"] = geometry_error
+    write_json(run / "stages" / "geometry.json", geometry)
+    (run / "logs").mkdir(parents=True, exist_ok=True)
+    (run / "logs" / "geometry.log").write_text(geometry_log, encoding="utf-8")
+    if training_status is not None:
+        write_json(
+            run / "stages" / "training.json",
+            {"status": training_status, "error": "BackendError(1): training failed"},
+        )
+    if training_log:
+        (run / "logs" / "training.log").write_text(training_log, encoding="utf-8")
+    write_json(run / "trial_failure.json", {"reason": "algorithm", "detail": "BackendError(1): training failed"})
+    resources = {"valid": False, "abort_reason": abort_reason, "trial_failure": "algorithm"}
+    failure = {"reason": "algorithm", "detail": "BackendError(1): training failed"}
+    return run, resources, failure, {"valid": False}
+
+
+def test_classify_prefers_explicit_missing_validation_over_successful_geometry_warning(tmp_path):
+    run, resources, failure, validation = write_classifier_trial(
+        tmp_path,
+        geometry_status="success",
+        geometry_log="[COLMAP] No good initial image pair\n[COLMAP] bad initial pair\n",
+        training_log=(
+            "Traceback (most recent call last):\n"
+            "ValueError: Selected validation sources are missing from registered images\n"
+        ),
+    )
+    assert study.classify_failure(run, resources, failure, validation) == {
+        "kind": "algorithm",
+        "reason": "frozen_views_missing",
+    }
+
+
+def test_classify_keeps_a_genuine_geometry_initial_pair_failure(tmp_path):
+    run, resources, failure, validation = write_classifier_trial(
+        tmp_path,
+        geometry_status="failed",
+        geometry_log="[COLMAP] No good initial image pair\n[COLMAP] bad initial pair\n",
+        geometry_error="No good initial image pair",
+        training_status=None,
+    )
+    assert study.classify_failure(run, resources, failure, validation) == {
+        "kind": "algorithm",
+        "reason": "no_good_initial_image_pair",
+    }
+
+
+def test_classify_oom_precedes_missing_validation_attribution(tmp_path):
+    run, resources, failure, validation = write_classifier_trial(
+        tmp_path,
+        geometry_status="success",
+        geometry_log="[COLMAP] No good initial image pair\n",
+        training_log=(
+            "torch.OutOfMemoryError: CUDA out of memory\n"
+            "ValueError: Selected validation sources are missing from registered images\n"
+        ),
+        abort_reason="CUDA out of memory",
+    )
+    assert study.classify_failure(run, resources, failure, validation) == {
+        "kind": "execution",
+        "reason": "oom",
+    }
+
+
+def test_classify_does_not_attribute_successful_geometry_warning_to_unknown_failure(tmp_path):
+    run, resources, failure, validation = write_classifier_trial(
+        tmp_path,
+        geometry_status="success",
+        geometry_log="[COLMAP] No good initial image pair\n",
+        training_log="RuntimeError: unexpected trainer state\n",
+    )
+    assert study.classify_failure(run, resources, failure, validation) == {
+        "kind": "execution",
+        "reason": "unclassified",
+    }
+
+
+def mark_training_failure(work: Path, run: Path, message: str, *, abort_reason: str | None = None) -> None:
+    """Turn a healthy trial run into a terminal training failure."""
+    write_json(run / "stages" / "training.json", {"status": "failed", "error": "BackendError(1): training failed"})
+    (run / "logs").mkdir(exist_ok=True)
+    (run / "logs" / "geometry.log").write_text("[COLMAP] No good initial image pair\n", encoding="utf-8")
+    (run / "logs" / "training.log").write_text(message, encoding="utf-8")
+    write_json(run / "trial_failure.json", {"reason": "algorithm", "detail": "BackendError(1): training failed"})
+    resource_path = work / "resources" / f"{run.name}.json"
+    resources = read_json(resource_path)
+    resources["valid"] = False
+    resources["abort_reason"] = abort_reason
+    resources["trial_failure"] = None if abort_reason else "algorithm"
+    write_json(resource_path, resources)
+    write_json(run / "trial_validation.json", {"valid": False, "reason": "BackendError(1): training failed"})
+
+
+def test_plan_uses_balanced_for_terminal_missing_validation_failure(tmp_path):
+    fixtures, fixture_path = make_4090_fixtures(tmp_path)
+    work = make_work(tmp_path)
+    loaded = study.load_fixtures(fixture_path, work)
+    first = study.plan(loaded, work, "screen")
+    for entry in read_json(Path(first["plan"])):
+        run = write_trial(work, loaded, spec_for(work, "screen", entry["name"]))
+        if "fast-vggt-v1" in entry["name"]:
+            mark_training_failure(
+                work,
+                run,
+                "ValueError: Selected validation sources are missing from registered images\n",
+            )
+    write_status(work, Path(first["plan"]))
+    second = study.plan(loaded, work, "screen")
+    assert second["wave"] == 2
+    assert [entry["name"] for entry in read_json(Path(second["plan"]))] == [
+        "golden-kitchen-12-balanced-vggt-reference-v1-s42-100",
+        "playground-12-balanced-vggt-reference-v1-s42-100",
+    ]
+
+
+def test_plan_does_not_use_balanced_after_oom_missing_validation_failure(tmp_path):
+    fixtures, fixture_path = make_4090_fixtures(tmp_path)
+    work = make_work(tmp_path)
+    loaded = study.load_fixtures(fixture_path, work)
+    first = study.plan(loaded, work, "screen")
+    for entry in read_json(Path(first["plan"])):
+        run = write_trial(work, loaded, spec_for(work, "screen", entry["name"]))
+        if "fast-vggt-v1" in entry["name"]:
+            mark_training_failure(
+                work,
+                run,
+                "ValueError: Selected validation sources are missing from registered images\n",
+                abort_reason="CUDA out of memory",
+            )
+    write_status(work, Path(first["plan"]))
+    second = study.plan(loaded, work, "screen")
+    assert second["plan"] is None
+    assert second["trials"] == []
