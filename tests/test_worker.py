@@ -33,6 +33,7 @@ from rescene_worker.main import (
     run_forever,
     safe_cleanup,
     stage_progress,
+    validate_asset,
 )
 
 
@@ -256,6 +257,32 @@ def test_download_checks_bytes_and_preserves_duplicate_basenames(tmp_path, monke
     assets[0]["sha256"] = hashlib.sha256(bytes(len(content))).hexdigest()
     with pytest.raises(InvalidInput, match="integrity"):
         download_inputs(bucket, assets, inputs, (Event(), Event()))
+
+
+def test_mpo_input_is_accepted_as_jpeg(tmp_path):
+    path = tmp_path / "000000.jpg"
+    first = Image.new("RGB", (16, 16), "red")
+    second = Image.new("RGB", (16, 16), "blue")
+    first.save(path, format="MPO", save_all=True, append_images=[second])
+    with Image.open(path) as image:
+        assert image.format == "MPO"
+        assert image.n_frames == 2
+
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert validate_asset(path, path.stat().st_size, digest) == path
+    assert path.name == "000000.jpg"
+
+
+def test_malformed_mpo_is_reported_as_invalid_input(tmp_path, monkeypatch):
+    path = tmp_path / "000000.jpg"
+    path.write_bytes(b"\xff\xd8\xff\xe2")
+
+    def malformed(*_args, **_kwargs):
+        raise ValueError("malformed MPF")
+
+    monkeypatch.setattr("rescene_worker.main.Image.open", malformed)
+    with pytest.raises(InvalidInput, match="Cannot decode asset"):
+        validate_asset(path, path.stat().st_size, None)
 
 
 def test_safe_cleanup_rejects_work_root(tmp_path):

@@ -503,7 +503,9 @@ def validate_asset(path: Path, size: int, sha256: str | None) -> Path:
         if path.suffix in IMAGE_SUFFIXES:
             with Image.open(path) as image:
                 expected = "PNG" if path.suffix == ".png" else "JPEG"
-                actual = image.format
+                # Camera and HDR output often wraps the JPEG bitstream in an MPO container.
+                # Preprocessing re-encodes the first frame, so the container itself is fine.
+                actual = "JPEG" if image.format == "MPO" else image.format
                 if actual not in {"PNG", "JPEG"} or image.width * image.height > 64_000_000:
                     raise InvalidInput(f"Unexpected image format or dimensions: {path.name}")
                 image.load()
@@ -533,7 +535,7 @@ def validate_asset(path: Path, size: int, sha256: str | None) -> Path:
             )
             if not any(line and not line.startswith(b"#") for line in result.stdout.splitlines()):
                 raise InvalidInput(f"No decodable video frame: {path.name}")
-    except (OSError, Image.DecompressionBombError, subprocess.SubprocessError) as error:
+    except (OSError, ValueError, Image.DecompressionBombError, subprocess.SubprocessError) as error:
         raise InvalidInput(f"Cannot decode asset: {path.name}") from error
     return path
 
