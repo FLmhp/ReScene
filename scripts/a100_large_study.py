@@ -85,7 +85,7 @@ SSIM_LIMIT = 0.01
 LPIPS_LIMIT = 0.01
 REGISTRATION_LIMIT = 0.01
 F1_LIMIT = 0.005
-GPU_LIMIT_MIB = 37 * 1024
+GPU_LIMIT_MIB = 37 * 1024  # whole-trial process-tree peak, in MiB
 
 
 def root() -> Path:
@@ -153,7 +153,11 @@ def write_environment_lock() -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8")
     digest = sha256_file(path)
-    print(json.dumps({"environment_lock": str(path), "sha256": digest, "source_tree_sha256": payload["source_tree_sha256"]}))
+    print(
+        json.dumps(
+            {"environment_lock": str(path), "sha256": digest, "source_tree_sha256": payload["source_tree_sha256"]}
+        )
+    )
 
 
 def subset_manifest(scene: str, size: int) -> dict:
@@ -432,7 +436,12 @@ def preflight(plans: list[Path]) -> None:
     failures = []
     for plan_path in plans:
         for trial in read_json_dict(plan_path):
-            command = [sys.executable, str(root() / "scripts" / "route_experiments_v3.py"), trial["spec"], "--preflight"]
+            command = [
+                sys.executable,
+                str(root() / "scripts" / "route_experiments_v3.py"),
+                trial["spec"],
+                "--preflight",
+            ]
             completed = subprocess.run(command, cwd=root(), capture_output=True, text=True, check=False)
             status = "ok" if completed.returncode == 0 else "failed"
             print(json.dumps({"spec": Path(trial["spec"]).name, "status": status}))
@@ -568,21 +577,58 @@ def metric(record: dict, key: str):
     return float(value)
 
 
+def _positive_mib(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if value > 0 else None
+
+
+def resource_peak_mib(record: dict):
+    """Whole-trial process-tree peak recorded by the supervisor, in MiB."""
+    resources = record.get("resources")
+    if not isinstance(resources, dict):
+        return None
+    peaks = [_positive_mib(resources.get("peak_owned_gpu_mib_sampled"))]
+    phases = resources.get("phase_gpu")
+    if isinstance(phases, dict):
+        for phase in phases.values():
+            if isinstance(phase, dict):
+                peaks.append(_positive_mib(phase.get("peak_owned_mib")))
+    measured = [peak for peak in peaks if peak is not None]
+    return max(measured) if measured else None
+
+
 def peak_mib(record: dict):
-    """Per-process peak from the trainer; the supervisor sampler reports device-wide usage."""
-    value = metric(record, "peak_vram_mb")
-    if value is not None:
-        return round(value)
-    resources = record.get("resources") or {}
-    peak = resources.get("peak_owned_gpu_mib_sampled")
-    return peak if isinstance(peak, int) and peak > 0 else None
+    """Whole-trial process-tree peak in MiB, covering geometry and training.
+
+    The supervisor's ``peak_owned_gpu_mib_sampled`` (or the maximum phase
+    peak when that scalar is absent) is the only evidence that the whole
+    trial stayed under the limit: it samples the trial's owned process tree,
+    including VGGT during geometry. ``peak_vram_mb`` covers only the gsplat
+    trainer, so it may raise the recorded peak but may never substitute for
+    a missing supervisor record.
+    """
+    measured = resource_peak_mib(record)
+    if measured is None:
+        return None
+    trainer = metric(record, "peak_vram_mb")
+    if trainer is not None:
+        measured = max(measured, trainer)
+    return round(measured)
 
 
 def geometry_peak_mib(record: dict):
-    resources = record.get("resources") or {}
-    phase = (resources.get("phase_gpu") or {}).get("geometry") or {}
-    peak = phase.get("peak_owned_mib")
-    return peak if isinstance(peak, int) and peak > 0 else None
+    resources = record.get("resources")
+    if not isinstance(resources, dict):
+        return None
+    phases = resources.get("phase_gpu")
+    if not isinstance(phases, dict):
+        return None
+    phase = phases.get("geometry")
+    if not isinstance(phase, dict):
+        return None
+    peak = _positive_mib(phase.get("peak_owned_mib"))
+    return round(peak) if peak is not None else None
 
 
 def phase_seconds(record: dict, key: str):
@@ -592,7 +638,12 @@ def phase_seconds(record: dict, key: str):
 
 
 def gate(route: str, base: dict, candidate: dict) -> dict:
-    """Compare a candidate with its baseline and report every failed gate."""
+    """Compare a candidate with its baseline and report every failed gate.
+
+    The 37 GiB memory gate uses the supervisor's whole-trial process-tree peak,
+    not the gsplat trainer-only ``peak_vram_mb``; a missing supervisor peak
+    fails closed.
+    """
     settings = CANDIDATES[route]
     failures: list[str] = []
     if (candidate.get("validation") or {}).get("valid") is not True:
@@ -609,11 +660,15 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
     if base_rate is None or candidate_rate is None or candidate_rate < base_rate - REGISTRATION_LIMIT - 1e-10:
         failures.append("registration")
     peak = peak_mib(candidate)
-    if peak is None or peak > GPU_LIMIT_MIB:
+    if peak is None:
+        failures.append("gpu_headroom_missing")
+    elif peak > GPU_LIMIT_MIB:
         failures.append("gpu_headroom")
     base_seconds, candidate_seconds = metric(base, "total_seconds"), metric(candidate, "total_seconds")
-    ratio = 1.0 if (base_seconds, candidate_seconds) == (None, None) else (
-        candidate_seconds / base_seconds if base_seconds else None
+    ratio = (
+        1.0
+        if (base_seconds, candidate_seconds) == (None, None)
+        else (candidate_seconds / base_seconds if base_seconds else None)
     )
     if ratio is None:
         failures.append("total_seconds_missing")
@@ -627,8 +682,9 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
         ):
             failures.append("total_seconds")
     if "mapping_ratio" in settings:
-        base_mapping, candidate_mapping = phase_seconds(base, "mapping_seconds"), phase_seconds(
-            candidate, "mapping_seconds"
+        base_mapping, candidate_mapping = (
+            phase_seconds(base, "mapping_seconds"),
+            phase_seconds(candidate, "mapping_seconds"),
         )
         if base_mapping is None or candidate_mapping is None:
             failures.append("mapping_seconds_missing")
@@ -645,9 +701,9 @@ def gate(route: str, base: dict, candidate: dict) -> dict:
         "passed": not failures,
         "failures": failures,
         "notes": notes,
-        "psnr_delta": None if metric(candidate, "psnr") is None or metric(base, "psnr") is None else round(
-            metric(candidate, "psnr") - metric(base, "psnr"), 4
-        ),
+        "psnr_delta": None
+        if metric(candidate, "psnr") is None or metric(base, "psnr") is None
+        else round(metric(candidate, "psnr") - metric(base, "psnr"), 4),
         "total_seconds_ratio": None if ratio is None else round(ratio, 4),
     }
 
@@ -731,7 +787,7 @@ def render_markdown(summary: dict) -> str:
     if summary.get("environment_lock"):
         lines += [f"Environment lock SHA-256: `{summary['environment_lock']['sha256']}`", ""]
     lines += [
-        "| run | valid | PSNR | SSIM | LPIPS | registered | val registered | total s | mapping s | peak MiB | F1 |",
+        "| run | valid | PSNR | SSIM | LPIPS | registered | val registered | total s | mapping s | trial peak MiB | F1 |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for row in summary["runs"]:

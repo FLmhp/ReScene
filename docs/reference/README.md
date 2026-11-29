@@ -6,6 +6,8 @@
 | `technical-design-2026.docx` | 详细技术解读与实现方案，含系统架构、算法路线与部署设计 |
 | [中期报告更新版](midterm-report-2026-updated.docx) | 附 ReScene 标志、四端交付进度和 5090 验收摘要 |
 | [技术设计更新版](technical-design-2026-updated.docx) | 附当前系统边界、发布门槛和后续实验 |
+| `midterm-report-2026.pptx` | 中期报告答辩幻灯片草稿（项目目标、数据源与实验口径） |
+| `course-design-outline.docx` | 课程设计报告参考提纲：报告分节与每节应写内容 |
 
 更新版保留原报告正文，附录记录 2026-11-20 截止状态。后续进度见 [README](../../README.md) 和 [项目说明](../项目说明.md)。
 

@@ -1,0 +1,9 @@
+{
+  "duration_seconds": 6.927,
+  "error": "BackendError: command failed (1); see /root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/runs/playground-12-fast-colmap-global-v1-s42-100/logs/training.log",
+  "finished_at": "2026-11-29T05:44:36.155025+00:00",
+  "stage": "training",
+  "started_at": "2026-11-29T05:44:29.228230+00:00",
+  "status": "failed",
+  "steps": 100
+}

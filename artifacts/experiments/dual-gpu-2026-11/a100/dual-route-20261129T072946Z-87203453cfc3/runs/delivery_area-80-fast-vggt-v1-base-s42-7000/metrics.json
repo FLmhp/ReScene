@@ -1,0 +1,133 @@
+{
+  "schema_version": 2,
+  "dataset_id": "eth3d-lowres-manyview",
+  "scene_id": "delivery_area",
+  "candidate_id": "delivery_area-80-fast-vggt-v1-base-s42-7000",
+  "config_hash": "9bff40ed72cf5ef61296ef9adfdb903b8142b296ab18f34d2892ba49ea643dd5",
+  "registered_images": 80,
+  "registration_rate": 1.0,
+  "validation_selected": [
+    "01477843917481127523_cam04.png",
+    "01477843917628583523_cam07.png",
+    "01477843917849767523_cam06.png",
+    "01477843918070951523_cam05.png",
+    "01477843918292135523_cam04.png",
+    "01477843918439591523_cam07.png",
+    "01477843918660775523_cam06.png",
+    "01477843918881959523_cam07.png"
+  ],
+  "validation_registered_frames": [
+    "01477843917481127523_cam04.png",
+    "01477843917628583523_cam07.png",
+    "01477843917849767523_cam06.png",
+    "01477843918070951523_cam05.png",
+    "01477843918292135523_cam04.png",
+    "01477843918439591523_cam07.png",
+    "01477843918660775523_cam06.png",
+    "01477843918881959523_cam07.png"
+  ],
+  "validation_frames_total": 8,
+  "validation_registered": 8,
+  "validation_registration_rate": 1.0,
+  "reprojection_error": 0.24501824701676658,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "training_seconds": 137.352,
+  "total_seconds": 168.841,
+  "psnr": 19.63117504119873,
+  "ssim": 0.7894535213708878,
+  "lpips": 0.3707268498837948,
+  "gaussian_count": 330102,
+  "peak_vram_mb": 539.27294921875,
+  "ply_bytes": 77905549,
+  "spz_bytes": 6033697,
+  "dense_point_count": null,
+  "mesh_vertex_count": null,
+  "degraded": null,
+  "photometric_step": 6999,
+  "photometric_split": "val",
+  "photometric_views": [
+    {
+      "source_id": "01477843917481127523_cam04.png",
+      "image_name": "000000.jpg",
+      "psnr": 17.3803768157959,
+      "ssim": 0.7533813118934631,
+      "lpips": 0.3879396915435791,
+      "scoring_height": 515,
+      "scoring_width": 908
+    },
+    {
+      "source_id": "01477843917628583523_cam07.png",
+      "image_name": "000011.jpg",
+      "psnr": 21.394622802734375,
+      "ssim": 0.8167725205421448,
+      "lpips": 0.3101256489753723,
+      "scoring_height": 468,
+      "scoring_width": 736
+    },
+    {
+      "source_id": "01477843917849767523_cam06.png",
+      "image_name": "000022.jpg",
+      "psnr": 19.77821922302246,
+      "ssim": 0.7821217179298401,
+      "lpips": 0.33228421211242676,
+      "scoring_height": 466,
+      "scoring_width": 731
+    },
+    {
+      "source_id": "01477843918070951523_cam05.png",
+      "image_name": "000033.jpg",
+      "psnr": 20.157533645629883,
+      "ssim": 0.7913515567779541,
+      "lpips": 0.373062402009964,
+      "scoring_height": 521,
+      "scoring_width": 917
+    },
+    {
+      "source_id": "01477843918292135523_cam04.png",
+      "image_name": "000044.jpg",
+      "psnr": 20.933513641357422,
+      "ssim": 0.8191105127334595,
+      "lpips": 0.36367306113243103,
+      "scoring_height": 515,
+      "scoring_width": 908
+    },
+    {
+      "source_id": "01477843918439591523_cam07.png",
+      "image_name": "000055.jpg",
+      "psnr": 19.47989845275879,
+      "ssim": 0.8014358878135681,
+      "lpips": 0.3795091509819031,
+      "scoring_height": 468,
+      "scoring_width": 736
+    },
+    {
+      "source_id": "01477843918660775523_cam06.png",
+      "image_name": "000066.jpg",
+      "psnr": 19.958696365356445,
+      "ssim": 0.7896792888641357,
+      "lpips": 0.413817822933197,
+      "scoring_height": 466,
+      "scoring_width": 731
+    },
+    {
+      "source_id": "01477843918881959523_cam07.png",
+      "image_name": "000079.jpg",
+      "psnr": 17.96653938293457,
+      "ssim": 0.7617753744125366,
+      "lpips": 0.405402809381485,
+      "scoring_height": 468,
+      "scoring_width": 736
+    }
+  ],
+  "timings": {
+    "preprocess": 1.302,
+    "geometry": 29.712,
+    "training": 137.352,
+    "export": 0.475,
+    "evaluation": 0.201
+  }
+}

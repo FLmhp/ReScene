@@ -1,0 +1,37 @@
+{
+  "keys": [
+    "train_source_ids",
+    "validation_source_ids",
+    "image_to_source_id"
+  ],
+  "pairs": {
+    "golden-kitchen": true,
+    "playground": true
+  },
+  "specs": {
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-100": {
+      "historical_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+      "matches_historical": true,
+      "preflight_sha256": "cfc3d99f961b42212de4e59e64333bc5813e284bed6fbe20893a500b8da196d1",
+      "sources_match_fixtures": true
+    },
+    "golden-kitchen-12-fast-vggt-v1-s42-100": {
+      "historical_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+      "matches_historical": true,
+      "preflight_sha256": "cfc3d99f961b42212de4e59e64333bc5813e284bed6fbe20893a500b8da196d1",
+      "sources_match_fixtures": true
+    },
+    "playground-12-fast-colmap-sparse-v1-s42-100": {
+      "historical_sha256": "f1cd42d04a0beaad6419cb4d8279705c68474ee672097796604ce424dabe1097",
+      "matches_historical": true,
+      "preflight_sha256": "d9939c8df540984d5357bbd56ece29d60b8b135aaf2e81d9947e9e0af0c9028e",
+      "sources_match_fixtures": true
+    },
+    "playground-12-fast-vggt-v1-s42-100": {
+      "historical_sha256": "f1cd42d04a0beaad6419cb4d8279705c68474ee672097796604ce424dabe1097",
+      "matches_historical": true,
+      "preflight_sha256": "d9939c8df540984d5357bbd56ece29d60b8b135aaf2e81d9947e9e0af0c9028e",
+      "sources_match_fixtures": true
+    }
+  }
+}

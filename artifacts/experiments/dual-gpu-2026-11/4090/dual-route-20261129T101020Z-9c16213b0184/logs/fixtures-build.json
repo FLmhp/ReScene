@@ -1,0 +1,28 @@
+{
+  "device": "4090",
+  "fixtures": "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/fixtures.json",
+  "plans": [
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/plans/training-opt/wave-01.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/plans/training-opt/wave-opt-only.json"
+  ],
+  "scenes": {
+    "golden-kitchen": {
+      "path": "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/inputs/golden-kitchen",
+      "validation": [
+        0,
+        11,
+        23
+      ],
+      "views": 24
+    }
+  },
+  "specs": [
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-base-s42-7000.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-opt-s42-7000.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-base-s43-7000.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-opt-s43-7000.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-base-s44-7000.json",
+    "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184/specs/training-opt/golden-kitchen-24-fast-vggt-v1-opt-s44-7000.json"
+  ],
+  "work_root": "/root/autodl-tmp/dual-route-20261129T101020Z-9c16213b0184"
+}

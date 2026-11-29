@@ -1,4 +1,5 @@
 import json
+import random
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -9,9 +10,21 @@ import pytest
 from PIL import Image
 
 from rescene.colmap_runner import run
+from scripts import a100_large_study as study
 from scripts import supervise_route_experiments as supervisor
 from scripts.export_experimental_geometry import export_geometry, reprojection_errors
 from scripts.freeze_manyview import freeze
+from scripts.mvdust3r_infer import (
+    coverage_stats,
+    crop_geometry,
+    image_root,
+    load_mvdust3r_model,
+    mvd_plus_model_kwargs,
+    reprojection_consistent_subset,
+    scale_matrix,
+    seed_everything,
+    solve_pnp_ransac,
+)
 from scripts.route_experiments_v3 import archive_trial, frozen_inputs, summarize, validation_sources, verify_selection
 
 
@@ -283,6 +296,207 @@ def test_experimental_pose_projection_rejects_reflections_and_accepts_valid_pose
         reprojection_errors(intrinsics, pose, points, pixels)
 
 
+@pytest.mark.parametrize(
+    ("width", "height", "expected"),
+    [
+        (
+            640,
+            480,
+            {"W1": 640.0, "H1": 480.0, "W2": 299.0, "H2": 224.0, "crop_left": 37.0, "crop_top": 0.0},
+        ),
+        (
+            480,
+            640,
+            {"W1": 480.0, "H1": 640.0, "W2": 224.0, "H2": 299.0, "crop_left": 0.0, "crop_top": 37.0},
+        ),
+    ],
+)
+def test_mvdust3r_crop_transform_maps_224_pixels_to_original_pixels(width, height, expected):
+    geometry = crop_geometry(width, height)
+    assert geometry == expected
+    transform = scale_matrix(geometry)
+    intrinsics_224 = np.array([[200.0, 0.0, 112.0], [0.0, 200.0, 112.0], [0.0, 0.0, 1.0]])
+    intrinsics = transform @ intrinsics_224
+    scale = [geometry["W1"] / geometry["W2"], geometry["H1"] / geometry["H2"]]
+    for u, v in ((0.0, 0.0), (223.0, 223.0), (37.0, 200.0)):
+        point = np.array([(u - 112.0) / 200.0 * 2, (v - 112.0) / 200.0 * 2, 2.0])
+        projected = intrinsics @ point
+        projected = projected[:2] / projected[2]
+        expected_pixel = (np.array([u, v]) + [geometry["crop_left"], geometry["crop_top"]]) * scale
+        assert np.allclose(projected, expected_pixel)
+        assert np.allclose(projected, (transform @ np.array([u, v, 1.0]))[:2])
+
+
+def test_mvdust3r_image_root_supports_run_and_images_directories(tmp_path):
+    run = tmp_path / "run"
+    (run / "images").mkdir(parents=True)
+    assert image_root(run) == run / "images"
+    assert image_root(run / "images") == run / "images"
+
+
+def test_mvdust3r_plus_uses_official_multi_reference_configuration():
+    spec = "AsymmetricCroCo3DStereoMultiView(..., m_ref_flag=True)"
+    kwargs = mvd_plus_model_kwargs(spec)
+    assert kwargs is not None
+    assert kwargs["m_ref_flag"] is True
+    assert kwargs["n_ref"] == 4
+    assert kwargs["GS"] is True
+    assert mvd_plus_model_kwargs("AsymmetricCroCo3DStereoMultiView(..., m_ref_flag=False)") is None
+    assert mvd_plus_model_kwargs(None) is None
+    assert mvd_plus_model_kwargs("AsymmetricCroCo3DStereoMultiView(..., m_ref_flag = True)") == kwargs
+
+
+def test_mvdust3r_loader_constructs_multi_reference_model(monkeypatch, tmp_path):
+    captured = {}
+
+    class FakeModel:
+        def __init__(self, **kwargs):
+            captured["kwargs"] = kwargs
+            self.n_ref = kwargs["n_ref"]
+
+        def load_state_dict(self, state, strict):
+            captured["state"] = state
+            captured["strict"] = strict
+
+        def to(self, device):
+            captured["device"] = device
+            return self
+
+    fake_model = SimpleNamespace(
+        AsymmetricCroCo3DStereoMultiView=FakeModel,
+        load_model=lambda *args, **kwargs: pytest.fail("generic loader used for MVDp"),
+    )
+    fake_torch = SimpleNamespace(
+        load=lambda *args, **kwargs: {
+            "args": SimpleNamespace(model="AsymmetricCroCo3DStereoMultiView(..., m_ref_flag=True)"),
+            "model": {"weight": 1},
+        }
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "dust3r", SimpleNamespace(__path__=[], model=fake_model))
+    monkeypatch.setitem(sys.modules, "dust3r.model", fake_model)
+    model = load_mvdust3r_model(tmp_path / "MVDp_s2.pth", "cuda")
+    assert model.n_ref == 4
+    assert captured["kwargs"]["n_ref"] == 4
+    assert captured["kwargs"]["m_ref_flag"] is True
+    assert captured["state"] == {"weight": 1}
+    assert captured["strict"] is True
+    assert captured["device"] == "cuda"
+
+
+def test_pnp_ransac_fails_closed_without_success_or_inliers(monkeypatch):
+    calls = {}
+
+    class FakeCV2:
+        SOLVEPNP_ITERATIVE = 0
+
+        @staticmethod
+        def setRNGSeed(seed):
+            calls["seed"] = seed
+
+        @staticmethod
+        def solvePnPRansac(object_points, image_points, camera_matrix, dist_coeffs, **kwargs):
+            calls["kwargs"] = kwargs
+            return False, None, None, None
+
+    monkeypatch.setitem(sys.modules, "cv2", FakeCV2)
+    with pytest.raises(ValueError, match="success=False"):
+        solve_pnp_ransac(
+            3,
+            np.zeros((4, 3), dtype=np.float64),
+            np.zeros((4, 2), dtype=np.float64),
+            np.ones(4, dtype=bool),
+            np.eye(3, dtype=np.float64),
+            42,
+        )
+    assert calls["seed"] == 42
+    assert calls["kwargs"]["reprojectionError"] == 8.0
+
+
+def test_pnp_ransac_returns_real_pose_and_inlier_record(monkeypatch):
+    calls = {}
+
+    class FakeCV2:
+        SOLVEPNP_ITERATIVE = 0
+
+        @staticmethod
+        def setRNGSeed(seed):
+            calls["seed"] = seed
+
+        @staticmethod
+        def solvePnPRansac(object_points, image_points, camera_matrix, dist_coeffs, **kwargs):
+            calls["kwargs"] = kwargs
+            return True, np.zeros((3, 1)), np.array([[1.0], [2.0], [3.0]]), np.array([[0], [1], [2], [3]])
+
+        @staticmethod
+        def Rodrigues(rvec):
+            return np.eye(3), None
+
+    monkeypatch.setitem(sys.modules, "cv2", FakeCV2)
+    pose, info = solve_pnp_ransac(
+        1,
+        np.zeros((4, 3), dtype=np.float64),
+        np.zeros((4, 2), dtype=np.float64),
+        np.ones(4, dtype=bool),
+        np.eye(3, dtype=np.float64),
+        7,
+    )
+    assert np.allclose(pose[:3, 3], (1.0, 2.0, 3.0))
+    assert np.allclose(pose[:3, :3], np.eye(3))
+    assert info["success"] is True
+    assert info["inliers"] == 4
+    assert info["inlier_ratio"] == 1.0
+    assert info["pnp_seed"] == 7
+    assert calls["seed"] == 7
+
+
+def test_seed_everything_sets_and_records_all_rngs(monkeypatch):
+    calls = {}
+    fake_torch = SimpleNamespace(
+        manual_seed=lambda seed: calls.__setitem__("torch", seed),
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            manual_seed_all=lambda seed: calls.__setitem__("cuda", seed),
+        ),
+        backends=SimpleNamespace(cudnn=SimpleNamespace(deterministic=False, benchmark=True)),
+    )
+    fake_cv2 = SimpleNamespace(setRNGSeed=lambda seed: calls.__setitem__("opencv", seed))
+    monkeypatch.setattr(random, "seed", lambda seed: calls.__setitem__("python", seed))
+    monkeypatch.setattr(np.random, "seed", lambda seed: calls.__setitem__("numpy", seed))
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setitem(sys.modules, "cv2", fake_cv2)
+    info = seed_everything(42)
+    assert calls == {"python": 42, "numpy": 42, "torch": 42, "cuda": 42, "opencv": 42}
+    assert info["seed"] == 42
+    assert info["python_random"] == 42
+    assert info["numpy"] == 42
+    assert info["torch_cpu"] == 42
+    assert info["torch_cuda"] == 42
+    assert info["opencv"] == 42
+    assert fake_torch.backends.cudnn.deterministic is True
+    assert fake_torch.backends.cudnn.benchmark is False
+
+
+def test_coverage_stats_counts_occupied_tiles():
+    points = np.array([[0, 0], [223, 0], [0, 223], [223, 223]], dtype=np.float64)
+    result = coverage_stats(points, 224, 224)
+    assert result["unique_pixels"] == 4
+    assert result["occupied_tiles"] == 4
+    assert result["tile_coverage"] == 0.25
+    assert result["grid_coverage"] == pytest.approx(4 / (224 * 224))
+
+
+def test_reprojection_filter_removes_outliers_even_when_p90_passes():
+    errors = np.array([0.1] * 19 + [8.0], dtype=np.float64)
+    assert np.percentile(errors, 90) <= 4.0
+    keep = reprojection_consistent_subset(errors, np.ones(len(errors), dtype=bool))
+    assert keep.sum() == 19
+    assert not keep[-1]
+    boundary = np.array([4.0, np.nextafter(4.0, np.inf)], dtype=np.float64)
+    kept_boundary = reprojection_consistent_subset(boundary, np.ones(2, dtype=bool))
+    assert kept_boundary.tolist() == [True, False]
+
+
 def test_experimental_geometry_reloads_in_real_pycolmap(tmp_path: Path):
     pycolmap = pytest.importorskip("pycolmap")
     images = tmp_path / "images"
@@ -338,3 +552,68 @@ def test_global_mapping_reconstructs_a_synthetic_database_on_cpu(tmp_path: Path)
     run(scene, "exhaustive", False, mapper="global", matching_db=path, seed=42)
     result = colmap.Reconstruction(scene / "sparse" / "0")
     assert result.num_reg_images() == 6 and result.num_points3D() == 80
+
+
+def _a100_record(name: str, trainer_peak_mib: float, resources):
+    return {
+        "run": name,
+        "validation": {"valid": True},
+        "metrics": {
+            "psnr": 20.0,
+            "ssim": 0.8,
+            "lpips": 0.2,
+            "registration_rate": 1.0,
+            "total_seconds": 100.0,
+            "peak_vram_mb": trainer_peak_mib,
+        },
+        "resources": resources,
+    }
+
+
+def test_a100_peak_uses_the_whole_trial_process_tree_sample():
+    sampled = {
+        "peak_owned_gpu_mib_sampled": 36_538,
+        "phase_gpu": {
+            "geometry": {"peak_owned_mib": 36_538},
+            "training": {"peak_owned_mib": 1_656},
+        },
+    }
+    assert study.peak_mib({"resources": sampled, "metrics": {"peak_vram_mb": 1_250}}) == 36_538
+    phases_only = {
+        "phase_gpu": {
+            "geometry": {"peak_owned_mib": 28_018},
+            "training": {"peak_owned_mib": 3_042},
+        }
+    }
+    assert study.peak_mib({"resources": phases_only, "metrics": {"peak_vram_mb": 1_693}}) == 28_018
+    assert (
+        study.peak_mib({"resources": {"peak_owned_gpu_mib_sampled": 1_000}, "metrics": {"peak_vram_mb": 2_500}})
+        == 2_500
+    )
+    assert study.peak_mib({"resources": {}, "metrics": {"peak_vram_mb": 1_250}}) is None
+    assert study.peak_mib({"resources": {"peak_owned_gpu_mib_sampled": 0}, "metrics": {"peak_vram_mb": 1_250}}) is None
+    assert study.peak_mib({"resources": None, "metrics": {"peak_vram_mb": 1_250}}) is None
+
+
+def test_a100_gate_fails_closed_without_a_whole_trial_peak():
+    baseline = _a100_record(
+        "baseline",
+        900,
+        {"peak_owned_gpu_mib_sampled": 1_000, "phase_gpu": {"training": {"peak_owned_mib": 1_000}}},
+    )
+    candidate = _a100_record(
+        "candidate",
+        1_250,
+        {
+            "peak_owned_gpu_mib_sampled": 38_500,
+            "phase_gpu": {
+                "geometry": {"peak_owned_mib": 38_500},
+                "training": {"peak_owned_mib": 1_656},
+            },
+        },
+    )
+    candidate["metrics"]["total_seconds"] = 80.0
+    assert study.gate("fast-depth15", baseline, candidate)["failures"] == ["gpu_headroom"]
+
+    candidate["resources"] = None
+    assert study.gate("fast-depth15", baseline, candidate)["failures"] == ["gpu_headroom_missing"]

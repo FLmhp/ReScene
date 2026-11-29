@@ -261,6 +261,8 @@ def collect_metrics(run_dir: Path, degraded: dict[str, object] | None = None) ->
         "mesh_vertex_count": _ply_vertices(run_dir / "dense" / "meshed-poisson.ply"),
         "degraded": degraded,
     }
+    if "geometry_route" in benchmark:
+        metrics["geometry_route"] = benchmark["geometry_route"]
     if (run_dir / "gsplat").exists():
         metrics.update(_photometric_metrics(run_dir))
     sparse = run_dir / "sparse" / "0"

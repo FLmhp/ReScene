@@ -64,10 +64,7 @@ def main() -> int:
     pending = [
         (index, start, stop)
         for index, (start, stop) in enumerate(ranges)
-        if not (
-            (parts / f"{index:04d}").is_file()
-            and (parts / f"{index:04d}").stat().st_size == stop - start + 1
-        )
+        if not ((parts / f"{index:04d}").is_file() and (parts / f"{index:04d}").stat().st_size == stop - start + 1)
     ]
     print(json.dumps({"chunks_pending": len(pending), "chunks_total": len(ranges)}), flush=True)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:

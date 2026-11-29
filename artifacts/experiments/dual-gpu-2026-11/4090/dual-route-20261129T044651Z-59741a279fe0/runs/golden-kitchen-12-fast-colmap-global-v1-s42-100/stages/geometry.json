@@ -1,0 +1,8 @@
+{
+  "backend": "colmap",
+  "duration_seconds": 1.694,
+  "finished_at": "2026-11-29T05:44:10.350426+00:00",
+  "stage": "geometry",
+  "started_at": "2026-11-29T05:44:08.656313+00:00",
+  "status": "success"
+}

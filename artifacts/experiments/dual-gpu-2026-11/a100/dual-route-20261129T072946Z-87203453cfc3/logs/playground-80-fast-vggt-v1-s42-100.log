@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/root/scripts/route_experiments_v3.py", line 437, in <module>
+    main()
+  File "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/root/scripts/route_experiments_v3.py", line 383, in main
+    raise RuntimeError("Trial degraded; invalid for comparison")
+RuntimeError: Trial degraded; invalid for comparison

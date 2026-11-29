@@ -1,0 +1,85 @@
+{
+  "golden-kitchen": {
+    "input_manifest": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000/input_manifest.json",
+    "input_manifest_sha256": "e2ad2adce0899c2aa2a714d573ebfdec6bdd9e7175d68284872a6a901f17837f",
+    "input_sha256": "15f1b892fb5497e28171b1ffa012f872c8e782f9a7d24f25ce7d68ec5118ebbe",
+    "photometric_selection": "/root/autodl-tmp/rescene-mv4090/runs/golden-kitchen-vggt-12-7000/photometric_selection.json",
+    "photometric_selection_sha256": "3f856f9de2c2ef99426c0e5044dfca3456e736232949e896f81372066ef50a98",
+    "selected_sources": [
+      "00.png",
+      "02.png",
+      "04.png",
+      "06.png",
+      "08.png",
+      "12.png",
+      "15.png",
+      "18.png",
+      "19.png",
+      "22.png",
+      "23.png",
+      "24.png"
+    ],
+    "train_source_ids": [
+      "02.png",
+      "04.png",
+      "06.png",
+      "12.png",
+      "15.png",
+      "18.png",
+      "19.png",
+      "22.png",
+      "23.png"
+    ],
+    "validation_indexes": [
+      0,
+      4,
+      11
+    ],
+    "validation_source_ids": [
+      "00.png",
+      "08.png",
+      "24.png"
+    ]
+  },
+  "playground": {
+    "input_manifest": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-12-100/input_manifest.json",
+    "input_manifest_sha256": "2994761ee8a7b66f528ac4f40b9ebe97b4e8333cd6eaa81e128a8f0d6e7967e6",
+    "input_sha256": "714d6d1c8ec06a1efd4265e6b5979f65151da8c50ac2b4b4c399dbcc28a12427",
+    "photometric_selection": "/root/autodl-tmp/rescene-mv4090/runs/playground-vggt-12-100/photometric_selection.json",
+    "photometric_selection_sha256": "f1cd42d04a0beaad6419cb4d8279705c68474ee672097796604ce424dabe1097",
+    "selected_sources": [
+      "01477833684731883598_cam04.png",
+      "01477833686722539598_cam06.png",
+      "01477833687164907598_cam04.png",
+      "01477833689229291598_cam05.png",
+      "01477833695864811598_cam06.png",
+      "01477833696602091598_cam06.png",
+      "01477833697265643598_cam06.png",
+      "01477833699551211598_cam06.png",
+      "01477833700435947598_cam06.png",
+      "01477833701025771598_cam05.png",
+      "01477833701468139598_cam07.png",
+      "01477833702205419598_cam07.png"
+    ],
+    "train_source_ids": [
+      "01477833686722539598_cam06.png",
+      "01477833687164907598_cam04.png",
+      "01477833689229291598_cam05.png",
+      "01477833695864811598_cam06.png",
+      "01477833696602091598_cam06.png",
+      "01477833697265643598_cam06.png",
+      "01477833699551211598_cam06.png",
+      "01477833700435947598_cam06.png",
+      "01477833701468139598_cam07.png",
+      "01477833702205419598_cam07.png"
+    ],
+    "validation_indexes": [
+      0,
+      9
+    ],
+    "validation_source_ids": [
+      "01477833684731883598_cam04.png",
+      "01477833701025771598_cam05.png"
+    ]
+  }
+}

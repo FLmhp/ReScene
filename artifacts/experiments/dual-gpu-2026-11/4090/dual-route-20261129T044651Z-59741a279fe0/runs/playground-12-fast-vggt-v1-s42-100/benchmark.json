@@ -1,0 +1,19 @@
+{
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "playground",
+  "candidate_id": "playground-12-fast-vggt-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T044651Z-59741a279fe0",
+    "device": "4090",
+    "route": "fast-vggt-v1",
+    "scene_id": "playground",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 12
+  },
+  "config_hash": "c6f59dd877107ff6e7ccf407cf5c9d6470fa7fcee3c1accfaed09e9427d06500",
+  "repeat": 1,
+  "purpose": "4090 fast-vggt-v1 screen playground seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

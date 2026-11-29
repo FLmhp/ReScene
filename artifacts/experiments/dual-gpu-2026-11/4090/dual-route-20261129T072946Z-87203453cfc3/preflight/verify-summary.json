@@ -1,0 +1,54 @@
+{
+  "device": "4090",
+  "failures": [],
+  "groups": {
+    "('golden-kitchen', 42, 100, 'screen')": [
+      "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+      "golden-kitchen-12-fast-vggt-v1-s42-100"
+    ],
+    "('golden-kitchen', 42, 7000, 'screen')": [
+      "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000",
+      "golden-kitchen-12-fast-vggt-v1-s42-7000"
+    ],
+    "('golden-kitchen', 42, 7000, 'training-opt')": [
+      "golden-kitchen-12-fast-vggt-v1-base-s42-7000",
+      "golden-kitchen-12-fast-vggt-v1-opt-s42-7000"
+    ],
+    "('golden-kitchen', 43, 7000, 'training-opt')": [
+      "golden-kitchen-12-fast-vggt-v1-base-s43-7000",
+      "golden-kitchen-12-fast-vggt-v1-opt-s43-7000"
+    ],
+    "('golden-kitchen', 44, 7000, 'training-opt')": [
+      "golden-kitchen-12-fast-vggt-v1-base-s44-7000",
+      "golden-kitchen-12-fast-vggt-v1-opt-s44-7000"
+    ],
+    "('playground', 42, 100, 'screen')": [
+      "playground-12-fast-colmap-sparse-v1-s42-100",
+      "playground-12-fast-vggt-v1-s42-100"
+    ]
+  },
+  "scenes": {
+    "golden-kitchen": {
+      "images": 12,
+      "validation": 3
+    },
+    "playground": {
+      "images": 12,
+      "validation": 2
+    }
+  },
+  "specs": [
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-100.json",
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-s42-100.json",
+    "golden-kitchen-12-fast-vggt-v1-s42-7000.json",
+    "playground-12-fast-colmap-sparse-v1-s42-100.json",
+    "playground-12-fast-vggt-v1-s42-100.json",
+    "golden-kitchen-12-fast-vggt-v1-base-s42-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-base-s43-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-base-s44-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-opt-s42-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-opt-s43-7000.json",
+    "golden-kitchen-12-fast-vggt-v1-opt-s44-7000.json"
+  ]
+}

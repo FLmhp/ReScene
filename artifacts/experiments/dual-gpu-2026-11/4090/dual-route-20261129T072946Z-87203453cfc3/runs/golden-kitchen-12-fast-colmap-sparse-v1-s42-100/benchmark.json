@@ -1,0 +1,19 @@
+{
+  "dataset_id": "rescene-public-manyview",
+  "scene_id": "golden-kitchen",
+  "candidate_id": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+  "group": {
+    "batch": "dual-route-20261129T072946Z-87203453cfc3",
+    "device": "4090",
+    "route": "fast-colmap-sparse-v1",
+    "scene_id": "golden-kitchen",
+    "seed": 42,
+    "stage": "screen",
+    "steps": 100,
+    "views": 12
+  },
+  "config_hash": "6cf0d8ea585f554dc16acfc31e5a62807c856429a6cee70cbb51df769e138595",
+  "repeat": 1,
+  "purpose": "4090 fast-colmap-sparse-v1 screen golden-kitchen seed 42 100 steps",
+  "photometric_holdout": "explicit source IDs; cameras may use validation images"
+}

@@ -1,0 +1,83 @@
+{
+  "batch": "dual-route-20261129T044651Z-59741a279fe0",
+  "device": "4090",
+  "environment_lock_sha256": "fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d",
+  "gate_failures": [
+    "golden-kitchen-s42:candidate_100:algorithm_failure",
+    "golden-kitchen-s42:reference_unavailable",
+    "golden-kitchen-s42:fast-vggt-v1-100:splat_points_mismatch",
+    "playground-s42:candidate_100:algorithm_failure",
+    "playground-s42:reference_unavailable"
+  ],
+  "gate_passed": false,
+  "gate_sha256": "5d90ffa0b93f271922e4433bc3e14d5f62ac61dc2a9e68232dbbd7cd34ed17b7",
+  "gate_splat_shadow_bug": {
+    "cause": "local name spz = run/scene.spz; later 'import spz' rebinds the same local name to the module; load_spz(str(spz)) receives the module repr",
+    "file": "scripts/dual_gpu_route_study.py",
+    "function": "_splat_failures",
+    "manual_check": {
+      "golden-kitchen-12-fast-vggt-v1-s42-100": {
+        "ply_points": 100000,
+        "spz_points": 100000
+      },
+      "playground-12-fast-vggt-v1-s42-100": {
+        "ply_points": 2287,
+        "spz_points": 2287
+      }
+    },
+    "observed": "[SPZ ERROR] Unable to open: <module 'spz' ...>"
+  },
+  "generated_at": "2026-11-29T05:19:07.197365+00:00",
+  "next_plan": {
+    "batch": "dual-route-20261129T044651Z-59741a279fe0",
+    "device": "4090",
+    "plan": null,
+    "reason": "no eligible trials",
+    "reused": false,
+    "stage": "screen",
+    "trials": []
+  },
+  "recovery_observed": false,
+  "resources": {
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 17,
+      "peak_owned_gpu_mib_sampled": 388,
+      "returncode": 1,
+      "trial_failure": "algorithm",
+      "valid": false,
+      "wall_seconds": 9.73
+    },
+    "golden-kitchen-12-fast-vggt-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 318,
+      "peak_owned_gpu_mib_sampled": 15400,
+      "returncode": 0,
+      "trial_failure": null,
+      "valid": true,
+      "wall_seconds": 181.526
+    },
+    "playground-12-fast-colmap-sparse-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 20,
+      "peak_owned_gpu_mib_sampled": 388,
+      "returncode": 1,
+      "trial_failure": "algorithm",
+      "valid": false,
+      "wall_seconds": 11.191
+    },
+    "playground-12-fast-vggt-v1-s42-100": {
+      "abort_reason": null,
+      "gpu_samples": 126,
+      "peak_owned_gpu_mib_sampled": 15400,
+      "returncode": 1,
+      "trial_failure": "degraded",
+      "valid": false,
+      "wall_seconds": 71.929
+    }
+  },
+  "source_commit": "59741a279fe0252651d8cad574af6f1c37b1af43",
+  "stage": "screen",
+  "wave": 1,
+  "wave_sha256": "546116f50f326c18d3720c41217b669e35ae6dddb3c7e490226c2f058586575a"
+}

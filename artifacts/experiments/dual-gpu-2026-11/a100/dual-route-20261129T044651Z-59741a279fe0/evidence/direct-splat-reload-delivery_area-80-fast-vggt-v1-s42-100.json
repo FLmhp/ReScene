@@ -1,0 +1,14 @@
+{
+  "counts_equal": true,
+  "direct_reload_ok": true,
+  "gate_shadow_expression": "returned",
+  "ply": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-vggt-v1-s42-100/gsplat/ply/point_cloud_99.ply",
+  "ply_bytes": 5938528,
+  "ply_points": 25157,
+  "ply_sha256": "1b996e33084535f0a60fa6ebf24fe06b1b9d109e94dca4f055fc8ee04aef6ee3",
+  "run": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-vggt-v1-s42-100",
+  "spz": "/home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-vggt-v1-s42-100/scene.spz",
+  "spz_bytes": 396626,
+  "spz_points": 25157,
+  "spz_sha256": "60afe68e6d5c8f0817770e38e40eafe6aaaefdad1086044d057b0c7cff3128e1"
+}

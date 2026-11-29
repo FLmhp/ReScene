@@ -1,0 +1,28 @@
+{
+  "device": "a100",
+  "source_commit": "9c16213b0184419e1849b98bbeba322de447b0d6",
+  "eth3d_root": "/home/loch/rescene-data/eth3d",
+  "official": {
+    "evaluator": "/home/loch/ReScene/third_party/multi-view-evaluation/build/ETH3DMultiViewEvaluation",
+    "evaluator_sha256": "006559404604c062012bbaa3033b2587e57f16ebedb5c497987ae246dc2be44f"
+  },
+  "training_overrides": {
+    "preprocess_max_side": 2000
+  },
+  "scenes": {
+    "delivery_area": {
+      "views": 80,
+      "timestamps": 20,
+      "validation": [
+        0,
+        11,
+        22,
+        33,
+        44,
+        55,
+        66,
+        79
+      ]
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "free_bytes": 91924000768,
+  "started_at": "2026-11-29T07:48:00Z",
+  "trials": {
+    "playground-80-balanced-vggt-reference-v1-s42-7000": "valid",
+    "playground-80-fast-colmap-sparse-v1-s42-7000": "valid"
+  }
+}

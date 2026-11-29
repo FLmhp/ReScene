@@ -1,0 +1,54 @@
+{
+  "points": 423582,
+  "registered": 12,
+  "views": {
+    "000000.jpg": {
+      "observations": 40156,
+      "reprojection_p90_px": 3.476420175695642
+    },
+    "000001.jpg": {
+      "observations": 40592,
+      "reprojection_p90_px": 3.2558942784867417
+    },
+    "000002.jpg": {
+      "observations": 34224,
+      "reprojection_p90_px": 3.4926632828645343
+    },
+    "000003.jpg": {
+      "observations": 37869,
+      "reprojection_p90_px": 3.1448111063321327
+    },
+    "000004.jpg": {
+      "observations": 40647,
+      "reprojection_p90_px": 3.2664456838045486
+    },
+    "000005.jpg": {
+      "observations": 28983,
+      "reprojection_p90_px": 3.5756046560483927
+    },
+    "000006.jpg": {
+      "observations": 24180,
+      "reprojection_p90_px": 3.435259748338134
+    },
+    "000007.jpg": {
+      "observations": 42183,
+      "reprojection_p90_px": 3.111388365922415
+    },
+    "000008.jpg": {
+      "observations": 36947,
+      "reprojection_p90_px": 3.151058027769535
+    },
+    "000009.jpg": {
+      "observations": 29712,
+      "reprojection_p90_px": 3.1499359322907403
+    },
+    "000010.jpg": {
+      "observations": 27937,
+      "reprojection_p90_px": 3.3134765571145364
+    },
+    "000011.jpg": {
+      "observations": 40152,
+      "reprojection_p90_px": 2.9406451705898218
+    }
+  }
+}

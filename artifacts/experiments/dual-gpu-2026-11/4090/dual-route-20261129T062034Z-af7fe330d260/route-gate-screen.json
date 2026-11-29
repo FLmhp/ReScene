@@ -1,0 +1,344 @@
+{
+  "batch": "dual-route-20261129T062034Z-af7fe330d260",
+  "cells": [
+    {
+      "comparison": null,
+      "evaluation_controls": null,
+      "expected_validation_sources": [
+        "00.png",
+        "05.png",
+        "11.png"
+      ],
+      "failures": [
+        "fast_7000:not_planned",
+        "reference_unavailable",
+        "unplanned:fast-vggt-v1-7000"
+      ],
+      "fast_failure": null,
+      "passed": false,
+      "reference_route": null,
+      "scene": "golden-kitchen",
+      "seed": 42,
+      "trials": {
+        "balanced-vggt-reference-v1-100": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-balanced-vggt-reference-v1-s42-100",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-balanced-vggt-reference-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-balanced-vggt-reference-v1-s42-100.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "balanced-vggt-reference-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-balanced-vggt-reference-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-balanced-vggt-reference-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-balanced-vggt-reference-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-colmap-sparse-v1-100": {
+          "config_hash": "fc6694b98dcef0f982ca5f412040a492dcacf37a5663520c59f609274fdb51c3",
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-colmap-sparse-v1-s42-100.json",
+          "spec_sha256": "fe24a5eeb4e851149c278dc45c210540d37e4696e05b444ee531df2344e4309f",
+          "status": "pass"
+        },
+        "fast-colmap-sparse-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-colmap-sparse-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-colmap-sparse-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-vggt-v1-100": {
+          "config_hash": "e252de486e86c4f8ea1d72a66a52b3b60faa12b5910027719ccfc2ee984e2423",
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-fast-vggt-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-vggt-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-vggt-v1-s42-100.json",
+          "spec_sha256": "1ba9c5c1300c39551df5983bca1cc01ba6e206b583521c307a54a880790ce96a",
+          "status": "pass"
+        },
+        "fast-vggt-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "golden-kitchen-12-fast-vggt-v1-s42-7000",
+          "planned": false,
+          "required": true,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/golden-kitchen-12-fast-vggt-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-vggt-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        }
+      },
+      "validation_count": 3,
+      "views": 12
+    },
+    {
+      "comparison": null,
+      "evaluation_controls": null,
+      "expected_validation_sources": [
+        "01477833684731883598_cam04.png",
+        "01477833687533547598_cam06.png"
+      ],
+      "failures": [
+        "candidate_100:unclassified",
+        "reference_unavailable"
+      ],
+      "fast_failure": {
+        "level": 100,
+        "reason": "empty_sparse",
+        "route": "fast-vggt-v1"
+      },
+      "passed": false,
+      "reference_route": null,
+      "scene": "playground",
+      "seed": 42,
+      "trials": {
+        "balanced-vggt-reference-v1-100": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-12-balanced-vggt-reference-v1-s42-100",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-balanced-vggt-reference-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-balanced-vggt-reference-v1-s42-100.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "balanced-vggt-reference-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-12-balanced-vggt-reference-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-balanced-vggt-reference-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-balanced-vggt-reference-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-colmap-sparse-v1-100": {
+          "config_hash": "11e70dd16b7cf01b8f8b5605f19373f01b499106e6b0a952bce437e3fdab0b39",
+          "failure_kind": "execution",
+          "failure_reason": "unclassified",
+          "failures": [
+            "resources_invalid",
+            "trial_failure:algorithm",
+            "trial_validation_invalid",
+            "metric:psnr",
+            "metric:ssim",
+            "metric:lpips",
+            "metric:registration_rate",
+            "gpu_peak_trainer_missing",
+            "total_seconds_invalid",
+            "validation_validation_sources",
+            "validation_rendered_validation_sources",
+            "validation_supported_validation_sources",
+            "validation_registered_frames",
+            "validation_registration_rate",
+            "validation_final_step",
+            "photometric_step",
+            "photometric_split",
+            "ply_points",
+            "spz_points",
+            "photometric_split_missing",
+            "ply_missing",
+            "metrics_config_hash_mismatch"
+          ],
+          "name": "playground-12-fast-colmap-sparse-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-fast-colmap-sparse-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-colmap-sparse-v1-s42-100.json",
+          "spec_sha256": "5daf5f1a60859be8971d07850bb42a69633b0363e5f8f4ae5f0484ff0d08e356",
+          "status": "unclassified"
+        },
+        "fast-colmap-sparse-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-12-fast-colmap-sparse-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-fast-colmap-sparse-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-colmap-sparse-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        },
+        "fast-vggt-v1-100": {
+          "config_hash": "dba05b51fc30660cf4545cfae35eef0f967bcbad2cbd38828602d85559551ed4",
+          "failure_kind": "algorithm",
+          "failure_reason": "empty_sparse",
+          "failures": [
+            "resources_invalid",
+            "trial_failure:degraded",
+            "trial_validation_invalid",
+            "degraded",
+            "degradation",
+            "validation_validation_sources",
+            "validation_rendered_validation_sources",
+            "validation_supported_validation_sources",
+            "validation_final_step",
+            "ply_points",
+            "spz_points",
+            "splat_points_mismatch"
+          ],
+          "name": "playground-12-fast-vggt-v1-s42-100",
+          "planned": true,
+          "required": true,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-fast-vggt-v1-s42-100",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-vggt-v1-s42-100.json",
+          "spec_sha256": "f597dc1bbf001278ae1632cc8216022ed83376481d735eeffd183b80d75df96e",
+          "status": "algorithm_failure"
+        },
+        "fast-vggt-v1-7000": {
+          "config_hash": null,
+          "failure_kind": null,
+          "failure_reason": null,
+          "failures": [],
+          "name": "playground-12-fast-vggt-v1-s42-7000",
+          "planned": false,
+          "required": false,
+          "run": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/runs/playground-12-fast-vggt-v1-s42-7000",
+          "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-vggt-v1-s42-7000.json",
+          "spec_sha256": null,
+          "status": "not_planned"
+        }
+      },
+      "validation_count": 2,
+      "views": 12
+    }
+  ],
+  "device": "4090",
+  "environment_lock": {
+    "identity": {
+      "dinov2_checkpoint_sha256": "73182a088cf94833c94b1666d1c99e02fe87e2007bff57b564fb6206e25dba71",
+      "platform": "Linux-5.15.0-91-generic-x86_64-with-glibc2.35",
+      "python": "3.11.18 (main, Nov 24 2026, 16:57:34) [Clang 23.1.3 ]",
+      "source_tree_sha256": "46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28",
+      "vendor_source_tree_sha256": {
+        "dinov2": "0fc8d3dd1dc80533251d1c9fb568f5391652e34ca29cd353effccf7e4d17aab6",
+        "gsplat": "a31e958597b70aabd04bb363ed711700cb6939d520dac8a93ff8f8e24b127809",
+        "spz": "a9574131c1ca6be35d32c895d1490a920ab5959d88180add9e662d8d8bfa57b3",
+        "vggt": "898039e98df40322143102cbc10476bda3a0ee9ec62ddc1f88fee04c6b4edea2"
+      },
+      "vggsfm_tracker_sha256": "451f1d218be1ef661c81d6254cbc633a5190e7d6069fe51621cc29ba5d90a404",
+      "vggt_checkpoint_sha256": "f164acf60724910d8fe1578bb499d800850c7bb0948db7555c413f9fbe60467e"
+    },
+    "path": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/archive/environment-lock.json",
+    "sha256": "fb5aee5ae6c0112ae792f5d64232c089405d51b83bb0c4b422bd20f709ba691d",
+    "source_tree_sha256": "46e1c092c24452935f41ec25f48117cf1460255a72dc8f961e9bab1edb196a28"
+  },
+  "failures": [
+    "golden-kitchen-s42:fast_7000:not_planned",
+    "golden-kitchen-s42:reference_unavailable",
+    "golden-kitchen-s42:unplanned:fast-vggt-v1-7000",
+    "playground-s42:candidate_100:unclassified",
+    "playground-s42:reference_unavailable",
+    "playground-s42:fast-colmap-sparse-v1-100:resources_invalid",
+    "playground-s42:fast-colmap-sparse-v1-100:trial_failure:algorithm",
+    "playground-s42:fast-colmap-sparse-v1-100:trial_validation_invalid",
+    "playground-s42:fast-colmap-sparse-v1-100:metric:psnr",
+    "playground-s42:fast-colmap-sparse-v1-100:metric:ssim",
+    "playground-s42:fast-colmap-sparse-v1-100:metric:lpips",
+    "playground-s42:fast-colmap-sparse-v1-100:metric:registration_rate",
+    "playground-s42:fast-colmap-sparse-v1-100:gpu_peak_trainer_missing",
+    "playground-s42:fast-colmap-sparse-v1-100:total_seconds_invalid",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_validation_sources",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_rendered_validation_sources",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_supported_validation_sources",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_registered_frames",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_registration_rate",
+    "playground-s42:fast-colmap-sparse-v1-100:validation_final_step",
+    "playground-s42:fast-colmap-sparse-v1-100:photometric_step",
+    "playground-s42:fast-colmap-sparse-v1-100:photometric_split",
+    "playground-s42:fast-colmap-sparse-v1-100:ply_points",
+    "playground-s42:fast-colmap-sparse-v1-100:spz_points",
+    "playground-s42:fast-colmap-sparse-v1-100:photometric_split_missing",
+    "playground-s42:fast-colmap-sparse-v1-100:ply_missing",
+    "playground-s42:fast-colmap-sparse-v1-100:metrics_config_hash_mismatch"
+  ],
+  "passed": false,
+  "peer_screen_gate": null,
+  "production_expansion_requires_combined_recovery": true,
+  "recovery_cells": [],
+  "recovery_observed": false,
+  "schema_version": 1,
+  "source_commit": "af7fe330d2601a373bf43e1cda575c98ebee508c",
+  "stage": "screen",
+  "stage_timings": {
+    "export": {
+      "max_seconds": 0.277,
+      "min_seconds": 0.085,
+      "p50_seconds": 0.103,
+      "range_seconds": [
+        0.085,
+        0.277
+      ],
+      "samples": 3
+    },
+    "geometry": {
+      "max_seconds": 76.747,
+      "min_seconds": 2.177,
+      "p50_seconds": 22.5345,
+      "range_seconds": [
+        2.177,
+        76.747
+      ],
+      "samples": 4
+    },
+    "preprocess": {
+      "max_seconds": 0.447,
+      "min_seconds": 0.359,
+      "p50_seconds": 0.401,
+      "range_seconds": [
+        0.359,
+        0.447
+      ],
+      "samples": 4
+    },
+    "training": {
+      "max_seconds": 14.996,
+      "min_seconds": 12.001,
+      "p50_seconds": 12.334,
+      "range_seconds": [
+        12.001,
+        14.996
+      ],
+      "samples": 3
+    }
+  }
+}

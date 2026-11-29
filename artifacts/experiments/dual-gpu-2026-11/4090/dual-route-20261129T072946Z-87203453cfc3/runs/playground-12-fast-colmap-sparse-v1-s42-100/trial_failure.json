@@ -1,0 +1,4 @@
+{
+  "detail": "command failed (1); see /root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/runs/playground-12-fast-colmap-sparse-v1-s42-100/logs/geometry.log",
+  "reason": "algorithm"
+}

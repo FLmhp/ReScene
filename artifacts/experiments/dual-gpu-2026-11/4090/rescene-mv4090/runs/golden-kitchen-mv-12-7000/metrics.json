@@ -1,0 +1,79 @@
+{
+  "bridge_postprocess_seconds": 4.824,
+  "candidate_id": "golden-kitchen-mv-12-7000",
+  "config_hash": "0d1e21dfc8835bf6ef4882ae7374e1cbde4601183a055fcae98cff198a0d5eca",
+  "dataset_id": "mvdust3r-comparison",
+  "degraded": null,
+  "dense_point_count": null,
+  "gaussian_count": 698954,
+  "geometry_seconds": 30.992,
+  "harness_training_seconds": 186.51,
+  "inference_device": "NVIDIA GeForce RTX 4090",
+  "inference_peak_vram_mb": 3240,
+  "inference_peak_vram_scope": "mv_bridge_process",
+  "inference_repo_commit": "5322fcf3acfaad695d4aba1a44563c3a1c8f8979",
+  "inference_scope": "mv_bridge total: image load, model load, forward, PnP, NPZ export, weight hashing; model_inference_seconds is the inference_mv call (forward + output collation)",
+  "inference_weights_sha256": "418118dc4c01d18c7420dff6e911b4a4b874dbd244b99f1f5cbd0005f96de97b",
+  "lpips": 0.590077539285024,
+  "mesh_vertex_count": null,
+  "model_inference_seconds": 1.788,
+  "model_load_seconds": 18.944,
+  "mv_bridge_seconds": 34.2,
+  "peak_vram_mb": 1147.9912109375,
+  "peak_vram_scope": "training",
+  "photometric_split": "val",
+  "photometric_step": 6999,
+  "photometric_views": [
+    {
+      "image_name": "000000.jpg",
+      "lpips": 0.6552112102508545,
+      "psnr": 12.623800277709961,
+      "source_id": "00.png",
+      "ssim": 0.274231493473053
+    },
+    {
+      "image_name": "000004.jpg",
+      "lpips": 0.6552774906158447,
+      "psnr": 13.676830291748047,
+      "source_id": "08.png",
+      "ssim": 0.31603068113327026
+    },
+    {
+      "image_name": "000011.jpg",
+      "lpips": 0.4597439169883728,
+      "psnr": 15.691349983215332,
+      "source_id": "24.png",
+      "ssim": 0.20697785913944244
+    }
+  ],
+  "ply_bytes": 164954621,
+  "point_accuracy": null,
+  "point_completeness": null,
+  "point_fscore": null,
+  "pose_ate": null,
+  "pose_rotation_error": null,
+  "psnr": 13.997326850891113,
+  "registered_images": 12,
+  "registration_rate": 1.0,
+  "reprojection_error": 1.9845255621949225,
+  "scene_id": "golden-kitchen",
+  "schema_version": 2,
+  "spz_bytes": null,
+  "ssim": 0.26574667791525525,
+  "timing_scope": "mv_bridge+geometry+training",
+  "total_seconds": 251.701,
+  "training_seconds": 186.509,
+  "validation_frames_total": 3,
+  "validation_registered": 3,
+  "validation_registered_frames": [
+    "00.png",
+    "08.png",
+    "24.png"
+  ],
+  "validation_registration_rate": 1.0,
+  "validation_selected": [
+    "00.png",
+    "08.png",
+    "24.png"
+  ]
+}

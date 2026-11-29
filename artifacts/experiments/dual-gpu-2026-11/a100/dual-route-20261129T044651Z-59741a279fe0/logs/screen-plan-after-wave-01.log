@@ -1,0 +1,9 @@
+{
+  "batch": "dual-route-20261129T044651Z-59741a279fe0",
+  "device": "a100",
+  "plan": null,
+  "reason": "no eligible trials",
+  "reused": false,
+  "stage": "screen",
+  "trials": []
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-colmap-global-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/specs/optimization/golden-kitchen-12-fast-colmap-global-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "playground-12-fast-colmap-global-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T044651Z-59741a279fe0/specs/optimization/playground-12-fast-colmap-global-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  }
+]

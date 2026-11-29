@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "step": 99,
+  "split": "val",
+  "train_source_ids": [
+    "02.png",
+    "04.png",
+    "06.png",
+    "12.png",
+    "15.png",
+    "18.png",
+    "19.png",
+    "22.png",
+    "23.png"
+  ],
+  "validation_source_ids": [
+    "00.png",
+    "08.png",
+    "24.png"
+  ],
+  "views": [
+    {
+      "source_id": "00.png",
+      "image_name": "000000.jpg",
+      "psnr": 13.63597297668457,
+      "ssim": 0.3687392473220825,
+      "lpips": 0.8369513750076294
+    },
+    {
+      "source_id": "08.png",
+      "image_name": "000004.jpg",
+      "psnr": 14.409055709838867,
+      "ssim": 0.4200361967086792,
+      "lpips": 0.8254926800727844
+    },
+    {
+      "source_id": "24.png",
+      "image_name": "000011.jpg",
+      "psnr": 16.1933536529541,
+      "ssim": 0.2922375798225403,
+      "lpips": 0.6565555930137634
+    }
+  ]
+}

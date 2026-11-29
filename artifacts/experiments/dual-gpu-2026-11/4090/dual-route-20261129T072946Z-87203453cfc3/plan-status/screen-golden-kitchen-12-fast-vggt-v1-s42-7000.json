@@ -1,0 +1,8 @@
+{
+  "free_bytes": 51932028928,
+  "started_at": "2026-11-29T07:49:47Z",
+  "trials": {
+    "golden-kitchen-12-fast-colmap-sparse-v1-s42-7000": "valid",
+    "golden-kitchen-12-fast-vggt-v1-s42-7000": "valid"
+  }
+}

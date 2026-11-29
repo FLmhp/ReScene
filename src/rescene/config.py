@@ -267,3 +267,12 @@ def profile_config(name: str) -> ProfileConfig:
     except ValueError as error:
         choices = ", ".join(item.value for item in ProfileName)
         raise ValueError(f"Unknown profile {name!r}; choose one of: {choices}") from error
+
+
+def fast_geometry_config(backend: str) -> ProfileConfig:
+    """Return the FAST profile for a selectable production geometry backend."""
+    if backend == "vggt":
+        return profile_config("fast")
+    if backend == "colmap":
+        return replace(profile_config("fast"), geometry_backend="colmap", use_bundle_adjustment=True)
+    raise ValueError(f"Unknown FAST geometry backend {backend!r}; choose vggt or colmap")

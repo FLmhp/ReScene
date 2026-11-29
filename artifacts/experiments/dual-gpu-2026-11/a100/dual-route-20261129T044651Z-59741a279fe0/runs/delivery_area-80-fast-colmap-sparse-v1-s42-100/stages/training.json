@@ -1,0 +1,9 @@
+{
+  "duration_seconds": 4.302,
+  "error": "BackendError: command failed (1); see /home/loch/rescene-data/dual-route-20261129T044651Z-59741a279fe0/runs/delivery_area-80-fast-colmap-sparse-v1-s42-100/logs/training.log",
+  "finished_at": "2026-11-29T05:19:26.884114+00:00",
+  "stage": "training",
+  "started_at": "2026-11-29T05:19:22.582509+00:00",
+  "status": "failed",
+  "steps": 100
+}

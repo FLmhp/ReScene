@@ -1,0 +1,8 @@
+{
+  "backend": "vggt",
+  "duration_seconds": 26.151,
+  "finished_at": "2026-11-29T07:46:05.209006+00:00",
+  "stage": "geometry",
+  "started_at": "2026-11-29T07:45:39.057909+00:00",
+  "status": "success"
+}

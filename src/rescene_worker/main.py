@@ -26,6 +26,7 @@ import oss2
 from oss2.credentials import Credentials, CredentialsProvider
 from PIL import Image
 
+from rescene.job import worker_fast_geometry_backend
 from rescene.metrics import final_ply_path
 from rescene.preprocess import (
     IMAGE_SUFFIXES,
@@ -47,6 +48,7 @@ class WorkerConfig:
 
 
 def load_config() -> WorkerConfig:
+    worker_fast_geometry_backend()
     token_file = Path(os.environ["RESCENE_WORKER_TOKEN_FILE"])
     return WorkerConfig(
         api_url=os.environ["RESCENE_API_URL"].rstrip("/"),

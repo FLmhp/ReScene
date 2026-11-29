@@ -1,0 +1,23 @@
+{
+  "candidate_id": "golden-kitchen-24-fast-vggt-v1-base-s43-7000",
+  "final_step": 6999,
+  "ply_points": 810199,
+  "pose_and_gt_geometry": "not measured; photometric holdout only",
+  "rendered_validation_sources": [
+    "00.png",
+    "11.png",
+    "23.png"
+  ],
+  "spz_points": 810199,
+  "supported_validation_sources": [
+    "00.png",
+    "11.png",
+    "23.png"
+  ],
+  "valid": true,
+  "validation_sources": [
+    "00.png",
+    "11.png",
+    "23.png"
+  ]
+}

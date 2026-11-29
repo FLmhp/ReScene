@@ -1,0 +1,17 @@
+{
+  "algorithm": {
+    "experiment": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+    "exporter": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+    "infer": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f"
+  },
+  "created_at": "2026-11-28T19:57:05+00:00",
+  "experiment_script": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_experiment.py",
+  "experiment_sha256": "afde0a9e62b450073c0f1397a3f534df41cbc05a1e94706f268b6d1b1059ac59",
+  "exporter_script": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/export_experimental_geometry.py",
+  "exporter_sha256": "db998d23aacb68e1e7ec8a4e70821a96d682f7a9855fdcc99653dd81811ddd03",
+  "infer_script": "/root/autodl-tmp/rescene-mv4090/rescene/scripts/mvdust3r_infer.py",
+  "infer_sha256": "16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f",
+  "npz": "/root/autodl-tmp/rescene-mv4090/queue/jobs/golden-kitchen-mv-12-7000/sparse-input-v12-seed42-infer16a62d7900ba66dbb480c32be5488486db48b405d8b0d3ffa6e5ba9fbccf822f.npz",
+  "seed": 42,
+  "views": 12
+}

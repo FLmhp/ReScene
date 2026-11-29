@@ -1,0 +1,33 @@
+{
+  "available": true,
+  "evaluation_point_cloud": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/playground-80-balanced-vggt-reference-v1-s42-7000/evaluation/aligned-reconstruction.ply",
+  "frozen_source_count": 80,
+  "ground_truth_mlp": "/home/loch/rescene-data/eth3d/reference/playground/rig_scan_eval/scan_alignment.mlp",
+  "ground_truth_mlp_sha256": "c088c04af53d265b3210be3ff6cba5d1bd704935e8de2ddad1c2c22137ce4409",
+  "official_evaluator": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/root/third_party/multi-view-evaluation/build/ETH3DMultiViewEvaluation",
+  "official_evaluator_sha256": "006559404604c062012bbaa3033b2587e57f16ebedb5c497987ae246dc2be44f",
+  "point_accuracy": 0.0,
+  "point_completeness": 0.0,
+  "point_fscore": 0.0,
+  "point_metric_method": "eth3d_official",
+  "pose_only": false,
+  "posed": {
+    "evaluation_registered_images": 80,
+    "pose_ate": 0.043778887555880976,
+    "pose_rotation_error": 24.538580251371265
+  },
+  "reference_model": "/home/loch/rescene-data/eth3d/reference/playground/rig_calibration_undistorted",
+  "reference_model_digest": {
+    "combined_sha256": "3102739b6719c0dc0c3d6845a02ca5b345f92f8d4f8454b2d0e776b7c9186159",
+    "files": {
+      "cameras.txt": "164f9204a6273b952e8466daa447e71f8e887c56d2373db0e2ff90c88b290fd5",
+      "images.txt": "c861428c8cd04ba8a512ac8ccc7fb068413a3cae630afe8e51729222fb023018",
+      "points3D.txt": "784105bb69a30b426ac9af609a0191ba9992598a0773ad93625113002f1c9f2f"
+    }
+  },
+  "run": "playground-80-balanced-vggt-reference-v1-s42-7000",
+  "run_dir": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/playground-80-balanced-vggt-reference-v1-s42-7000",
+  "scene_id": "playground",
+  "schema_version": 1,
+  "threshold": 0.02
+}

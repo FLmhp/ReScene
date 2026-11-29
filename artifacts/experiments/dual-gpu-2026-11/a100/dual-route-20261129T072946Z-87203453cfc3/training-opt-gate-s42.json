@@ -1,0 +1,44 @@
+{
+  "baseline": {
+    "metrics": {
+      "lpips": 0.3707268498837948,
+      "photometric_split": "val",
+      "photometric_step": 6999,
+      "psnr": 19.63117504119873,
+      "scene_id": "delivery_area",
+      "ssim": 0.7894535213708878,
+      "validation_registration_rate": 1.0
+    },
+    "path": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/resources/delivery_area-80-fast-vggt-v1-base-s42-7000.json",
+    "resources": {
+      "gpu_samples": 329,
+      "peak_owned_gpu_mib_sampled": 28018,
+      "valid": true,
+      "wall_seconds": 171.262
+    },
+    "run": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-vggt-v1-base-s42-7000"
+  },
+  "candidate": {
+    "metrics": {
+      "lpips": 0.37165040150284767,
+      "photometric_split": "val",
+      "photometric_step": 6999,
+      "psnr": 19.909151792526245,
+      "scene_id": "delivery_area",
+      "ssim": 0.788600355386734,
+      "validation_registration_rate": 1.0
+    },
+    "path": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/resources/delivery_area-80-fast-vggt-v1-opt-s42-7000.json",
+    "resources": {
+      "gpu_samples": 333,
+      "peak_owned_gpu_mib_sampled": 28018,
+      "valid": true,
+      "wall_seconds": 172.86
+    },
+    "run": "/home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-vggt-v1-opt-s42-7000"
+  },
+  "failures": [
+    "resources did not improve: candidate wall 172.860s vs 171.262s and peak 28018.0 MiB vs 28018.0 MiB"
+  ],
+  "passed": false
+}

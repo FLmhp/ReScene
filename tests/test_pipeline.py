@@ -1,8 +1,10 @@
 import json
+from dataclasses import replace
 
 import pytest
 
 from rescene import pipeline
+from rescene.config import fast_geometry_config
 from rescene.pipeline import _clear_colmap_outputs, _run_dir_has_results, _sparse_has_points
 
 
@@ -448,6 +450,46 @@ def test_matching_failure_retries_the_other_matcher(tmp_path, monkeypatch, sourc
     assert [command[command.index("--matcher") + 1] for command in commands] == matchers
     degradation = json.loads((output / "degradation.json").read_text(encoding="utf-8"))
     assert degradation["reason"] == "matcher_retry"
+
+
+def _successful_but_empty_geometry_run(tmp_path, monkeypatch):
+    source = tmp_path / "input"
+    source.mkdir()
+    (source / "frame.jpg").touch()
+    output = tmp_path / "output"
+    commands = []
+    monkeypatch.setattr(pipeline, "_environment", lambda root: {})
+    monkeypatch.setattr(
+        pipeline,
+        "preprocess_input",
+        lambda path, dest, **kwargs: (dest / "input_manifest.json").write_text('{"settings":{"seed":42}}'),
+    )
+    monkeypatch.setattr(pipeline, "run_command", lambda command, log_path, *, cwd: commands.append(command))
+    return source, output, commands
+
+
+@pytest.mark.parametrize("use_bundle_adjustment", [False, True])
+def test_fast_colmap_empty_sparse_fails_without_a_vggt_fallback(tmp_path, monkeypatch, use_bundle_adjustment):
+    source, output, commands = _successful_but_empty_geometry_run(tmp_path, monkeypatch)
+    config = replace(fast_geometry_config("colmap"), use_bundle_adjustment=use_bundle_adjustment)
+
+    with pytest.raises(RuntimeError, match="without sparse 3D points"):
+        pipeline.run_pipeline("fast", source, "empty", config_override=config, output_dir=output)
+
+    assert len(commands) == 1
+    assert commands[0][commands[0].index("--camera-model") + 1] == "SIMPLE_RADIAL"
+    assert not (output / "degradation.json").exists()
+
+
+def test_fast_vggt_empty_sparse_keeps_its_bundle_adjustment_retry(tmp_path, monkeypatch):
+    source, output, commands = _successful_but_empty_geometry_run(tmp_path, monkeypatch)
+    config = fast_geometry_config("vggt")
+
+    with pytest.raises(RuntimeError, match="BA fallback completed without sparse"):
+        pipeline.run_pipeline("fast", source, "empty", config_override=config, output_dir=output)
+
+    assert len(commands) == 2
+    assert json.loads((output / "degradation.json").read_text(encoding="utf-8"))["reason"] == "empty_sparse"
 
 
 def test_environment_hashes_are_cached_and_force_rehash(tmp_path, monkeypatch):

@@ -1,0 +1,26 @@
+[
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-vggt-v1-opt-s42-7000",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/specs/training-opt/golden-kitchen-12-fast-vggt-v1-opt-s42-7000.json",
+    "wall_estimate_seconds": 2400
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-vggt-v1-opt-s43-7000",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/specs/training-opt/golden-kitchen-12-fast-vggt-v1-opt-s43-7000.json",
+    "wall_estimate_seconds": 2400
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-vggt-v1-opt-s44-7000",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T072946Z-87203453cfc3/specs/training-opt/golden-kitchen-12-fast-vggt-v1-opt-s44-7000.json",
+    "wall_estimate_seconds": 2400
+  }
+]

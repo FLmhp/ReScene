@@ -1,0 +1,34 @@
+[
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-vggt-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-vggt-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "golden-kitchen-12-fast-colmap-sparse-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/golden-kitchen-12-fast-colmap-sparse-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "playground-12-fast-vggt-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-vggt-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  },
+  {
+    "expected_write_bytes": 5368709120,
+    "name": "playground-12-fast-colmap-sparse-v1-s42-100",
+    "profile": "fast",
+    "repeat": 1,
+    "spec": "/root/autodl-tmp/dual-route-20261129T062034Z-af7fe330d260/specs/screen/playground-12-fast-colmap-sparse-v1-s42-100.json",
+    "wall_estimate_seconds": 600
+  }
+]

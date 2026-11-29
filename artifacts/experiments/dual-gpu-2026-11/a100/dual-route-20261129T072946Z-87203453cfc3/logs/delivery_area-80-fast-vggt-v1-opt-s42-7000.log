@@ -1,0 +1,4 @@
+[SPZ] Loading: /home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-vggt-v1-opt-s42-7000/gsplat/ply/point_cloud_6999.ply
+[SPZ] Loading 321673 points
+[SPZ] loadSpzPacked (NGSP): version=4, numPoints=321673, shDegree=3, numStreams=6, tocByteOffset=32
+TRIAL_VALID /home/loch/rescene-data/dual-route-20261129T072946Z-87203453cfc3/runs/delivery_area-80-fast-vggt-v1-opt-s42-7000

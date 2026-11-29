@@ -1,0 +1,35 @@
+{
+  "abort_reason": null,
+  "gpu_samples": 329,
+  "peak_owned_gpu_mib_sampled": 19422,
+  "phase_gpu": {
+    "export": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 0,
+      "samples": 0
+    },
+    "geometry": {
+      "mean_utilization_percent": 59.8,
+      "peak_owned_mib": 19422,
+      "samples": 5
+    },
+    "preprocess": {
+      "mean_utilization_percent": null,
+      "peak_owned_mib": 0,
+      "samples": 0
+    },
+    "training": {
+      "mean_utilization_percent": 85.89,
+      "peak_owned_mib": 1252,
+      "samples": 27
+    }
+  },
+  "profile": "fast",
+  "returncode": 0,
+  "sample_interval_seconds": 0.5,
+  "spec_sha256": "4630920a23ccf19a67df1cac615fa7619dc8dea3f3da1ed2ead3bb7403b9b8ef",
+  "trial": "delivery_area-80-fast-vggt-v1-base-s44-7000",
+  "trial_failure": null,
+  "valid": true,
+  "wall_seconds": 171.12
+}
