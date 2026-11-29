@@ -1069,3 +1069,87 @@ def test_plan_does_not_use_balanced_after_oom_missing_validation_failure(tmp_pat
     second = study.plan(loaded, work, "screen")
     assert second["plan"] is None
     assert second["trials"] == []
+
+
+def test_route_overrides_reach_only_the_named_route(tmp_path):
+    fixtures, path = make_4090_fixtures(tmp_path)
+    work = make_work(tmp_path)
+    fixtures["route_overrides"] = {study.ROUTE_COLMAP: {"colmap_mapper": "global"}}
+    write_json(path, fixtures)
+    loaded = study.load_fixtures(path, work)
+    lock = study.environment_lock(work)
+    context = study.scene_context(loaded, "golden-kitchen")
+    candidate = study.build_spec(loaded, work, "screen", "golden-kitchen", 42, study.ROUTE_COLMAP, 100, context, lock)
+    control = study.build_spec(loaded, work, "screen", "golden-kitchen", 42, study.ROUTE_VGGT, 100, context, lock)
+    assert candidate["overrides"] == {"colmap_mapper": "global"}
+    assert control["overrides"] == {}
+    assert trial_config(candidate).colmap_mapper == "global"
+    assert trial_config(control).colmap_mapper == "incremental"
+    assert candidate["selected_sources"] == control["selected_sources"]
+
+
+def test_fixtures_reject_invalid_route_overrides(tmp_path):
+    work = make_work(tmp_path)
+    fixtures, path = make_4090_fixtures(tmp_path)
+    fixtures["route_overrides"] = {"fast-colmap-global-v1": {"colmap_mapper": "global"}}
+    write_json(path, fixtures)
+    with pytest.raises(ValueError, match="Unsupported route in route_overrides"):
+        study.load_fixtures(path, work)
+    fixtures["route_overrides"] = {study.ROUTE_COLMAP: ["colmap_mapper"]}
+    write_json(path, fixtures)
+    with pytest.raises(ValueError, match="route_overrides for fast-colmap-sparse-v1 must be a mapping"):
+        study.load_fixtures(path, work)
+    fixtures["route_overrides"] = []
+    write_json(path, fixtures)
+    with pytest.raises(ValueError, match="route_overrides must be a mapping"):
+        study.load_fixtures(path, work)
+
+
+def test_fixtures_only_accept_a_frozen_root_on_a100(tmp_path):
+    work = make_work(tmp_path)
+    fixtures, path = make_4090_fixtures(tmp_path)
+    fixtures["frozen_root"] = str(tmp_path)
+    write_json(path, fixtures)
+    with pytest.raises(ValueError, match="Only A100 fixtures may set frozen_root"):
+        study.load_fixtures(path, work)
+    fixtures, _selected, _hashes, frozen_path, _frozen = make_a100_origin_assets(tmp_path)
+    fixtures["scenes"] = {"delivery_area": {}}
+    fixtures["frozen_root"] = str(tmp_path / "missing-frozen")
+    write_json(path, fixtures)
+    with pytest.raises(ValueError, match="frozen_root must be an existing directory"):
+        study.load_fixtures(path, work)
+    fixtures["frozen_root"] = str(frozen_path.parent)
+    write_json(path, fixtures)
+    assert study.load_fixtures(path, work)["frozen_root"] == str(frozen_path.parent)
+
+
+def test_a100_custom_frozen_root_supplies_the_window(tmp_path):
+    fixtures, selected, hashes, frozen_path, frozen = make_a100_origin_assets(tmp_path)
+    scene = "delivery_area"
+    batch_root = tmp_path / "batch-frozen" / "eth3d-ready"
+    batch = json.loads(json.dumps(frozen))
+    batch["subsets"]["80"]["validation"] = {"sources": [0, 1, 2]}
+    batch["subsets"]["80"]["scene"] = str(tmp_path / "inputs" / scene)
+    write_json(batch_root / scene / "frozen.json", batch)
+    fixtures["frozen_root"] = str(batch_root)
+    assets = study._a100_scene_assets(fixtures, scene, selected, hashes, [0, 1, 2])
+    assert set(assets["origins"]) == set(selected)
+    assert len(assets["poses"]) == 80
+    assert assets["controls"]["passed"] is True
+    default = {key: value for key, value in fixtures.items() if key != "frozen_root"}
+    with pytest.raises(ValueError, match="validation indexes differ"):
+        study._a100_scene_assets(default, scene, selected, hashes, [0, 1, 2])
+    with pytest.raises(ValueError, match="source_sha256 differs"):
+        study._a100_scene_assets(fixtures, scene, selected, {**hashes, selected[0]: "9" * 64}, [0, 1, 2])
+    assert frozen_path == tmp_path / "eth3d" / "ready" / scene / "frozen.json"
+
+
+def test_a100_missing_eighty_subset_names_scene_and_key(tmp_path):
+    fixtures, selected, hashes, _frozen_path, frozen = make_a100_origin_assets(tmp_path)
+    batch_root = tmp_path / "batch-frozen" / "eth3d-ready"
+    batch = json.loads(json.dumps(frozen))
+    del batch["subsets"]["80"]
+    write_json(batch_root / "delivery_area" / "frozen.json", batch)
+    fixtures["frozen_root"] = str(batch_root)
+    with pytest.raises(ValueError, match=r"delivery_area: frozen.json has no subsets\['80'\]"):
+        study._a100_scene_assets(fixtures, "delivery_area", selected, hashes, [0, 1])

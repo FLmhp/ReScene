@@ -220,8 +220,21 @@ def load_fixtures(path: Path, work_root: Path) -> dict:
     if device == "a100":
         if not nonempty_string(eth3d) or not Path(str(eth3d)).is_dir():
             raise ValueError("A100 fixtures require an existing eth3d_root")
+        frozen_root = fixtures.get("frozen_root")
+        if frozen_root is not None and (not nonempty_string(frozen_root) or not Path(str(frozen_root)).is_dir()):
+            raise ValueError("A100 fixtures frozen_root must be an existing directory")
     elif eth3d is not None:
         raise ValueError("4090 fixtures must set eth3d_root to null")
+    if device != "a100" and "frozen_root" in fixtures:
+        raise ValueError("Only A100 fixtures may set frozen_root")
+    overrides = fixtures.get("route_overrides", {})
+    if not isinstance(overrides, dict):
+        raise ValueError("Fixtures route_overrides must be a mapping of route to overrides")
+    for route, value in overrides.items():
+        if route not in ROUTES:
+            raise ValueError(f"Unsupported route in route_overrides: {route}")
+        if not isinstance(value, dict):
+            raise ValueError(f"Fixtures route_overrides for {route} must be a mapping")
     for scene in scenes:
         if scene not in DEVICE_SCENES[device]:
             raise ValueError(f"Unsupported {device} scene: {scene}")
@@ -265,7 +278,8 @@ def _scene_fields(fixtures: dict, scene: str) -> dict:
 
 def _a100_scene_assets(fixtures: dict, scene: str, selected: list[str], hashes: dict, indexes: list[int]) -> dict:
     eth3d = Path(str(fixtures["eth3d_root"]))
-    frozen_path = eth3d / "ready" / scene / "frozen.json"
+    frozen_root = Path(str(fixtures.get("frozen_root") or (eth3d / "ready")))
+    frozen_path = frozen_root / scene / "frozen.json"
     if not frozen_path.is_file():
         raise FileNotFoundError(f"Missing A100 frozen metadata: {frozen_path}")
     frozen = read_json(frozen_path)
@@ -581,7 +595,7 @@ def build_spec(
         "steps": steps,
         "group": group,
         "purpose": f"{fixtures['device']} {route} {stage} {scene} seed {seed} {steps} steps",
-        "overrides": {},
+        "overrides": dict(fixtures.get("route_overrides", {}).get(route, {})),
         "environment_lock": str(lock["path"]),
         "environment_lock_sha256": lock["sha256"],
         "keep_artifacts": True,
