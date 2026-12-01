@@ -1,10 +1,12 @@
 import { legalDocuments, type LegalDocumentId } from "@rescene/schemas";
-import { useCallback, useEffect, useState, type PropsWithChildren } from "react";
+import * as SplashScreen from "expo-splash-screen";
+import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import {
   AccessibilityInfo,
   AppState,
   BackHandler,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   StatusBar,
   View,
@@ -55,6 +57,19 @@ type Session = "loading" | "signed-in" | "signed-out" | "offline";
 
 const RETRY_AFTER_MS = 5 * 60_000;
 const MAX_WAIT_MS = 6 * 60 * 60_000;
+const SPLASH_TIMEOUT_MS = 8_000;
+
+const DEEP_LINK_ROUTES: Record<string, RootPage> = {
+  projects: "projects",
+  "new-project": "new-project",
+  notifications: "notifications",
+};
+
+/** Only the three published entry points may navigate; everything else is ignored. */
+function parseDeepLink(url: string): RootPage | null {
+  const match = /^rescene:\/\/([^/?#]+)/i.exec(url);
+  return match ? DEEP_LINK_ROUTES[match[1]!.toLowerCase()] ?? null : null;
+}
 
 const ROUTE_TITLES: Record<string, string> = {
   projects: "项目列表",
@@ -125,6 +140,32 @@ export function AppRoot() {
   const [revision, setRevision] = useState(0);
   const [materialsRequest, setMaterialsRequest] = useState(0);
   const route = routes[routes.length - 1]!;
+  const sessionRef = useRef<Session>("loading");
+  sessionRef.current = session;
+  const pendingDeepLink = useRef<RootPage | null>(null);
+  const lastDeepLink = useRef<{ url: string; at: number } | null>(null);
+  const splashHidden = useRef(false);
+
+  const hideSplash = useCallback(() => {
+    if (splashHidden.current) return;
+    splashHidden.current = true;
+    void SplashScreen.hideAsync().catch(() => undefined);
+  }, []);
+
+  const openRootPage = useCallback((target: RootPage) => {
+    setRoutes((current) => current.length === 1 && current[0]?.name === target ? current : [{ name: target }]);
+  }, []);
+
+  const receiveDeepLink = useCallback((url: string | null | undefined) => {
+    if (!url) return;
+    const previous = lastDeepLink.current;
+    if (previous && previous.url === url && Date.now() - previous.at < 3_000) return;
+    lastDeepLink.current = { url, at: Date.now() };
+    const target = parseDeepLink(url);
+    if (!target) return;
+    if (sessionRef.current === "signed-in") openRootPage(target);
+    else pendingDeepLink.current = target;
+  }, [openRootPage]);
 
   const push = (next: Route) => setRoutes((current) => [...current, next]);
   const back = useCallback(
@@ -138,6 +179,8 @@ export function AppRoot() {
     return current;
   }), []);
   const resetToLogin = useCallback((message: string) => {
+    pendingDeepLink.current = null;
+    lastDeepLink.current = null;
     setRoutes([{ name: "projects" }]);
     setAuthMode("login");
     setNotice(message);
@@ -164,8 +207,35 @@ export function AppRoot() {
   }, []);
 
   useEffect(() => {
-    void bootstrap();
-  }, [bootstrap]);
+    void bootstrap().finally(hideSplash);
+  }, [bootstrap, hideSplash]);
+
+  // A broken secure store or a stalled native call must never trap the splash.
+  useEffect(() => {
+    const timer = setTimeout(hideSplash, SPLASH_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [hideSplash]);
+
+  useEffect(() => {
+    let active = true;
+    void Linking.getInitialURL()
+      .then((url) => { if (active) receiveDeepLink(url); })
+      .catch(() => undefined);
+    const subscription = Linking.addEventListener("url", ({ url }) => receiveDeepLink(url));
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [receiveDeepLink]);
+
+  // A link that arrived while signed out is consumed exactly once after login.
+  useEffect(() => {
+    if (session !== "signed-in") return;
+    const target = pendingDeepLink.current;
+    if (!target) return;
+    pendingDeepLink.current = null;
+    openRootPage(target);
+  }, [openRootPage, session]);
 
   // Renew shortly before expiry, or end the session once the credential has expired.
   useEffect(() => {

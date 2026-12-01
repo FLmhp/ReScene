@@ -55,8 +55,9 @@ export function SettingsView({
   onAppearanceChange,
   appVersion,
 }: SettingsViewProps) {
-  // A desktop window keeps the directory visible even at its 960px minimum width.
-  const stacked = platform === "web" && narrow;
+  // Narrow windows stack both platforms: the desktop shell can now shrink to 640px,
+  // so a fixed two-column directory would squeeze the form.
+  const stacked = narrow;
   const [mobileSection, setMobileSection] = useState(false);
   const [accountPage, setAccountPage] = useState<"account" | "password">("account");
   const [legalDocument, setLegalDocument] = useState<LegalDocumentId>(legalDocuments[0]?.id ?? "terms");

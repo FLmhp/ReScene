@@ -20,6 +20,8 @@ const MEDIA_ROOT = `${FileSystem.documentDirectory}rescene-media/`;
 
 /** An upload writes a full second copy to the cache, so reserve trailer and metadata overhead. */
 const COPY_HEADROOM = 1024 * 1024;
+const UPLOAD_CHUNK_BYTES = 4 * 1024 * 1024;
+const PROGRESS_INTERVAL_MS = 250;
 const UPLOAD_BODY = /^rescene-.+\.post$/;
 
 /** The device cannot hold the copy this upload needs; retrying cannot help until space is freed. */
@@ -58,14 +60,22 @@ async function removePickerCacheCopy(uri: string): Promise<void> {
 
 /**
  * A crash or a killed process can leave a whole-file body in the cache. Sweep
- * them at launch so repeated large uploads cannot fill the device.
+ * them before the first upload of this launch so repeated large uploads cannot
+ * fill the device, without rescanning the cache for every file in a batch.
  */
-export function clearOrphanUploadBodies(): void {
+let orphanSweep: Promise<void> | null = null;
+
+function clearOrphanUploadBodies(): void {
   let entries: (Directory | File)[];
   try { entries = Paths.cache.list(); } catch { return; }
   for (const entry of entries) {
     if (entry instanceof File && UPLOAD_BODY.test(entry.name)) deleteQuietly(entry);
   }
+}
+
+function ensureOrphanUploadBodiesCleared(): Promise<void> {
+  if (!orphanSweep) orphanSweep = Promise.resolve().then(clearOrphanUploadBodies);
+  return orphanSweep;
 }
 
 /** Keep the queue-owned copy inside the account's directory, never the picker cache. */
@@ -92,13 +102,21 @@ export async function persistPickedFile(
   requireFreeSpace(file.size + COPY_HEADROOM);
   const uri = directory + managedMediaName(id, file.name);
   try {
-    await FileSystem.copyAsync({ from: file.uri, to: uri });
+    let moved = false;
+    try {
+      // The picker copy is disposable, so claim it instead of duplicating a
+      // multi-gigabyte video when the cache and app storage share a volume.
+      await FileSystem.moveAsync({ from: file.uri, to: uri });
+      moved = true;
+    } catch {
+      await FileSystem.copyAsync({ from: file.uri, to: uri });
+    }
     const stored = new File(uri);
     if (!stored.exists) throw new Error("素材副本不可读，请检查设备存储。");
     const size = stored.size;
     if (typeof size !== "number" || size <= 0) throw new Error("素材副本不可读，请检查设备存储。");
     if (file.size > 0 && size !== file.size) throw new Error("素材副本不完整，请重新选择该文件。");
-    await removePickerCacheCopy(file.uri);
+    if (!moved) await removePickerCacheCopy(file.uri);
     return { uri, size };
   } catch (reason) {
     await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
@@ -162,6 +180,17 @@ async function postToOss(
     return `--${boundary}\r\nContent-Disposition: form-data; name="${key}"\r\n\r\n${value}\r\n`;
   }).join("");
   if (!/^[a-zA-Z0-9.+-]+\/[a-zA-Z0-9.+-]+$/.test(file.mimeType)) throw new Error("无效的上传文件类型");
+  // Native progress fires many times per second; keep the UI at a readable
+  // integer cadence while the terminal state is reported immediately by the caller.
+  let lastPercent = -1;
+  let lastReportedAt = 0;
+  const reportProgress = (percent: number) => {
+    const now = Date.now();
+    if (percent === lastPercent || now - lastReportedAt < PROGRESS_INTERVAL_MS) return;
+    lastPercent = percent;
+    lastReportedAt = now;
+    onProgress?.(percent);
+  };
   // The body duplicates the whole file in the cache; refuse before writing
   // rather than failing with ENOSPC after an hour of copying.
   requireFreeSpace(file.size + COPY_HEADROOM);
@@ -176,7 +205,7 @@ async function postToOss(
       try {
         let copied = 0;
         while (copied < file.size) {
-          const bytes = await reader.readBytes(Math.min(1024 * 1024, file.size - copied));
+          const bytes = await reader.readBytes(Math.min(UPLOAD_CHUNK_BYTES, file.size - copied));
           if (!bytes.length) throw new Error("上传文件已变更，请重新选择");
           await writer.writeBytes(bytes);
           copied += bytes.length;
@@ -193,7 +222,7 @@ async function postToOss(
     const result = await body.upload(url, {
       headers: { "Content-Type": `multipart/form-data; boundary=${boundary}` },
       onProgress: ({ bytesSent, totalBytes }) => {
-        if (totalBytes > 0) onProgress?.(Math.min(99, Math.floor((bytesSent / totalBytes) * 99)));
+        if (totalBytes > 0) reportProgress(Math.min(99, Math.floor((bytesSent / totalBytes) * 99)));
       },
     });
     if (result.status < 200 || result.status >= 300) throw new Error(`OSS 上传失败：HTTP ${result.status}`);
@@ -217,6 +246,7 @@ export async function uploadFile(
   options?: { assetId?: string; onAsset?: (assetId: string) => void | Promise<void> },
 ): Promise<string> {
   assertQueueOwner(owner);
+  await ensureOrphanUploadBodiesCleared();
   const report = (percent: number) => { if (isQueueOwnerCurrent(owner)) onProgress?.(percent); };
   report(0);
   const digest = await sha256Of(file);

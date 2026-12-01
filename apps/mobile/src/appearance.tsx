@@ -4,7 +4,7 @@ import {
   type Colorway, type DisplayPreferences, type Palette, type ThemePreference,
 } from "@rescene/design-tokens";
 import * as FileSystem from "expo-file-system/legacy";
-import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { useColorScheme } from "react-native";
 
 const preferenceFile = `${FileSystem.documentDirectory}${THEME_STORAGE_KEY}.json`;
@@ -90,7 +90,10 @@ export function AppearanceProvider({ children, active }: PropsWithChildren<{ act
   const effectivePreference = active ? preference : "system";
   const effectiveDisplay = active ? display : defaults;
   const dark = effectivePreference === "dark" || (effectivePreference === "system" && system === "dark");
-  const theme = resolvePalette(effectiveDisplay.colorway, dark, effectiveDisplay.primary);
+  const theme = useMemo(
+    () => resolvePalette(effectiveDisplay.colorway, dark, effectiveDisplay.primary),
+    [dark, effectiveDisplay.colorway, effectiveDisplay.primary],
+  );
   return <AppearanceContext.Provider value={{ theme, dark, preference: effectivePreference, colorway: effectiveDisplay.colorway, display: effectiveDisplay, scale: FONT_SIZE_SCALES[effectiveDisplay.fontSize], saveError: active ? saveError : "", setPreference, setColorway, setDisplay, resetAppearance }}>{children}</AppearanceContext.Provider>;
 }
 

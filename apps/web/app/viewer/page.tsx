@@ -1,11 +1,21 @@
 "use client";
 
 import { ResceneApiError, ResceneClient } from "@rescene/api-client";
-import { Viewer } from "@rescene/viewer";
+import type { ViewerProps } from "@rescene/viewer";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent } from "react";
 import { API_BASE as API } from "../env";
 import { messageOf, pickScene } from "../scene";
+
+// Spark/three only load once a scene URL exists, so login, error and invalid-token
+// states never download the engine. See app/page.tsx for the abandoned React type
+// identity that next/dynamic needs at this boundary.
+const Viewer = dynamic(
+  () => import("@rescene/viewer").then((module) => module.Viewer as unknown as never),
+  { ssr: false, loading: () => <p role="status">正在准备三维查看器…</p> },
+) as unknown as ComponentType<ViewerProps>;
+
 const TOKEN_KEY = "rescene-token";
 
 type Phase = "loading" | "ready" | "login" | "error";
@@ -185,7 +195,7 @@ export default function ViewerPage() {
         <h1>三维场景</h1>
       </header>
       {phase === "ready" && src ? (
-        <Viewer key={`${src}:${renewal}`} src={src} reconstructionId={reconstructionId} onRetry={retry} />
+        <Viewer key={`${src}:${renewal}`} src={src} reconstructionId={reconstructionId} keyboardControls onRetry={retry} />
       ) : (
         <section className="empty" aria-live="polite">
           {phase === "login" ? (

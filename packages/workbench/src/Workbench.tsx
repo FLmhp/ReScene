@@ -33,7 +33,7 @@ import { AssetPreview } from "./AssetPreview";
 import { ProjectCard } from "./ProjectCard";
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
-export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
+export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; keyboardControls?: boolean; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
 export type WorkbenchProps = { client: ResceneClient; uploader: UploadAdapter; viewer: ComponentType<WorkbenchViewerProps>; tokenStore: KeyValueStore; webBaseUrl: string; platform: "web" | "desktop"; appVersion: string };
 
 const TOKEN_KEY = "rescene-token";
@@ -173,6 +173,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
   const [assetPages, setAssetPages] = useState([""]);
   const [jobPages, setJobPages] = useState([""]);
+  // `refresh` reads the committed stacks through refs: a page change already
+  // triggers an explicit refresh, so keeping them in its dependency list only
+  // re-armed the 15s timer and sent a second, identical workspace request.
+  const assetPagesRef = useRef(assetPages);
+  assetPagesRef.current = assetPages;
+  const jobPagesRef = useRef(jobPages);
+  jobPagesRef.current = jobPages;
   const pendingPage = useRef<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
   const [pageRequest, setPageRequest] = useState<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
   const [failedPage, setFailedPage] = useState<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
@@ -186,6 +193,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
   const [liveJob, setLiveJob] = useState<Job | null>(null);
   const [uploadBatches, setUploadBatches] = useState<Record<string, UploadBatch>>({});
+  const uploadAbort = useRef<AbortController | null>(null);
   const [creating, setCreating] = useState(false);
   const createLock = useRef(false);
   const projectAttempt = useRef<{ name: string; key: string } | null>(null);
@@ -502,8 +510,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         if (!detailRef.current) setDetailLoading(true);
         const candidate = pendingPage.current;
         try {
-          const assets = candidate?.projectId === selected && candidate.kind === "assets" ? candidate.stack : assetPages;
-          const jobs = candidate?.projectId === selected && candidate.kind === "jobs" ? candidate.stack : jobPages;
+          const assets = candidate?.projectId === selected && candidate.kind === "assets" ? candidate.stack : assetPagesRef.current;
+          const jobs = candidate?.projectId === selected && candidate.kind === "jobs" ? candidate.stack : jobPagesRef.current;
           const project = await client.getWorkspace(selected, assets[assets.length - 1], jobs[jobs.length - 1]);
           if (selectedRef.current === selected && current() && pendingPage.current === candidate) {
             if (candidate) {
@@ -553,10 +561,28 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         if (detailRef.current) setStaleRefresh({ message: text, at: Date.now() });
       }
     }
-  }, [adoptVerifiedUser, assetPages, client, expire, jobPages, loadNotifications, loadUnread, selected, token]);
+  }, [adoptVerifiedUser, client, expire, loadNotifications, loadUnread, selected, token]);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
-  useEffect(() => { void refresh(); const timer = setInterval(() => void refresh(), 15000); return () => clearInterval(timer); }, [refresh]);
+  const refreshing = useRef(false);
+  // Timers stay silent while the tab is hidden and catch up once when it returns.
+  // The guard keeps the visibility handler and the interval from overlapping.
+  const refreshIfVisible = useCallback(() => {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    const settled = () => { refreshing.current = false; };
+    void refreshRef.current().then(settled, settled);
+  }, []);
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => { if (!document.hidden) refreshIfVisible(); }, 15000);
+    const onVisibility = () => { if (!document.hidden) refreshIfVisible(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refresh, refreshIfVisible]);
   useEffect(() => {
     const previous = previousUnreadCount.current;
     previousUnreadCount.current = unreadCount;
@@ -631,7 +657,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   useEffect(() => {
     if (!token || !activeJobId) return;
     const id = activeJobId;
-    // `refresh` changes identity with pagination and tokens; keeping it in a ref avoids resubscribing (and replaying stages) on every page change.
+    // `refresh` changes identity with the token; keeping it in a ref avoids resubscribing (and replaying stages) on token renewal.
     return client.subscribeJob(id, (event: JobEvent) => {
       if ("stage" in event) {
         const row: TimelineRow = { key: `live-${++liveEventKey.current}`, jobId: id, stage: event.stage, status: event.status, progress: event.progress, message: event.message, metrics: event.metrics };
@@ -718,9 +744,16 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     pollLogs.current = () => { void read(); };
     void read();
     const timer = setInterval(() => {
+      if (document.hidden) return;
       if (!completed || ACTIVE[latestRef.current?.status ?? ""]) void read();
     }, 3000);
+    const onVisibility = () => {
+      if (document.hidden) return;
+      pollLogs.current?.();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       logsGeneration.current += 1;
       pollLogs.current = null;
       clearInterval(timer);
@@ -1082,7 +1115,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     setUploadBatches((batches) => {
       const batch = batches[projectId];
       if (!batch) return batches;
-      const items = batch.items.filter((item) => item.status !== "完成");
+      const items = batch.items.filter((item) => item.status !== "完成" && item.status !== "已取消");
       if (items.length) return { ...batches, [projectId]: { ...batch, items, busy: false } };
       const next = { ...batches };
       delete next[projectId];
@@ -1114,14 +1147,28 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       return { ...batches, [projectId]: { ...batch, items: batch.items.map((item, n) => n === index ? { ...item, ...patch } : item) } };
     });
   }
-  async function transfer(file: File, projectId: string, index: number) {
+  async function transfer(file: File, projectId: string, index: number, controller: AbortController) {
     patchUpload(projectId, index, { status: "上传中", retryable: false });
     try {
-      await uploader.upload({ projectId, file }, (progress) => patchUpload(projectId, index, { progress, status: "上传中" }));
+      await uploader.upload({ projectId, file, signal: controller.signal }, (progress) => patchUpload(projectId, index, { progress, status: "上传中" }));
       patchUpload(projectId, index, { progress: 100, status: "完成" });
     } catch (error) {
-      patchUpload(projectId, index, { status: `失败：${error instanceof Error ? error.message : "上传失败"}`, retryable: true });
+      if (controller.signal.aborted) {
+        patchUpload(projectId, index, { status: "已取消", retryable: false });
+        setMessage(`已取消上传 ${file.name}`);
+      } else {
+        patchUpload(projectId, index, { status: `失败：${error instanceof Error ? error.message : "上传失败"}`, retryable: true });
+      }
+    } finally {
+      if (uploadAbort.current === controller) uploadAbort.current = null;
     }
+  }
+  function cancelUpload(projectId: string) {
+    const controller = uploadAbort.current;
+    if (!controller || controller.signal.aborted) return;
+    controller.abort();
+    setMessage("正在取消上传…");
+    setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], items: batches[projectId]!.items.map((item) => item.status === "上传中" ? { ...item, status: "正在取消…" } : item) } } : batches);
   }
   async function upload(files: FileList | null) {
     const projectId = selected;
@@ -1146,7 +1193,11 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setMessage("");
       if (warnings.length && !window.confirm(`素材检查提示\n${summarizeMediaWarnings(warnings)}\n仍然上传？`)) return;
       setUploadBatches((batches) => ({ ...batches, [projectId]: { busy: true, items: list.map((file) => ({ name: file.name, progress: 0, status: "等待上传", file, projectId })) } }));
-      for (let index = 0; index < list.length; index++) await transfer(list[index], projectId, index);
+      for (let index = 0; index < list.length; index++) {
+        const controller = new AbortController();
+        uploadAbort.current = controller;
+        await transfer(list[index], projectId, index, controller);
+      }
       if (selectedRef.current === projectId) await refresh();
     } catch (error) {
       if (selectedRef.current === projectId) { setMessage(""); setMaterialError(error instanceof Error ? error.message : "素材检查失败"); }
@@ -1160,8 +1211,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     const item = batch?.items[index];
     if (!item?.file || !item.projectId || batch?.busy) return;
     setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], busy: true } } : batches);
+    const controller = new AbortController();
+    uploadAbort.current = controller;
     try {
-      await transfer(item.file, item.projectId, index);
+      await transfer(item.file, item.projectId, index, controller);
       if (selectedRef.current === projectId) await refresh();
     } finally {
       settleUploads(projectId);
@@ -1550,6 +1603,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     {uploads.map((item, index) => (
                       <p key={`${index}-${item.name}`}>
                         {item.name} · {item.status} · {Math.round(item.progress)}%
+                        {item.status === "上传中" ? <button type="button" onClick={() => cancelUpload(selected)}>取消上传</button> : null}
                         {item.retryable ? <button disabled={uploading} onClick={() => runAction(() => retryUpload(index))}>重试上传</button> : null}
                       </p>
                     ))}
@@ -1723,6 +1777,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       reconstructionId={scene.reconstructionId}
                       sha256={artifact.sha256 ?? undefined}
                       size={artifact.size ?? undefined}
+                      keyboardControls
                       onStatus={(status, statusDetail) => setViewerStatus(statusDetail ?? (status === "ready" ? "" : status === "loading" ? "正在加载场景" : "场景加载失败"))}
                       onRetry={() => runAction(() => openScene(scene.reconstructionId, scene.kind))}
                     />

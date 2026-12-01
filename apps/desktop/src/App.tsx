@@ -1,5 +1,5 @@
 import { ResceneClient } from "@rescene/api-client";
-import { createWebUploader } from "@rescene/uploader/web";
+import type { ProgressReporter, UploadAdapter, UploadRequest, UploadResult } from "@rescene/uploader";
 import type { ViewerProps } from "@rescene/viewer";
 import { Workbench, type KeyValueStore } from "@rescene/workbench";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
@@ -21,10 +21,34 @@ const tokenStore: KeyValueStore = {
 };
 
 /**
+ * ali-oss and hash-wasm move out of the startup entry into a chunk loaded by the
+ * first `upload()`. A rejected import is dropped from the cache so a transient
+ * chunk failure can be retried instead of wedging every later upload.
+ */
+function createLazyUploader(client: ResceneClient): UploadAdapter {
+  let adapter: Promise<UploadAdapter> | null = null;
+  const load = (): Promise<UploadAdapter> =>
+    (adapter ??= import("@rescene/uploader/web").then((module) => module.createWebUploader(client)));
+  return {
+    async upload(request: UploadRequest, onProgress: ProgressReporter): Promise<UploadResult> {
+      const pending = load();
+      let target: UploadAdapter;
+      try {
+        target = await pending;
+      } catch (error) {
+        if (adapter === pending) adapter = null;
+        throw error;
+      }
+      return target.upload(request, onProgress);
+    },
+  };
+}
+
+/**
  * Tauri must show only a size- and SHA-256-verified cache entry. A remote URL is
  * used directly only in browser preview, where the native cache is unavailable.
  */
-function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, onStatus, onRetry }: ViewerProps) {
+function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, keyboardControls, onStatus, onRetry }: ViewerProps) {
   const [cached, setCached] = useState<{ identity: string; src: string } | null>(null);
   const [failure, setFailure] = useState<{ identity: string; message: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -89,6 +113,7 @@ function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, onSt
         reconstructionId={reconstructionId}
         sha256={sha256}
         size={size}
+        keyboardControls={keyboardControls}
         onStatus={onStatus}
         onRetry={onRetry}
       /></Suspense>
@@ -150,6 +175,7 @@ function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, onSt
       reconstructionId={reconstructionId}
       sha256={sha256}
       size={size}
+      keyboardControls={keyboardControls}
       onStatus={onStatus}
       onRetry={retry}
     /></Suspense>
@@ -158,7 +184,7 @@ function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, onSt
 
 export function App() {
   const [client] = useState(() => new ResceneClient(API));
-  const [uploader] = useState(() => createWebUploader(client));
+  const [uploader] = useState(() => createLazyUploader(client));
   return (
     <Workbench
       client={client}

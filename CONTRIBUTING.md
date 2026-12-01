@@ -132,15 +132,19 @@ curl -fsS http://127.0.0.1:8000/health/ready
 
 ## 分支、提交和 PR
 
-1. 从最新目标分支创建工作分支，限定变更范围。检查相关模块、测试和调用方。
+1. 从最新目标分支创建工作分支，名称必须为 `codex/<小写 slug>`，可带嵌套段（如 `codex/docs/release-0.7.0`），不在 `main` 直接改；限定变更范围，检查相关模块、测试和调用方。合并后删除已合入的本地与远端分支。
 2. 修改 API 时先确定服务端权限、请求与响应及数据迁移，再同步 `packages/schemas`、`packages/api-client` 和 Web、桌面、Android、小程序调用方，补充权限、契约和迁移测试。UI 隐藏按钮不能代替服务端鉴权；破坏性变更要说明客户端兼容和部署顺序。
 3. 按改动范围运行下述检查，在 PR 中记录实际命令、结果和未验证项；涉及数据迁移时说明备份、恢复与回滚限制。更新相关文档，不提交凭据、`.env`、`infra/secrets/`、keystore、模型权重、运行数据或缓存。
-4. 提交信息使用 Conventional Commits：`<type>(<scope>)?: <subject>`，允许 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`；`Merge ` 开头的合并提交豁免。可启用本地钩子并检查提交范围：
+4. 提交信息使用 Conventional Commits：`<type>(<scope>)?: <subject>`，type 和 scope 以 `scripts/check-commits.mjs` 的 `TYPES`/`SCOPES` 为准；`Merge ` 开头的合并提交豁免。启用本地钩子并检查：
 
 ```bash
 git config core.hooksPath .githooks
+node scripts/check-commits.mjs --message-file <file>
+node scripts/check-commits.mjs --branch "$(git branch --show-current)"
 node scripts/check-commits.mjs --range HEAD~1..HEAD
 ```
+
+CI 对 PR 的 head 分支名执行同一 `--branch` 校验。
 
 向目标分支提交 PR，请审阅者检查权限、兼容性、迁移和证据；本地钩子可被绕过，不能代替 CI 和审阅。
 

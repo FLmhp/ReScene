@@ -454,3 +454,11 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 .legal-status { align-self: flex-start; padding: 4px 14px; border: 1px solid var(--border); border-radius: 999px; color: var(--accent-alt); font-size: var(--mini-font-24); font-weight: 600; }
 .legal-document { gap: 24px; }
 .legal-paragraph { color: var(--fg); font-size: var(--mini-font-28); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+
+@media (min-width: 600px) {
+  .asset-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 820px) {
+  .asset-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .screen { width: 100%; max-width: 1120PX; margin: 0 auto; }
+}

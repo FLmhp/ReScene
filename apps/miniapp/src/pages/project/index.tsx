@@ -6,7 +6,7 @@ import type { Asset, Job, Profile, ProjectSection, ProjectWorkspace, WorkerStatu
 import { isQueuedMediaMissing, MediaPreflightError, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, type QueueOwner } from "@rescene/uploader";
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, useReady, useRouter } from "@tarojs/taro";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent, onSessionExpired } from "../../api";
 import { consumeMaterialsReturn } from "../../navigation";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../../queue";
@@ -47,6 +47,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const alive = useRef(true);
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
   const [selected, setSelected] = useState<Asset[]>([]);
+  const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
   const [profile, setProfile] = useState<Profile>("balanced");
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -58,7 +59,6 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const [inlineConfigure, setInlineConfigure] = useState(false);
   const [barHeight, setBarHeight] = useState<number | null>(null);
   const [visible, setVisible] = useState(true);
-  const firstShow = useRef(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const createLock = useRef(false);
@@ -168,14 +168,13 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   }, []);
   useEffect(() => { if (visible) void load(); }, [load, visible]);
   useDidShow(() => {
-    const resumed = !firstShow.current && visible;
-    firstShow.current = false;
+    // The visible-state effect owns the single workspace load; replaying the
+    // offline queue may add one more load only after it actually uploads.
     setVisible(true);
     channel.current = null;
     const current = currentQueueOwner();
     if (current && consumeMaterialsReturn(projectId, current.id)) { setSection("materials"); setError(""); }
     if (current) void replayQueued(current, () => undefined).then(({ uploaded }) => { if (uploaded && isQueueOwnerCurrent(current)) void load(); }).catch((reason) => { if (isQueueOwnerCurrent(current)) setError(message(reason, "同步离线上传失败")); });
-    if (resumed) void load();
   });
   useDidHide(() => { setVisible(false); });
   useEffect(() => onSessionExpired(() => { setUploads([]); setSelected([]); setNotice(""); channel.current = null; inlineConfigureRef.current = false; }), []);
@@ -406,9 +405,12 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       {uploads.map((item, index) => <View className="row" key={item.id}><Text>{item.file.name} · {item.status === "failed" ? item.error : item.progress + "%"}</Text>{item.status === "failed" ? <><Button className="button ghost" disabled={uploading} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button><Button className="button ghost" disabled={uploading} onClick={() => void abandonUpload(item)}>移除此项</Button></> : null}</View>)}
       {!detail.assets.length && !uploads.length ? <Text className="muted">暂无素材</Text> : null}
       {canWrite && detail.assets.some((asset) => asset.status === "READY") ? <View className="selection-tools"><Button className="button ghost compact" onClick={() => choose(detail.assets, true)}>全选本页图片</Button><Button className="button ghost compact" disabled={!selected.length} onClick={() => setSelected([])}>清空选择</Button></View> : canWrite && detail.assets.length ? <Text className="muted">本页没有可选择的素材。</Text> : null}
-      <View className="asset-grid">{detail.assets.map((asset) => <View className={'asset-tile' + (selected.some((item) => item.id === asset.id) ? ' selected' : '')} key={asset.id}>
-        <AssetThumbnail asset={asset} /><View className="asset-choice" role={canWrite ? "checkbox" : undefined} aria-checked={canWrite ? selected.some((item) => item.id === asset.id) : undefined} aria-disabled={!canWrite || asset.status !== "READY"} onClick={() => { if (canWrite && asset.status === "READY") choose([asset]); }}><Text>{asset.filename}</Text><Text className="muted">{selected.some((item) => item.id === asset.id) ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text></View>
-        {canWrite ? <Button className="button ghost compact danger-action" aria-label={'删除 ' + asset.filename} onClick={() => void removeAsset(asset)}>删除</Button> : null}</View>)}</View>
+      <View className="asset-grid">{detail.assets.map((asset) => {
+        const chosen = selectedIds.has(asset.id);
+        return <View className={'asset-tile' + (chosen ? ' selected' : '')} key={asset.id}>
+          <AssetThumbnail asset={asset} /><View className="asset-choice" role={canWrite ? "checkbox" : undefined} aria-checked={canWrite ? chosen : undefined} aria-disabled={!canWrite || asset.status !== "READY"} onClick={() => { if (canWrite && asset.status === "READY") choose([asset]); }}><Text>{asset.filename}</Text><Text className="muted">{chosen ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text></View>
+          {canWrite ? <Button className="button ghost compact danger-action" aria-label={'删除 ' + asset.filename} onClick={() => void removeAsset(asset)}>删除</Button> : null}</View>;
+      })}</View>
       {pageControls("assets", detail.nextAssetCursor)}
     </View> : null}
     {detail && section !== "materials" ? <View id="jobs-list">

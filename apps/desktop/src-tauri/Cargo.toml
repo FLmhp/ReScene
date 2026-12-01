@@ -18,5 +18,15 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
-tauri = { version = "2", features = ["protocol-asset"] }
+tauri = { version = "2", features = ["compression", "protocol-asset"] }
 tokio = { version = "1", features = ["fs", "io-util", "sync"] }
+
+# Release sizing: LTO and symbol stripping trim the native shell without
+# changing `panic = unwind` semantics. `compression` pins a feature already
+# enabled by tauri 2.12.5's defaults; it is not a new behaviour change.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"

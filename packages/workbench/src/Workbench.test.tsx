@@ -1422,6 +1422,36 @@ describe("project-scoped uploads", () => {
     await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).not.toContain("clip.mp4"));
     expect(document.querySelector(".upload-panel")?.textContent).not.toContain("完成 · 100%");
   });
+
+  it("cancels an active upload and removes its row", async () => {
+    const pending = Promise.withResolvers<{ assetId: string }>();
+    const adapter = {
+      upload: vi.fn((request: { projectId: string; file: File; signal?: AbortSignal }, onProgress: (percent: number) => void) => {
+        onProgress(20);
+        request.signal?.addEventListener("abort", () => {
+          const error = new Error("Upload cancelled");
+          error.name = "AbortError";
+          pending.reject(error);
+        }, { once: true });
+        return pending.promise;
+      }),
+    };
+    stubFetch(routeTable({ "/v1/projects/p1": projectDetail("owner") }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await waitFor(() => expect(document.querySelector('input[type="file"]')).toBeTruthy());
+
+    const header = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const file = new File([header], "cancel.mp4");
+    Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: async () => header.buffer }) });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await waitFor(() => expect(adapter.upload).toHaveBeenCalledTimes(1));
+    expect(document.querySelector(".upload-panel")?.textContent).toContain("cancel.mp4 · 上传中");
+
+    await userEvent.click(screen.getByRole("button", { name: "取消上传" }));
+    await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).not.toContain("cancel.mp4"));
+    expect(document.querySelector(".upload-panel")?.textContent).not.toContain("完成 · 100%");
+  });
 });
 
 describe("v0.7.2 regressions", () => {
@@ -1653,6 +1683,104 @@ describe("workspace refresh feedback", () => {
       workspace.mockResolvedValue(projectDetail("owner") as never);
       fireEvent.click(screen.getByRole("button", { name: "重试" }));
       await waitFor(() => expect(screen.queryByText(/刷新失败/)).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("background polling", () => {
+  function summaryRequests(): number {
+    return vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes("/v1/projects/p1?view=summary")).length;
+  }
+
+  it("sends one workspace refresh per page change", async () => {
+    stubFetch(routeTable({
+      "/v1/projects/p1/assets": (url: URL) => url.searchParams.get("cursor") === "second"
+        ? { items: [{ ...asset, id: "a2", filename: "second.jpg" }], next_cursor: null }
+        : { items: [asset], next_cursor: "second" },
+    }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore({ "rescene-project": "p1" }));
+
+    await screen.findByText("frame.jpg");
+    const before = summaryRequests();
+    await userEvent.click(screen.getByRole("button", { name: "下一页" }));
+    await screen.findByText("second.jpg");
+
+    expect(summaryRequests()).toBe(before + 1);
+  });
+
+  it("skips the timed refresh while hidden and refreshes once on return", async () => {
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    stubFetch(routeTable());
+    vi.useFakeTimers();
+    try {
+      renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore({ "rescene-project": "p1" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+      const visible = summaryRequests();
+      expect(visible).toBeGreaterThan(0);
+
+      hidden.mockReturnValue(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(45_000); });
+      expect(summaryRequests()).toBe(visible);
+
+      hidden.mockReturnValue(false);
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(summaryRequests()).toBe(visible + 1);
+
+      // Two events in the same task start one refresh, not two.
+      act(() => {
+        document.dispatchEvent(new Event("visibilitychange"));
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(summaryRequests()).toBe(visible + 2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("pauses the job log poll while hidden and resumes on return", async () => {
+    const client = new ResceneClient("https://api.example", "token-1");
+    const rows = Array.from({ length: 200 }, (_, index) => ({
+      id: index + 1, level: "info" as const, message: `line ${index + 1}`, attempt: null,
+      created_at: "2026-01-01T00:00:00Z",
+    }));
+    const poll = vi.spyOn(client, "listJobLogs").mockResolvedValue(rows);
+    vi.spyOn(client, "getJobStages").mockResolvedValue([]);
+    vi.spyOn(client, "subscribeJob").mockReturnValue(() => {});
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+    stubFetch(routeTable({
+      "/v1/projects/p1": {
+        ...projectDetail("owner"),
+        jobs: [{
+          id: "j1", project_id: "p1", profile: "balanced", status: "RUNNING", progress: 0.5, attempt: 1,
+          cancel_requested: false, created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:05:00Z", reconstruction_id: null,
+        }],
+      },
+    }));
+    vi.useFakeTimers();
+    try {
+      renderWorkbench(client, memoryStore({ "rescene-token": "token-1", "rescene-project": "p1" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fireEvent.click(screen.getByRole("button", { name: "任务" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fireEvent.click(screen.getAllByRole("button", { name: /均衡重建/ })[0]);
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      fireEvent.click(screen.getByRole("button", { name: /查看运行日志/ }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      const loaded = poll.mock.calls.length;
+      expect(loaded).toBeGreaterThan(0);
+
+      hidden.mockReturnValue(true);
+      await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
+      expect(poll.mock.calls.length).toBe(loaded);
+
+      hidden.mockReturnValue(false);
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(poll.mock.calls.length).toBe(loaded + 1);
     } finally {
       vi.useRealTimers();
     }

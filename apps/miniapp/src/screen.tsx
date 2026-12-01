@@ -82,6 +82,20 @@ export function Screen({ children }: PropsWithChildren) {
   const [appearance, setAppearance] = useState<Appearance>(effectiveAppearance);
   const [saveError, setSaveError] = useState(() => hasVerifiedSession() && (!!unsavedTheme || !!unsavedDisplay));
   const [system, setSystem] = useState(systemTheme);
+  const [viewportWidth, setViewportWidth] = useState(() => {
+    try { return Taro.getWindowInfo().windowWidth; } catch { return 0; }
+  });
+  useEffect(() => {
+    if (typeof Taro.onWindowResize !== "function") return;
+    // `onWindowResize` reports the new size; `offWindowResize` types the same
+    // handler with the generic result, so both shapes must be accepted.
+    const update = (event: { errMsg?: string; size?: { windowWidth?: number } }) => {
+      const width = event.size?.windowWidth;
+      if (typeof width === "number") setViewportWidth(width);
+    };
+    Taro.onWindowResize(update);
+    return () => { try { Taro.offWindowResize(update); } catch { /* The listener is already gone. */ } };
+  }, []);
   const { preference, display } = appearance;
   const dark = preference === "dark" || (preference === "system" && system === "dark");
   const palette = resolvePalette(display.colorway, dark, display.primary);
@@ -131,7 +145,11 @@ export function Screen({ children }: PropsWithChildren) {
   }, [syncAppearance]);
   const scale = FONT_SIZE_SCALES[display.fontSize];
   const variables = Object.entries(paletteCssVariables(palette)).map(([key, value]) => `${key}:${value}`);
-  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}rpx`);
+  // rpx keeps growing with the window; above the 750 design width, freeze the
+  // size at the value it has on a 750px phone so tablets and desktop windows
+  // do not magnify text without bound. Phones keep the exact rpx values.
+  const fontUnit = viewportWidth > 750 ? "px" : "rpx";
+  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
   const panelChannels = [1, 3, 5].map(index => parseInt(palette.panel.slice(index, index + 2), 16));
   if (panelChannels.every(Number.isFinite)) variables.push(`--chrome-tint:rgba(${panelChannels.join(",")},${display.surface === "solid" ? 1 : 0.94})`);
   return <View className={`screen theme-${dark ? "dark" : "light"} palette-${display.colorway} surface-${display.surface}`} style={variables.join(";")}>

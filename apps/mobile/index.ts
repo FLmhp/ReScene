@@ -1,8 +1,12 @@
 import { registerRootComponent } from "expo";
+import * as SplashScreen from "expo-splash-screen";
 import { createElement } from "react";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppRoot } from "./src/AppRoot";
+
+// AppRoot hides this once the first session restore settles (with a timeout).
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function MobileRoot() {
   return createElement(

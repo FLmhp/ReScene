@@ -32,7 +32,6 @@ export function mountHeroViewer(stage: HTMLElement): void {
 
   createRoot(app).render(createElement(HeroViewer, {
     src,
-    poster: stage.dataset.modelPoster ?? "",
     stage,
     onProgress,
   }));
@@ -40,13 +39,12 @@ export function mountHeroViewer(stage: HTMLElement): void {
 
 type HeroViewerProps = {
   src: string;
-  poster: string;
   stage: HTMLElement;
   onProgress: (loaded: number, total: number) => void;
 };
 
 /** Loaded only after the visitor asks for the scene; the static poster remains the fallback. */
-export function HeroViewer({ src, poster, stage, onProgress }: HeroViewerProps) {
+export function HeroViewer({ src, stage, onProgress }: HeroViewerProps) {
   const viewer = useRef<ViewerHandle>(null);
   const [status, setStatus] = useState<ViewerStatus | "">("");
   const [reducedMotion, setReducedMotion] = useState(
@@ -97,7 +95,6 @@ export function HeroViewer({ src, poster, stage, onProgress }: HeroViewerProps) 
       <Viewer
         ref={viewer}
         src={src}
-        poster={poster}
         showControls={false}
         autoRotate={autoRotate}
         autoRotateSeconds={45}

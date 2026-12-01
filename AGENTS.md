@@ -38,7 +38,10 @@ ReScene 使用 Python 引擎、FastAPI、PostgreSQL 租约队列和 OSS。客户
 
 ## Git 与发布
 
-- 分支用 codex/ 前缀，提交遵循 Conventional Commits，保留用户已有修改。
+- 从最新目标分支创建工作分支，名称必须为 `codex/<小写 slug>`，允许 `codex/docs/<slug>` 这类嵌套段；不在 `main` 直接改，保留用户已有修改。
+- 提交遵循 Conventional Commits：type 用 `scripts/check-commits.mjs` 的允许列表，scope 用其中的 `SCOPES` 白名单；`Merge ` 开头的合并提交豁免。
+- 本地启用 `git config core.hooksPath .githooks`；提交前也可运行 `node scripts/check-commits.mjs --message-file <file>`、`--branch <name>` 或 `--range <range>`。CI 校验 PR 分支名和提交范围。
+- 合并后删除已合入的本地与远端分支，GitHub 仓库保持 `delete_branch_on_merge=true`。
 - VERSION 是版本事实源，用 scripts/bump-version.mjs 同步元数据与 versionCode。
 - 发布前检查 CI，源码、标签与产物同属一个提交，安装包附 SHA-256。
 - 部署前备份数据库与镜像，逐个升级并验证业务入口，失败回退对应镜像。

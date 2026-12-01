@@ -86,7 +86,8 @@ export async function sha256File(file: File): Promise<string> {
 
 export function createWebUploader(client: ResceneClient): UploadAdapter {
   return {
-    async upload({ projectId, file }: UploadRequest, onProgress: ProgressReporter): Promise<UploadResult> {
+    async upload({ projectId, file, signal }: UploadRequest, onProgress: ProgressReporter): Promise<UploadResult> {
+      signal?.throwIfAborted();
       let reported = -1;
       const report = (value: number): void => {
         const percent = Math.max(0, Math.min(100, Math.round(value)));
@@ -97,6 +98,7 @@ export function createWebUploader(client: ResceneClient): UploadAdapter {
       report(0);
 
       const digest = await sha256File(file);
+      signal?.throwIfAborted();
       const checkpointKey = `${projectId}:${file.name}:${digest}`;
       const contentType = file.type || "application/octet-stream";
 
@@ -166,6 +168,7 @@ export function createWebUploader(client: ResceneClient): UploadAdapter {
         }
       }
 
+      signal?.throwIfAborted();
       const createSession = () =>
         client.createUploadSession(projectId, {
           filename: file.name,
@@ -188,6 +191,7 @@ export function createWebUploader(client: ResceneClient): UploadAdapter {
         grant = await createSession();
       }
       if (!grant.oss) throw new Error("Upload grant is missing STS credentials");
+      signal?.throwIfAborted();
 
       const resume =
         saved?.asset_id === grant.asset_id && saved.object_key === grant.object_key ? saved.checkpoint : undefined;
@@ -211,17 +215,24 @@ export function createWebUploader(client: ResceneClient): UploadAdapter {
         uploaded,
       });
       await persist(checkpoint(resume));
-      await oss.multipartUpload(grant.object_key, file, {
-        parallel: 4,
-        partSize: CHUNK,
-        checkpoint: resume ? { ...resume, file } : undefined,
-        progress: (value: number, next: OssCheckpoint | null | undefined) => {
-          report(value * 100);
-          if (!next) return;
-          const { file: _selected, ...stored } = next;
-          void persist(checkpoint(stored));
-        },
-      });
+      const cancel = (): void => oss.cancel();
+      signal?.addEventListener("abort", cancel, { once: true });
+      try {
+        await oss.multipartUpload(grant.object_key, file, {
+          parallel: 4,
+          partSize: CHUNK,
+          checkpoint: resume ? { ...resume, file } : undefined,
+          progress: (value: number, next: OssCheckpoint | null | undefined) => {
+            report(value * 100);
+            if (!next) return;
+            const { file: _selected, ...stored } = next;
+            void persist(checkpoint(stored));
+          },
+        });
+      } finally {
+        signal?.removeEventListener("abort", cancel);
+      }
+      signal?.throwIfAborted();
       await persist(checkpoint(undefined, true));
       try {
         const completed = await client.completeAsset(grant.asset_id, file.size, digest);

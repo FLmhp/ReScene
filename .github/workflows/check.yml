@@ -61,6 +61,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Reject non-codex PR branches
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: node scripts/check-commits.mjs --branch "$HEAD_REF"
       - name: Reject non-conventional commit subjects
         env:
           EVENT: ${{ github.event_name }}

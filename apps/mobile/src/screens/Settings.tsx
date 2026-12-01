@@ -408,8 +408,8 @@ export function NotificationSettingsScreen({ backLabel = "返回设置", onBack 
         {SUBSCRIPTIONS.map((item) => {
           const value = preferences[item.key];
           const locked = !preferences.email_verified && !value;
-          return <View key={item.key} style={{ alignItems: "center", flexDirection: "row", gap: 12, minHeight: 52 }}>
-            <View style={{ flex: 1, gap: 2 }}>
+          return <View key={item.key} style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 12, minHeight: 52 }}>
+            <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
               <Text style={textStyles.body}>{item.label}</Text>
               <Text style={textStyles.muted}>{item.hint}</Text>
             </View>
