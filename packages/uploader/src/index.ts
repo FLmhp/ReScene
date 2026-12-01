@@ -17,6 +17,8 @@ export * from "./media-preflight";
 export type UploadRequest = {
   projectId: string;
   file: File;
+  /** Abort an in-flight multipart upload without completing the asset. */
+  signal?: AbortSignal;
 };
 
 export type UploadResult = { assetId: string };

@@ -1422,6 +1422,36 @@ describe("project-scoped uploads", () => {
     await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).not.toContain("clip.mp4"));
     expect(document.querySelector(".upload-panel")?.textContent).not.toContain("完成 · 100%");
   });
+
+  it("cancels an active upload and removes its row", async () => {
+    const pending = Promise.withResolvers<{ assetId: string }>();
+    const adapter = {
+      upload: vi.fn((request: { projectId: string; file: File; signal?: AbortSignal }, onProgress: (percent: number) => void) => {
+        onProgress(20);
+        request.signal?.addEventListener("abort", () => {
+          const error = new Error("Upload cancelled");
+          error.name = "AbortError";
+          pending.reject(error);
+        }, { once: true });
+        return pending.promise;
+      }),
+    };
+    stubFetch(routeTable({ "/v1/projects/p1": projectDetail("owner") }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await waitFor(() => expect(document.querySelector('input[type="file"]')).toBeTruthy());
+
+    const header = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
+    const file = new File([header], "cancel.mp4");
+    Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: async () => header.buffer }) });
+    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    await waitFor(() => expect(adapter.upload).toHaveBeenCalledTimes(1));
+    expect(document.querySelector(".upload-panel")?.textContent).toContain("cancel.mp4 · 上传中");
+
+    await userEvent.click(screen.getByRole("button", { name: "取消上传" }));
+    await waitFor(() => expect(document.querySelector(".upload-panel")?.textContent).not.toContain("cancel.mp4"));
+    expect(document.querySelector(".upload-panel")?.textContent).not.toContain("完成 · 100%");
+  });
 });
 
 describe("v0.7.2 regressions", () => {

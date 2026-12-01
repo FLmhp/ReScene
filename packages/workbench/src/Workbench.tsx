@@ -193,6 +193,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
   const [liveJob, setLiveJob] = useState<Job | null>(null);
   const [uploadBatches, setUploadBatches] = useState<Record<string, UploadBatch>>({});
+  const uploadAbort = useRef<AbortController | null>(null);
   const [creating, setCreating] = useState(false);
   const createLock = useRef(false);
   const projectAttempt = useRef<{ name: string; key: string } | null>(null);
@@ -1114,7 +1115,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     setUploadBatches((batches) => {
       const batch = batches[projectId];
       if (!batch) return batches;
-      const items = batch.items.filter((item) => item.status !== "完成");
+      const items = batch.items.filter((item) => item.status !== "完成" && item.status !== "已取消");
       if (items.length) return { ...batches, [projectId]: { ...batch, items, busy: false } };
       const next = { ...batches };
       delete next[projectId];
@@ -1146,14 +1147,28 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       return { ...batches, [projectId]: { ...batch, items: batch.items.map((item, n) => n === index ? { ...item, ...patch } : item) } };
     });
   }
-  async function transfer(file: File, projectId: string, index: number) {
+  async function transfer(file: File, projectId: string, index: number, controller: AbortController) {
     patchUpload(projectId, index, { status: "上传中", retryable: false });
     try {
-      await uploader.upload({ projectId, file }, (progress) => patchUpload(projectId, index, { progress, status: "上传中" }));
+      await uploader.upload({ projectId, file, signal: controller.signal }, (progress) => patchUpload(projectId, index, { progress, status: "上传中" }));
       patchUpload(projectId, index, { progress: 100, status: "完成" });
     } catch (error) {
-      patchUpload(projectId, index, { status: `失败：${error instanceof Error ? error.message : "上传失败"}`, retryable: true });
+      if (controller.signal.aborted) {
+        patchUpload(projectId, index, { status: "已取消", retryable: false });
+        setMessage(`已取消上传 ${file.name}`);
+      } else {
+        patchUpload(projectId, index, { status: `失败：${error instanceof Error ? error.message : "上传失败"}`, retryable: true });
+      }
+    } finally {
+      if (uploadAbort.current === controller) uploadAbort.current = null;
     }
+  }
+  function cancelUpload(projectId: string) {
+    const controller = uploadAbort.current;
+    if (!controller || controller.signal.aborted) return;
+    controller.abort();
+    setMessage("正在取消上传…");
+    setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], items: batches[projectId]!.items.map((item) => item.status === "上传中" ? { ...item, status: "正在取消…" } : item) } } : batches);
   }
   async function upload(files: FileList | null) {
     const projectId = selected;
@@ -1178,7 +1193,11 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setMessage("");
       if (warnings.length && !window.confirm(`素材检查提示\n${summarizeMediaWarnings(warnings)}\n仍然上传？`)) return;
       setUploadBatches((batches) => ({ ...batches, [projectId]: { busy: true, items: list.map((file) => ({ name: file.name, progress: 0, status: "等待上传", file, projectId })) } }));
-      for (let index = 0; index < list.length; index++) await transfer(list[index], projectId, index);
+      for (let index = 0; index < list.length; index++) {
+        const controller = new AbortController();
+        uploadAbort.current = controller;
+        await transfer(list[index], projectId, index, controller);
+      }
       if (selectedRef.current === projectId) await refresh();
     } catch (error) {
       if (selectedRef.current === projectId) { setMessage(""); setMaterialError(error instanceof Error ? error.message : "素材检查失败"); }
@@ -1192,8 +1211,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     const item = batch?.items[index];
     if (!item?.file || !item.projectId || batch?.busy) return;
     setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], busy: true } } : batches);
+    const controller = new AbortController();
+    uploadAbort.current = controller;
     try {
-      await transfer(item.file, item.projectId, index);
+      await transfer(item.file, item.projectId, index, controller);
       if (selectedRef.current === projectId) await refresh();
     } finally {
       settleUploads(projectId);
@@ -1582,6 +1603,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     {uploads.map((item, index) => (
                       <p key={`${index}-${item.name}`}>
                         {item.name} · {item.status} · {Math.round(item.progress)}%
+                        {item.status === "上传中" ? <button type="button" onClick={() => cancelUpload(selected)}>取消上传</button> : null}
                         {item.retryable ? <button disabled={uploading} onClick={() => runAction(() => retryUpload(index))}>重试上传</button> : null}
                       </p>
                     ))}
