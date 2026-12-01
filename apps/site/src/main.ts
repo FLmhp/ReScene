@@ -98,78 +98,156 @@ const desktopNav = document.querySelector<HTMLElement>(".desktop-nav");
 const navHighlight = document.querySelector<HTMLElement>("[data-nav-highlight]");
 const desktopLinks = Array.from(desktopNav?.querySelectorAll<HTMLAnchorElement>("a[href^='#']") ?? []);
 
+type NavHighlight = { x: number; width: number };
+
+/**
+ * Read the active pill geometry. Kept separate from the write so the scroll
+ * frame can finish every layout read before mutating anything.
+ */
+const measureNavHighlight = (link: HTMLAnchorElement | null): NavHighlight | null => {
+  if (!desktopNav || !navHighlight || !link || !desktopNav.offsetParent) return null;
+  const navBox = desktopNav.getBoundingClientRect();
+  const linkBox = link.getBoundingClientRect();
+  return { x: linkBox.left - navBox.left, width: linkBox.width };
+};
+
 /** Move the shared pill under a desktop link; hides it when nothing is active. */
-const highlightLink = (link: HTMLAnchorElement | null) => {
+const applyNavHighlight = (state: NavHighlight | null) => {
   if (!desktopNav || !navHighlight) return;
-  // `offsetParent` is null while the desktop nav is display:none below 1024px.
-  if (!link || !desktopNav.offsetParent) {
+  if (!state) {
     navHighlight.classList.remove("is-visible");
     return;
   }
-  const navBox = desktopNav.getBoundingClientRect();
-  const linkBox = link.getBoundingClientRect();
-  desktopNav.style.setProperty("--nav-x", `${linkBox.left - navBox.left}px`);
-  desktopNav.style.setProperty("--nav-width", `${linkBox.width}px`);
+  desktopNav.style.setProperty("--nav-x", `${state.x}px`);
+  desktopNav.style.setProperty("--nav-width", `${state.width}px`);
   navHighlight.classList.add("is-visible");
 };
-const syncNavHighlight = (link?: HTMLAnchorElement) => {
-  highlightLink(link ?? desktopLinks.find((item) => item.getAttribute("aria-current") === "location") ?? null);
+
+/** Move the pill to a link, falling back to the current section when none is given. */
+const highlightLink = (link?: HTMLAnchorElement | null) => {
+  const target = link ?? desktopLinks.find((item) => item.getAttribute("aria-current") === "location") ?? null;
+  applyNavHighlight(measureNavHighlight(target));
 };
+
+const desktopLinkTargets = desktopLinks.map((link) => link.getAttribute("href"));
+const navLinkElements = Array.from(navLinks);
+const navLinkTargets = navLinkElements.map((link) => link.getAttribute("href"));
 
 if (desktopNav) {
   desktopNav.addEventListener("pointerover", (event) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
     if (link && desktopNav.contains(link)) highlightLink(link);
   });
-  desktopNav.addEventListener("pointerleave", () => syncNavHighlight());
+  desktopNav.addEventListener("pointerleave", () => highlightLink());
   desktopNav.addEventListener("focusin", (event) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
     if (link) highlightLink(link);
   });
-  desktopNav.addEventListener("focusout", () => syncNavHighlight());
+  desktopNav.addEventListener("focusout", () => highlightLink());
 }
 const backToTop = document.querySelector<HTMLButtonElement>("[data-back-to-top]");
 let navFrame = 0;
+let cachedHeaderHeight = 0;
+let appliedHeaderHeight = -1;
+
+const refreshHeaderHeight = () => {
+  cachedHeaderHeight = header?.offsetHeight ?? 0;
+};
+
+/**
+ * Scroll frame: every layout and DOM-state read happens first, then one write
+ * batch. Keep this shape so a scroll frame never forces a synchronous
+ * style/layout recalculation between a write and a later measurement.
+ */
 const updateNavigation = () => {
   navFrame = 0;
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-  const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
-  document.documentElement.style.setProperty("--scroll-progress", progress.toFixed(3));
-  if (backToTop) backToTop.hidden = window.scrollY < 600;
-  if (!header) return;
-  const headerHeight = header.offsetHeight;
-  document.documentElement.style.setProperty("--header-offset", `${headerHeight}px`);
-  header.classList.toggle("is-scrolled", window.scrollY > 80);
+
+  // READ
+  const root = document.documentElement;
+  const scrollY = window.scrollY;
+  const viewportHeight = window.innerHeight;
+  const scrollHeight = root.scrollHeight;
+  const scrollable = scrollHeight - viewportHeight;
+  const progressText = (scrollable > 0 ? Math.min(1, Math.max(0, scrollY / scrollable)) : 0).toFixed(3);
+  const backToTopHidden = scrollY < 600;
+  const headerScrolled = scrollY > 80;
+  const backToTopWasHidden = backToTop?.hidden ?? false;
+  const headerWasScrolled = header?.classList.contains("is-scrolled") ?? false;
+  const progressWas = root.style.getPropertyValue("--scroll-progress");
+  const navWasVisible = navHighlight?.classList.contains("is-visible") ?? false;
+  const navXWas = desktopNav?.style.getPropertyValue("--nav-x") ?? "";
+  const navWidthWas = desktopNav?.style.getPropertyValue("--nav-width") ?? "";
+
+  const sectionTops = sections.map((section) => section.getBoundingClientRect().top);
   let current = "";
-  for (const section of sections) {
-    if (section.getBoundingClientRect().top <= headerHeight + 24) current = section.id;
+  for (let index = 0; index < sections.length; index += 1) {
+    if (sectionTops[index] <= cachedHeaderHeight + 24) current = sections[index].id;
   }
-  if (window.scrollY > 0 && innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2) current = "delivery";
-  for (const link of navLinks) {
-    if (link.getAttribute("href") === `#${current}`) link.setAttribute("aria-current", "location");
+  if (scrollY > 0 && viewportHeight + scrollY >= scrollHeight - 2) current = "delivery";
+  const activeHref = current ? `#${current}` : "";
+  const activeDesktopIndex = desktopLinkTargets.indexOf(activeHref);
+  const navHighlightState = activeDesktopIndex >= 0
+    ? measureNavHighlight(desktopLinks[activeDesktopIndex])
+    : null;
+
+  // WRITE
+  if (progressText !== progressWas) root.style.setProperty("--scroll-progress", progressText);
+  if (header && cachedHeaderHeight !== appliedHeaderHeight) {
+    appliedHeaderHeight = cachedHeaderHeight;
+    root.style.setProperty("--header-offset", `${cachedHeaderHeight}px`);
+  }
+  if (backToTop && backToTopHidden !== backToTopWasHidden) backToTop.hidden = backToTopHidden;
+  if (header && headerScrolled !== headerWasScrolled) header.classList.toggle("is-scrolled", headerScrolled);
+  for (let index = 0; index < navLinkElements.length; index += 1) {
+    const link = navLinkElements[index];
+    if (navLinkTargets[index] === activeHref) link.setAttribute("aria-current", "location");
     else link.removeAttribute("aria-current");
   }
-  syncNavHighlight();
+  if (desktopNav && navHighlight) {
+    if (navHighlightState) {
+      const navX = `${navHighlightState.x}px`;
+      const navWidth = `${navHighlightState.width}px`;
+      if (navX !== navXWas) desktopNav.style.setProperty("--nav-x", navX);
+      if (navWidth !== navWidthWas) desktopNav.style.setProperty("--nav-width", navWidth);
+      if (!navWasVisible) navHighlight.classList.add("is-visible");
+    } else if (navWasVisible) {
+      navHighlight.classList.remove("is-visible");
+    }
+  }
 };
+
 const scheduleNavigation = () => {
   if (!navFrame) navFrame = requestAnimationFrame(updateNavigation);
 };
 window.addEventListener("scroll", scheduleNavigation, { passive: true });
-window.addEventListener("resize", scheduleNavigation);
+window.addEventListener("resize", () => {
+  refreshHeaderHeight();
+  scheduleNavigation();
+});
 window.addEventListener("hashchange", scheduleNavigation);
 window.addEventListener("pageshow", scheduleNavigation);
-if (header) new ResizeObserver(scheduleNavigation).observe(header);
+if (header) {
+  new ResizeObserver(() => {
+    refreshHeaderHeight();
+    scheduleNavigation();
+  }).observe(header);
+}
+refreshHeaderHeight();
 scheduleNavigation();
-// Web-font metrics change link widths; re-measure once they finish loading.
-document.fonts?.ready.then(scheduleNavigation);
+// Web-font metrics change the header and link widths; re-measure once they finish loading.
+document.fonts?.ready.then(() => {
+  refreshHeaderHeight();
+  scheduleNavigation();
+});
 document.addEventListener("click", (event) => {
   if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href^='#']") : null;
   if (!link) return;
   const target = document.getElementById(link.hash.slice(1));
   if (!target) return;
+  const navHighlightState = desktopNav?.contains(link) ? measureNavHighlight(link) : undefined;
   if (navigation) navigation.open = false;
-  if (desktopNav?.contains(link)) syncNavHighlight(link);
+  if (navHighlightState !== undefined) applyNavHighlight(navHighlightState);
   target.focus({ preventScroll: true });
 });
 
@@ -189,10 +267,19 @@ if (backToTop) {
 const workflow = document.querySelector<HTMLElement>("[data-workflow]");
 if (workflow) {
   const steps = Array.from(workflow.querySelectorAll<HTMLElement>("[data-workflow-step]"));
-  const triggers = steps
-    .map((step) => step.querySelector<HTMLButtonElement>(".step-trigger"))
+  const stepEntries = steps.map((step) => ({
+    step,
+    name: step.dataset.workflowStep ?? "",
+    trigger: step.querySelector<HTMLButtonElement>(".step-trigger"),
+  }));
+  const triggers = stepEntries
+    .map((entry) => entry.trigger)
     .filter((trigger): trigger is HTMLButtonElement => trigger !== null);
   const frameLinks = Array.from(workflow.querySelectorAll<HTMLAnchorElement>("[data-workflow-link]"));
+  const frameEntries = frameLinks.map((link) => ({
+    link,
+    name: link.dataset.workflowLink ?? "",
+  }));
   const stepList = workflow.querySelector<HTMLElement>(".steps");
   const caption = workflow.querySelector<HTMLElement>("[data-workflow-caption]");
   const captions: Record<string, string> = {
@@ -204,20 +291,20 @@ if (workflow) {
   let workflowLockedUntil = 0;
   let workflowPinned = false;
   let workflowFrame = 0;
+  const narrowWorkflow = window.matchMedia("(max-width: 900px)");
 
   const activateWorkflow = (name: string) => {
     if (!name || name === activeWorkflow) return;
     activeWorkflow = name;
-    for (const step of steps) {
-      const selected = step.dataset.workflowStep === name;
-      step.classList.toggle("is-active", selected);
-      const trigger = step.querySelector<HTMLButtonElement>(".step-trigger");
-      if (!trigger) continue;
-      if (selected) trigger.setAttribute("aria-current", "step");
-      else trigger.removeAttribute("aria-current");
+    for (const entry of stepEntries) {
+      const selected = entry.name === name;
+      entry.step.classList.toggle("is-active", selected);
+      if (!entry.trigger) continue;
+      if (selected) entry.trigger.setAttribute("aria-current", "step");
+      else entry.trigger.removeAttribute("aria-current");
     }
-    for (const link of frameLinks) {
-      const selected = link.dataset.workflowLink === name;
+    for (const { link, name: linkName } of frameEntries) {
+      const selected = linkName === name;
       link.classList.toggle("is-active", selected);
       // Hidden panels are neither clickable nor reachable by keyboard or screen readers.
       if (selected) {
@@ -233,28 +320,35 @@ if (workflow) {
 
   const updateWorkflow = () => {
     workflowFrame = 0;
-    if (!stepList || !steps.length) return;
+    // Below 900px the rail and sticky panel are hidden; steps carry their own screenshots.
+    if (!stepList || !steps.length || narrowWorkflow.matches) return;
+
+    // READ: rail geometry and the nearest step before any style mutation.
     const box = stepList.getBoundingClientRect();
-    const anchor = innerHeight * 0.42;
+    const anchor = window.innerHeight * 0.42;
     // 0 at the first step reaching the anchor, 1 once the last step passes it.
     const progress = Math.min(1, Math.max(0, (anchor - box.top) / Math.max(1, box.height)));
-    stepList.style.setProperty("--workflow-progress", progress.toFixed(3));
-    // Below 900px the panel is hidden and each step carries its own screenshot.
-    if (window.matchMedia("(max-width: 900px)").matches) return;
     // Keep a clicked step active until the visitor scrolls again; late font or
     // resize recalculations must not undo the choice.
-    if (workflowPinned || performance.now() < workflowLockedUntil) return;
-    let nearest = steps[0];
-    let nearestDistance = Infinity;
-    for (const step of steps) {
-      const rect = step.getBoundingClientRect();
-      const distance = Math.abs(rect.top + rect.height / 2 - anchor);
-      if (distance < nearestDistance) {
-        nearestDistance = distance;
-        nearest = step;
+    const pinned = workflowPinned || performance.now() < workflowLockedUntil;
+    let nearestName = "";
+    if (!pinned) {
+      let nearest = steps[0];
+      let nearestDistance = Infinity;
+      for (const step of steps) {
+        const rect = step.getBoundingClientRect();
+        const distance = Math.abs(rect.top + rect.height / 2 - anchor);
+        if (distance < nearestDistance) {
+          nearestDistance = distance;
+          nearest = step;
+        }
       }
+      nearestName = nearest.dataset.workflowStep ?? "";
     }
-    if (nearest.dataset.workflowStep) activateWorkflow(nearest.dataset.workflowStep);
+
+    // WRITE
+    stepList.style.setProperty("--workflow-progress", progress.toFixed(3));
+    if (nearestName) activateWorkflow(nearestName);
   };
   const scheduleWorkflow = () => {
     if (!workflowFrame) workflowFrame = requestAnimationFrame(updateWorkflow);
@@ -265,20 +359,23 @@ if (workflow) {
       const step = trigger.closest<HTMLElement>("[data-workflow-step]");
       const name = step?.dataset.workflowStep;
       if (!name) return;
+      const triggerBox = trigger.getBoundingClientRect();
+      const safeTop = cachedHeaderHeight + 24;
+      const safeBottom = window.innerHeight - 24;
+      const scrollY = window.scrollY;
+      const behavior = reducedMotion.matches ? "auto" : "smooth";
+      const lockedUntil = performance.now() + 1200;
       activateWorkflow(name);
       workflowPinned = true;
       // The smooth scroll fires frames; keep the chosen step active until it lands.
-      workflowLockedUntil = performance.now() + 1200;
-      const triggerBox = trigger.getBoundingClientRect();
-      const safeTop = (header?.offsetHeight ?? 0) + 24;
-      const safeBottom = innerHeight - 24;
+      workflowLockedUntil = lockedUntil;
       // Only scroll when the trigger is not already fully visible. Centring it on
       // desktop used to pull the section heading under the sticky header, and on
       // mobile the step is taller than the viewport, so align its title instead.
       if (triggerBox.top < safeTop || triggerBox.bottom > safeBottom) {
         window.scrollTo({
-          top: Math.max(0, window.scrollY + triggerBox.top - safeTop),
-          behavior: reducedMotion.matches ? "auto" : "smooth",
+          top: Math.max(0, scrollY + triggerBox.top - safeTop),
+          behavior,
         });
       }
     });

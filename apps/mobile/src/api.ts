@@ -42,6 +42,56 @@ function sessionFetch(expected: Snapshot, owner?: QueueOwner): typeof fetch {
 
 export const client = new ResceneClient(apiBaseUrl, null, (input, init) => sessionFetch(session.snapshot())(input, init));
 
+type PreviewEntry = { url: string; expiresAt: number };
+// Signed preview URLs are short-lived and account-scoped: keep them in memory
+// only and drop the whole generation when the session changes.
+const PREVIEW_HEADROOM_MS = 60_000;
+const previewCache = new Map<string, PreviewEntry>();
+const previewInflight = new Map<string, Promise<string>>();
+let previewGeneration = 0;
+
+export function invalidateAssetPreviews(): void {
+  previewGeneration += 1;
+  previewCache.clear();
+  previewInflight.clear();
+}
+
+export function cachedAssetPreview(assetId: string): string | null {
+  const entry = previewCache.get(assetId);
+  if (!entry) return null;
+  if (entry.expiresAt <= Date.now()) {
+    previewCache.delete(assetId);
+    return null;
+  }
+  return entry.url;
+}
+
+export function forgetAssetPreview(assetId: string): void {
+  previewCache.delete(assetId);
+  previewInflight.delete(assetId);
+}
+
+export function loadAssetPreview(assetId: string): Promise<string> {
+  const cached = cachedAssetPreview(assetId);
+  if (cached) return Promise.resolve(cached);
+  const existing = previewInflight.get(assetId);
+  if (existing) return existing;
+  const generation = previewGeneration;
+  const task = client.getAssetPreview(assetId).then((value) => {
+    if (generation !== previewGeneration) throw new Error("会话已变更");
+    const expiresAt = Date.parse(value.expires_at);
+    const refreshAt = expiresAt - PREVIEW_HEADROOM_MS;
+    if (Number.isFinite(refreshAt) && refreshAt > Date.now()) {
+      previewCache.set(assetId, { url: value.url, expiresAt: refreshAt });
+    }
+    return value.url;
+  }).finally(() => {
+    if (previewInflight.get(assetId) === task) previewInflight.delete(assetId);
+  });
+  previewInflight.set(assetId, task);
+  return task;
+}
+
 export type RestoredSession = "signed-in" | "signed-out" | "offline" | null;
 
 export function onSessionExpired(listener: () => void): () => void {
@@ -83,6 +133,7 @@ function persistCredential(expected: Snapshot, next: QueueCredential): Promise<b
 }
 
 export function discardSession(): Promise<void> {
+  invalidateAssetPreviews();
   session.reset();
   client.setToken(null);
   // An older in-flight storage write must settle before the durable binding is removed.

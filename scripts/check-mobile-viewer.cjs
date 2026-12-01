@@ -135,6 +135,11 @@ async function tick() { await Promise.resolve(); await Promise.resolve(); }
       '@rescene/api-client': { ResceneApiError: class extends Error {}, ResceneClient: class {} },
       '@rescene/viewer': { Viewer: 'Viewer' },
       '@rescene/workbench': { BrandMark: 'BrandMark' },
+      // The page wraps the engine in next/dynamic so login and error states never
+      // download it. This fixture asserts the bridge contract, not code splitting,
+      // so the stub resolves straight to the element type the assertions look for;
+      // build-time splitting is checked against the route bundle stats instead.
+      'next/dynamic': { default: () => 'Viewer' },
       'next/link': { default: 'Link' },
       '../env': { API_BASE: 'https://api.example.com' },
       '../scene': { messageOf: String, pickScene: () => '' },

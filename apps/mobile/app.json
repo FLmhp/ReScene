@@ -4,7 +4,7 @@
     "slug": "rescene",
     "version": "0.7.2",
     "scheme": "rescene",
-    "orientation": "portrait",
+    "orientation": "default",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "icon": "./assets/icon.png",
@@ -37,7 +37,9 @@
           "backgroundColor": "#101827"
         }
       ],
-      "./withAndroidReleaseSigning"
+      "./withAndroidReleaseProfile",
+      "./withAndroidReleaseSigning",
+      "./withAndroidExtras"
     ]
   }
 }

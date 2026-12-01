@@ -33,7 +33,7 @@ import { AssetPreview } from "./AssetPreview";
 import { ProjectCard } from "./ProjectCard";
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
-export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
+export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; keyboardControls?: boolean; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
 export type WorkbenchProps = { client: ResceneClient; uploader: UploadAdapter; viewer: ComponentType<WorkbenchViewerProps>; tokenStore: KeyValueStore; webBaseUrl: string; platform: "web" | "desktop"; appVersion: string };
 
 const TOKEN_KEY = "rescene-token";
@@ -173,6 +173,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
   const [assetPages, setAssetPages] = useState([""]);
   const [jobPages, setJobPages] = useState([""]);
+  // `refresh` reads the committed stacks through refs: a page change already
+  // triggers an explicit refresh, so keeping them in its dependency list only
+  // re-armed the 15s timer and sent a second, identical workspace request.
+  const assetPagesRef = useRef(assetPages);
+  assetPagesRef.current = assetPages;
+  const jobPagesRef = useRef(jobPages);
+  jobPagesRef.current = jobPages;
   const pendingPage = useRef<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
   const [pageRequest, setPageRequest] = useState<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
   const [failedPage, setFailedPage] = useState<{ kind: "assets" | "jobs"; stack: string[]; projectId: string } | null>(null);
@@ -502,8 +509,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         if (!detailRef.current) setDetailLoading(true);
         const candidate = pendingPage.current;
         try {
-          const assets = candidate?.projectId === selected && candidate.kind === "assets" ? candidate.stack : assetPages;
-          const jobs = candidate?.projectId === selected && candidate.kind === "jobs" ? candidate.stack : jobPages;
+          const assets = candidate?.projectId === selected && candidate.kind === "assets" ? candidate.stack : assetPagesRef.current;
+          const jobs = candidate?.projectId === selected && candidate.kind === "jobs" ? candidate.stack : jobPagesRef.current;
           const project = await client.getWorkspace(selected, assets[assets.length - 1], jobs[jobs.length - 1]);
           if (selectedRef.current === selected && current() && pendingPage.current === candidate) {
             if (candidate) {
@@ -553,10 +560,28 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         if (detailRef.current) setStaleRefresh({ message: text, at: Date.now() });
       }
     }
-  }, [adoptVerifiedUser, assetPages, client, expire, jobPages, loadNotifications, loadUnread, selected, token]);
+  }, [adoptVerifiedUser, client, expire, loadNotifications, loadUnread, selected, token]);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
-  useEffect(() => { void refresh(); const timer = setInterval(() => void refresh(), 15000); return () => clearInterval(timer); }, [refresh]);
+  const refreshing = useRef(false);
+  // Timers stay silent while the tab is hidden and catch up once when it returns.
+  // The guard keeps the visibility handler and the interval from overlapping.
+  const refreshIfVisible = useCallback(() => {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    const settled = () => { refreshing.current = false; };
+    void refreshRef.current().then(settled, settled);
+  }, []);
+  useEffect(() => {
+    void refresh();
+    const timer = setInterval(() => { if (!document.hidden) refreshIfVisible(); }, 15000);
+    const onVisibility = () => { if (!document.hidden) refreshIfVisible(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [refresh, refreshIfVisible]);
   useEffect(() => {
     const previous = previousUnreadCount.current;
     previousUnreadCount.current = unreadCount;
@@ -631,7 +656,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   useEffect(() => {
     if (!token || !activeJobId) return;
     const id = activeJobId;
-    // `refresh` changes identity with pagination and tokens; keeping it in a ref avoids resubscribing (and replaying stages) on every page change.
+    // `refresh` changes identity with the token; keeping it in a ref avoids resubscribing (and replaying stages) on token renewal.
     return client.subscribeJob(id, (event: JobEvent) => {
       if ("stage" in event) {
         const row: TimelineRow = { key: `live-${++liveEventKey.current}`, jobId: id, stage: event.stage, status: event.status, progress: event.progress, message: event.message, metrics: event.metrics };
@@ -718,9 +743,16 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     pollLogs.current = () => { void read(); };
     void read();
     const timer = setInterval(() => {
+      if (document.hidden) return;
       if (!completed || ACTIVE[latestRef.current?.status ?? ""]) void read();
     }, 3000);
+    const onVisibility = () => {
+      if (document.hidden) return;
+      pollLogs.current?.();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
+      document.removeEventListener("visibilitychange", onVisibility);
       logsGeneration.current += 1;
       pollLogs.current = null;
       clearInterval(timer);
@@ -1723,6 +1755,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       reconstructionId={scene.reconstructionId}
                       sha256={artifact.sha256 ?? undefined}
                       size={artifact.size ?? undefined}
+                      keyboardControls
                       onStatus={(status, statusDetail) => setViewerStatus(statusDetail ?? (status === "ready" ? "" : status === "loading" ? "正在加载场景" : "场景加载失败"))}
                       onRetry={() => runAction(() => openScene(scene.reconstructionId, scene.kind))}
                     />

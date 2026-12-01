@@ -2039,6 +2039,14 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
   grid-template-columns: minmax(0, 1fr);
   min-height: 0;
 }
+/* A stacked desktop layout scrolls with the page instead of trapping two panes
+   inside one viewport; the component decides "stacked", so no second breakpoint. */
+.settings-layout[data-platform="desktop"][data-stacked="true"],
+.settings-layout[data-platform="desktop"][data-stacked="true"] .settings-nav,
+.settings-layout[data-platform="desktop"][data-stacked="true"] .settings-content {
+  height: auto;
+  overflow: visible;
+}
 .settings-layout[data-stacked="true"] .settings-nav {
   padding: 12px;
   border-right: 0;
@@ -2049,16 +2057,6 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 }
 .settings-layout[data-stacked="true"] .settings-back {
   margin-bottom: 14px;
-}
-@media (max-width: 900px) {
-  .settings-layout[data-platform="desktop"] {
-    height: auto;
-    min-height: 0;
-  }
-  .settings-layout[data-platform="desktop"] .settings-nav,
-  .settings-layout[data-platform="desktop"] .settings-content {
-    overflow: visible;
-  }
 }
 @media (max-width: 520px) {
   .settings-account .username-form {

@@ -1565,6 +1565,8 @@ a.hero-load:hover {
 
   .step-shot {
     display: block;
+    max-width: 420px;
+    margin: 16px auto 0;
   }
 
   .steps {

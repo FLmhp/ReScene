@@ -9,6 +9,7 @@ import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent } from
 import { AssetThumbnail } from "../AssetThumbnail";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../queue";
 import { useAppearance } from "../appearance";
+import { GRID_GAP, useLayout } from "../layout";
 import type { Palette } from "@rescene/design-tokens";
 import { isQueuedMediaMissing, MediaPreflightError, mediaType, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, uploadErrorCode, type QueueOwner } from "@rescene/uploader";
 import { inspectPickedFiles, isStorageShortage, persistPickedFile, removeManagedMedia, type PickedFile } from "../upload";
@@ -36,7 +37,8 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
-  const styles = makeStyles(theme);
+  const layout = useLayout();
+  const styles = stylesFor(theme);
   const [section, setSection] = useState<ProjectSection>(draft?.section ?? "materials");
   useEffect(() => { if (materialsRequest) setSection("materials"); }, [materialsRequest]);
   const [assetPages, setAssetPages] = useState(draft?.assetPages ?? [""]);
@@ -155,13 +157,25 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
     if (page !== "configure") return;
     if (detailRef.current) void load();
     let active = true;
+    let polling = false;
     async function refreshWorker() {
-      const status = await client.getWorkerStatus().catch(() => null);
-      if (active) setWorkerOnline(status?.online ?? null);
+      if (!active || polling) return;
+      polling = true;
+      try {
+        const status = await client.getWorkerStatus().catch(() => null);
+        if (active) setWorkerOnline(status?.online ?? null);
+      } finally {
+        polling = false;
+      }
     }
     void refreshWorker();
-    const timer = setInterval(() => void refreshWorker(), 15_000);
-    return () => { active = false; clearInterval(timer); };
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void refreshWorker();
+    }, 15_000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshWorker();
+    });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [load, page]);
 
   useEffect(() => {
@@ -429,8 +443,8 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           </View>)}
           {!detail.assets.length && !uploads.length ? <Text style={textStyles.muted}>暂无素材</Text> : null}
           {detail.assets.length > 0 && !detail.assets.some((asset) => asset.status === "READY") ? <Text style={textStyles.muted}>本页素材尚未处理完成，暂时不能选择。</Text> : null}
-          <View style={styles.assetGrid}>
-          {detail.assets.map((asset) => <View key={asset.id} style={[styles.asset, selected.some((item) => item.id === asset.id) && styles.selected]}>
+          <View style={[styles.assetGrid, { columnGap: GRID_GAP }]}>
+          {detail.assets.map((asset) => <View key={asset.id} style={[styles.asset, { width: layout.assetWidth }, selected.some((item) => item.id === asset.id) && styles.selected]}>
             <AssetThumbnail asset={asset} />
             <Pressable
               accessibilityRole={canWrite ? "checkbox" : undefined}
@@ -495,17 +509,28 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
   );
 }
 
-const makeStyles = (theme: Palette) => StyleSheet.create({
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   projectHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, justifyContent: "space-between" },
   rowHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, justifyContent: "space-between" },
   action: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 },
   roleChoice: { minHeight: 44, justifyContent: "center" },
   link: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
   online: { color: theme.success, fontSize: 14, lineHeight: 20 },
-  assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", rowGap: 10 },
-  asset: { width: "48.5%", overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: 12 },
+  assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", rowGap: 10 },
+  asset: { overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: 12 },
   assetChoice: { flex: 1, minHeight: 48, padding: 10, gap: 4 },
   selectionBar: { gap: 8, padding: 12 },
   selected: { borderColor: theme.accent, backgroundColor: theme.surfaceStrong },
   route: { gap: 5, minHeight: 48, padding: 12, borderWidth: 1, borderColor: theme.borderSoft, borderRadius: 12 },
-});
+}));

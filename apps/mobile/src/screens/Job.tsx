@@ -2,7 +2,7 @@ import { explainError } from "@rescene/api-client";
 import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, Linking, Share, View } from "react-native";
+import { Alert, AppState, Image, Linking, Share, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient, webBaseUrl } from "../api";
 import { useAppearance } from "../appearance";
@@ -103,14 +103,26 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   useEffect(() => {
     if (page !== "job" || job?.status !== "QUEUED") return;
     let active = true;
+    let polling = false;
     async function refreshWorker() {
-      const status = await client.getWorkerStatus().catch(() => null);
-      if (active) setOnline(status?.online ?? null);
+      if (!active || polling) return;
+      polling = true;
+      try {
+        const status = await client.getWorkerStatus().catch(() => null);
+        if (active) setOnline(status?.online ?? null);
+      } finally {
+        polling = false;
+      }
     }
     setOnline(null);
     void refreshWorker();
-    const timer = setInterval(() => void refreshWorker(), 15_000);
-    return () => { active = false; clearInterval(timer); };
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") void refreshWorker();
+    }, 15_000);
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshWorker();
+    });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [jobId, page, job?.status]);
 
   useEffect(() => { setShareToken(""); setTimeline([]); }, [jobId]);
@@ -189,8 +201,13 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
       }
     }
     void poll();
-    const timer = ACTIVE[jobStatus] ? setInterval(() => void poll(), LOG_POLL_MS) : undefined;
-    return () => { active = false; clearInterval(timer); };
+    const timer = ACTIVE[jobStatus] ? setInterval(() => {
+      if (AppState.currentState === "active") void poll();
+    }, LOG_POLL_MS) : undefined;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void poll();
+    });
+    return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [jobId, jobStatus, logLevel, page, logReady, tailRevision]);
 
   useEffect(() => {

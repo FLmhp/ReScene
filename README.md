@@ -79,6 +79,8 @@ On this branch, **Settings** separates account and security, notification prefer
 
 In-app announcements and task results are independent of email. Email is off by default: verify the account email in **Notification Preferences**, then opt in to important announcements, task results, or both. Administrators can manage users, publish or withdraw announcements, and export filtered platform audit logs. Task run logs identify the attempt when available. The in-app agreement and privacy text are drafts, not in force; the repository and Inter licenses are available offline.
 
+On Android the workbench follows its window: phones keep two columns, tablets, foldables and split-screen add columns for materials and projects, and rotating the device no longer restarts the app, so an upload queue or a half-filled form survives the change. The app also offers a home-screen widget and long-press shortcuts for **Projects**, **New reconstruction** and **Notifications**. They only open the app — no counts, project names or links are shown outside it, no permission or network access is added, and older launchers ignore the long-press menu. Sharing a finished result still goes through the system share sheet on the result screen.
+
 <p align="center">
   <img src="apps/site/public/media/viewer-reconstruction.webp" width="720" alt="Scene sample in the ReScene Viewer">
   <br>

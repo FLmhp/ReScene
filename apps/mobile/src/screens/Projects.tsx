@@ -10,6 +10,7 @@ import { AssetThumbnail } from "../AssetThumbnail";
 import { Inbox } from "./Inbox";
 import { enqueue, replayQueued } from "../queue";
 import { useAppearance } from "../appearance";
+import { useLayout } from "../layout";
 import { Button, Card, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 type ProjectsPage = "projects" | "new-project" | "claim-invite" | "notifications";
@@ -27,6 +28,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
+  const layout = useLayout();
   const [projectPage, setProjectPage] = useState(0);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -202,20 +204,32 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         {loading ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>正在加载项目…</Text> : null}
         {listError ? <Card><ErrorText>{listError}</ErrorText><Button label="重新加载" onPress={() => void load()} tone="ghost" /></Card> : null}
         {!loading && !listError && library.count === 0 ? <Text style={textStyles.muted}>{search.trim() ? "没有匹配的项目。" : "还没有项目。创建第一个项目开始上传素材。"}</Text> : null}
-        {!listError ? library.items.map((item) => (
-          <Pressable accessibilityHint="打开项目" accessibilityLabel={item.name} accessibilityRole="button" key={item.id} onPress={() => onOpen(item)}
-            style={{ flexDirection: "row", gap: 12, padding: 18, borderRadius: 12, backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.borderSoft, minHeight: 112 }}>
-            {item.cover ? <View style={{ width: 88, flexShrink: 0, alignSelf: "center", borderRadius: 8, overflow: "hidden" }}>
-              <AssetThumbnail asset={item.cover} />
-            </View> : null}
-            <View style={{ flex: 1, gap: 8, justifyContent: "center" }}>
-              <Text style={textStyles.heading}>{item.name}</Text>
-              <Text style={textStyles.muted}>{{ owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" }[item.effective_role]} · {item.asset_count} 个素材 · {item.job_count} 个任务</Text>
-              <Text style={textStyles.muted}>{item.latest_job ? `最近任务：${JOB_STATUS_LABELS[item.latest_job.status]}` : "暂无任务"}</Text>
-            </View>
-          </Pressable>
-        )) : null}
-        {!listError && library.pages > 1 ? <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
+        {!listError ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 12 }}>
+          {library.items.map((item) => (
+            <Pressable accessibilityHint="打开项目" accessibilityLabel={item.name} accessibilityRole="button" key={item.id} onPress={() => onOpen(item)}
+              style={{
+                width: layout.projectWidth,
+                flexDirection: layout.projectCardStacked ? "column" : "row",
+                gap: 12,
+                padding: 18,
+                borderRadius: 12,
+                backgroundColor: theme.panel,
+                borderWidth: 1,
+                borderColor: theme.borderSoft,
+                minHeight: 112,
+              }}>
+              {item.cover ? <View style={{ width: 88, flexShrink: 0, alignSelf: layout.projectCardStacked ? "flex-start" : "center", borderRadius: 8, overflow: "hidden" }}>
+                <AssetThumbnail asset={item.cover} />
+              </View> : null}
+              <View style={{ flex: layout.projectCardStacked ? undefined : 1, minWidth: 0, gap: 8, justifyContent: "center" }}>
+                <Text style={textStyles.heading}>{item.name}</Text>
+                <Text style={textStyles.muted}>{{ owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" }[item.effective_role]} · {item.asset_count} 个素材 · {item.job_count} 个任务</Text>
+                <Text style={textStyles.muted}>{item.latest_job ? `最近任务：${JOB_STATUS_LABELS[item.latest_job.status]}` : "暂无任务"}</Text>
+              </View>
+            </Pressable>
+          ))}
+        </View> : null}
+        {!listError && library.pages > 1 ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <Button label="上一页" tone="ghost" disabled={library.index === 0} onPress={() => setProjectPage(library.index - 1)} />
           <Text style={[textStyles.muted, textStyles.numeric]}>第 {library.index + 1} / {library.pages} 页</Text>
           <Button label="下一页" tone="ghost" disabled={library.index + 1 >= library.pages} onPress={() => setProjectPage(library.index + 1)} />

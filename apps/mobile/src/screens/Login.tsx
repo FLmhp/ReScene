@@ -4,6 +4,7 @@ import { Image, Pressable, View } from "react-native";
 
 import { authenticate, authenticateWithCode, resetPasswordWithCode, sendEmailCode } from "../api";
 import { useAppearance } from "../appearance";
+import { useLayout } from "../layout";
 import { Button, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -55,6 +56,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
+  const layout = useLayout();
   const [identifier, setIdentifier] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -207,8 +209,8 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
           />
         )}
         {mode === "code" || mode === "reset" ? (
-          <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 12 }}>
-            <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: layout.compact ? "column" : "row", alignItems: layout.compact ? "stretch" : "flex-end", gap: 12 }}>
+            <View style={layout.compact ? undefined : { flex: 1 }}>
               <Field
                 autoComplete="one-time-code"
                 keyboardType="number-pad"
@@ -220,7 +222,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
                 value={code}
               />
             </View>
-            <View style={{ width: 124 }}>
+            <View style={layout.compact ? undefined : { width: 124 }}>
               <Button
                 disabled={!canSend}
                 label={cooldown > 0 ? `${cooldown} 秒` : "发送验证码"}

@@ -1,7 +1,7 @@
 "use client";
 
 import { ResceneClient } from "@rescene/api-client";
-import { createWebUploader } from "@rescene/uploader/web";
+import type { ProgressReporter, UploadAdapter, UploadRequest, UploadResult } from "@rescene/uploader";
 import dynamic from "next/dynamic";
 import { Workbench, type KeyValueStore, type WorkbenchViewerProps } from "@rescene/workbench";
 import { useState, type ComponentType } from "react";
@@ -24,9 +24,34 @@ const tokenStore: KeyValueStore = {
   remove: (key) => window.localStorage.removeItem(key),
 };
 
+/**
+ * ali-oss and hash-wasm are only needed once a file is actually selected. Type-only
+ * imports keep them out of the first-load graph; the runtime import stays behind the
+ * first `upload()` call. A rejected import is dropped from the cache so a transient
+ * chunk failure can be retried instead of wedging every later upload.
+ */
+function createLazyUploader(client: ResceneClient): UploadAdapter {
+  let adapter: Promise<UploadAdapter> | null = null;
+  const load = (): Promise<UploadAdapter> =>
+    (adapter ??= import("@rescene/uploader/web").then((module) => module.createWebUploader(client)));
+  return {
+    async upload(request: UploadRequest, onProgress: ProgressReporter): Promise<UploadResult> {
+      const pending = load();
+      let target: UploadAdapter;
+      try {
+        target = await pending;
+      } catch (error) {
+        if (adapter === pending) adapter = null;
+        throw error;
+      }
+      return target.upload(request, onProgress);
+    },
+  };
+}
+
 export default function Page() {
   const [client] = useState(() => new ResceneClient(API));
-  const [uploader] = useState(() => createWebUploader(client));
+  const [uploader] = useState(() => createLazyUploader(client));
   const [webBaseUrl] = useState(
     () => WEB_BASE || (typeof window === "undefined" ? "" : window.location.origin),
   );

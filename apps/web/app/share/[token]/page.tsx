@@ -1,11 +1,19 @@
 "use client";
 
 import { ResceneClient } from "@rescene/api-client";
-import { Viewer } from "@rescene/viewer";
+import type { ViewerProps } from "@rescene/viewer";
+import dynamic from "next/dynamic";
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useState, type ComponentType } from "react";
 import { API_BASE as API } from "../../env";
 import { messageOf, pickScene } from "../../scene";
+
+// The engine is fetched only after a share resolves to a scene URL, so revoked,
+// expired and invalid tokens never download Spark/three.
+const Viewer = dynamic(
+  () => import("@rescene/viewer").then((module) => module.Viewer as unknown as never),
+  { ssr: false, loading: () => <p role="status">正在准备三维查看器…</p> },
+) as unknown as ComponentType<ViewerProps>;
 
 export default function SharedScene({ params }: { params: Promise<{ token: string }> }) {
   const { token } = use(params);
@@ -45,6 +53,7 @@ export default function SharedScene({ params }: { params: Promise<{ token: strin
         <Viewer
           key={`${url}:${renewal}`}
           src={url}
+          keyboardControls
           onRetry={() => void load()}
         />
       ) : (

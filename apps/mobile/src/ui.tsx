@@ -1,10 +1,11 @@
 import { COLORWAY_OPTIONS, DEFAULT_PRIMARY, THEME_OPTIONS, colorwayPrimary, normalizePrimary, resolvePalette, type DisplayPreferences, type Palette } from "@rescene/design-tokens";
-import { BlurTargetView as ExpoBlurTargetView, BlurView as ExpoBlurView, type BlurTargetViewProps, type BlurViewProps } from "expo-blur";
+import { BlurView as ExpoBlurView, type BlurViewProps } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
-import { useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefAttributes, type RefObject } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,11 +22,10 @@ import {
 import { useAppearance } from "./appearance";
 import { radii, spacing } from "./theme";
 
-type TargetView = ComponentRef<typeof View>;
-type AcrylicTarget = RefObject<TargetView | null>;
-// Expo Blur's declarations resolve their React Native ref to never with React 19.3.
-const BlurTargetView = ExpoBlurTargetView as unknown as ComponentType<Omit<BlurTargetViewProps, "ref"> & RefAttributes<TargetView>>;
-const BlurView = ExpoBlurView as unknown as ComponentType<Omit<BlurViewProps, "blurTarget"> & { blurTarget: AcrylicTarget }>;
+// The panel backdrop is a static gradient: a native blur has nothing to diffuse
+// behind it while it scrolls nothing, so Android draws the tint alone.
+const BlurView = ExpoBlurView as unknown as ComponentType<BlurViewProps>;
+const usesBackdropBlur = Platform.OS === "ios";
 
 const FONT_SIZE_OPTIONS: { value: DisplayPreferences["fontSize"]; label: string }[] = [
   { value: "standard", label: "标准 100%" },
@@ -58,14 +58,13 @@ export function Screen({
   scrollReset?: number;
 }) {
   const { theme } = useAppearance();
-  const styles = makeStyles(theme);
-  const backdrop = useRef<TargetView>(null);
+  const styles = stylesFor(theme);
   const scroller = useRef<ScrollViewInstance>(null);
   useEffect(() => {
     if (scrollReset === undefined) return;
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [scrollReset]);
-  const header = <AcrylicSurface backdrop={backdrop}>
+  const header = <AcrylicSurface>
     <View style={styles.header}>
       {onBack ? <Pressable accessibilityRole="button" accessibilityLabel={backLabel} onPress={onBack} style={styles.backButton}><Text style={{ color: theme.accent, fontSize: 16 }}>{backLabel}</Text></Pressable> : <Image accessible={false} source={require("../assets/icon.png")} style={styles.brand} />}
       <Text accessibilityRole="header" style={styles.title}>{title}</Text>
@@ -75,14 +74,14 @@ export function Screen({
   </AcrylicSurface>;
   return (
     <View style={styles.stage}>
-      <BlurTargetView ref={backdrop} pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
         <LinearGradient
           colors={[theme.bgSoft, theme.bgDeep]}
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 1 }}
           style={StyleSheet.absoluteFill}
         />
-      </BlurTargetView>
+      </View>
       {header}
       {scroll ? <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -90,12 +89,12 @@ export function Screen({
         ref={scroller}
         style={styles.scroll}
       >{children}</ScrollView> : <View style={styles.screen}>{children}</View>}
-      {footer ? <AcrylicSurface backdrop={backdrop} edge>{footer}</AcrylicSurface> : null}
+      {footer ? <AcrylicSurface edge>{footer}</AcrylicSurface> : null}
     </View>
   );
 }
 
-function AcrylicSurface({ backdrop, children, edge = false }: { backdrop: AcrylicTarget; children: ReactNode; edge?: boolean }) {
+function AcrylicSurface({ children, edge = false }: { children: ReactNode; edge?: boolean }) {
   const { theme, dark, display } = useAppearance();
   return <View style={{
     backgroundColor: display.surface === "solid" ? theme.panel : undefined,
@@ -106,14 +105,13 @@ function AcrylicSurface({ backdrop, children, edge = false }: { backdrop: Acryli
     overflow: "hidden",
   }}>
     {display.surface !== "solid" ? <>
-      <BlurView
+      {usesBackdropBlur ? <BlurView
         pointerEvents="none"
-        blurTarget={backdrop}
         blurMethod="dimezisBlurViewSdk31Plus"
         tint={dark ? "dark" : "light"}
         intensity={28}
         style={StyleSheet.absoluteFill}
-      />
+      /> : null}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: theme.panel + (dark ? "C0" : "DC") }]} />
     </> : null}
     {children}
@@ -122,7 +120,7 @@ function AcrylicSurface({ backdrop, children, edge = false }: { backdrop: Acryli
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { theme } = useAppearance();
-  const styles = makeStyles(theme);
+  const styles = stylesFor(theme);
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
@@ -154,7 +152,7 @@ export function Field({
   autoFocus?: boolean;
 }) {
   const { theme, scale } = useAppearance();
-  const styles = makeStyles(theme);
+  const styles = stylesFor(theme);
   const [passwordVisible, setPasswordVisible] = useState(false);
   return (
     <View style={styles.field}>
@@ -200,7 +198,7 @@ export function Button({
   tone?: "primary" | "ghost";
 }) {
   const { theme } = useAppearance();
-  const styles = makeStyles(theme);
+  const styles = stylesFor(theme);
   return (
     <Pressable
       accessibilityRole="button"
@@ -222,7 +220,7 @@ export function Button({
 
 export function Busy({ label }: { label: string }) {
   const { theme } = useAppearance();
-  const styles = makeStyles(theme);
+  const styles = stylesFor(theme);
   return (
     <View accessibilityLabel={label} accessibilityLiveRegion="polite" accessibilityRole="progressbar" style={styles.busy}>
       <ActivityIndicator color={theme.accentStrong} />
@@ -241,7 +239,7 @@ export function Segmented<T extends string>({
   options: readonly { value: T; label: string }[];
 }) {
   const { theme } = useAppearance();
-  const styles = makeStyles(theme);
+  const styles = stylesFor(theme);
   return (
     <View accessibilityRole="tablist" style={styles.segmented}>
       {options.map((option) => {
@@ -334,7 +332,19 @@ export function ErrorText({ children }: { children: ReactNode }) {
   );
 }
 
-const makeStyles = (theme: Palette) => StyleSheet.create({
+/** One sheet per palette identity; appearance providers memoize the palette. */
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: 12, padding: spacing.md },
   backButton: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", paddingHorizontal: 2, flexShrink: 0 },
   brand: { width: 32, height: 32, flexShrink: 0 },
@@ -383,6 +393,7 @@ const makeStyles = (theme: Palette) => StyleSheet.create({
   busy: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: spacing.md },
   segmented: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: 6,
     padding: 6,
     borderWidth: 1,
@@ -391,7 +402,9 @@ const makeStyles = (theme: Palette) => StyleSheet.create({
     backgroundColor: theme.panelAlt,
   },
   segment: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 0,
+    minWidth: 64,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
@@ -403,19 +416,19 @@ const makeStyles = (theme: Palette) => StyleSheet.create({
   segmentActive: { backgroundColor: theme.surfaceStrong, borderColor: theme.borderSoft },
   segmentText: { color: theme.muted, fontSize: 16, lineHeight: 22, fontWeight: "600" },
   segmentTextActive: { color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-});
+}));
 
-const makeTextStyles = (theme: Palette) => StyleSheet.create({
+const textStylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   heading: { color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" },
   body: { color: theme.fg, fontSize: 16, lineHeight: 22 },
   muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   error: { color: theme.danger, fontSize: 16, lineHeight: 22 },
   numeric: { fontVariant: ["tabular-nums"] },
-});
+}));
 
 export function useTextStyles() {
   const { theme } = useAppearance();
-  return makeTextStyles(theme);
+  return textStylesFor(theme);
 }
 
 
