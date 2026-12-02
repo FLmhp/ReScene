@@ -1,5 +1,13 @@
 # 更新记录
 
+## 0.7.3 - 2026-12-02
+
+- 退化素材（选帧不足两张、帧过小导致几何关键点提取失败）改记为 `INVALID_INPUT`，不再误报 `ENGINE_FAILED`；错误信息给出入选帧数，并提示改用重叠、曝光正常的照片。
+- 新增本机 GPU 节点 CLI `scripts/rescene-node`（`add/list/show/remove/ssh/exec/worker/doctor`）：节点配置存于 `~/.rescene/nodes.json`，加密钥固定后写入专用 `~/.rescene/known_hosts`，不保存密码。
+- 首屏与 Viewer 按需加载，Web 首包显著下降；工作台暂停后台轮询、设置页在窄窗口堆叠，Viewer 键盘控制在三端可用。
+- 工作台可取消进行中的上传，取消行按已结束处理且不再报告完成。
+- 站点改用带尺寸的 WebP 变体；桌面端启用 thin-LTO 发布配置与 DPI 感知默认窗口；Android 增加桌面小组件、快捷方式与深链，并压缩发布资源；小程序按访问合并工作区加载、视口内加载缩略图。
+
 ## 0.7.2 - 2026-11-30
 
 - Worker 接受相机/HDR 直出的 MPO 容器 JPEG，按首帧参与重建，不再以 `INVALID_INPUT` 拒绝；损坏的 MPO 仍返回可读的输入错误。
