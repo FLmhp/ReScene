@@ -22,6 +22,14 @@ class BackendError(RuntimeError):
         self.log_offset = log_offset
 
 
+class InvalidInputError(ValueError):
+    """The supplied media cannot produce a reconstruction.
+
+    Retrying the same assets, or running them again on another GPU, cannot help:
+    the frames are too few, too small, or otherwise unusable.
+    """
+
+
 def run_command(command: list[str], log_path: Path, *, cwd: Path | None = None) -> None:
     log_path.parent.mkdir(parents=True, exist_ok=True)
     offset = log_path.stat().st_size if log_path.exists() else 0
@@ -213,3 +221,18 @@ def is_cuda_oom(error: Exception, log_path: Path) -> bool:
 def is_vggt_ba_failure(error: Exception, log_path: Path) -> bool:
     text = str(error) + _attempt_log_tail(error, log_path)
     return "No reconstruction can be built with BA" in text
+
+
+# The vendored lightglue SIFT sizes its DoG buffer from the first frame. Frames
+# that are tiny, blank, or near-identical collapse that buffer and read as an
+# upstream crash, even though the cause is the media, not the engine.
+DEGENERATE_VGGT_SIGNATURES = (
+    "array is not broadcastable to correct shape",
+    "filter_dog_point",
+)
+
+
+def is_degenerate_vggt_input(error: Exception, log_path: Path) -> bool:
+    """Detect SIFT keypoint extraction failing on degenerate frames."""
+    text = str(error) + _attempt_log_tail(error, log_path)
+    return all(signature in text for signature in DEGENERATE_VGGT_SIGNATURES)

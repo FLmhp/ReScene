@@ -17,9 +17,11 @@ from pathlib import Path
 from PIL import Image
 
 from rescene.backends import (
+    InvalidInputError,
     colmap_command,
     gsplat_command,
     is_cuda_oom,
+    is_degenerate_vggt_input,
     is_vggt_ba_failure,
     run_command,
     vggt_command,
@@ -38,6 +40,13 @@ from rescene.stages import StageStore
 
 def project_root() -> Path:
     return Path(os.environ.get("RESCENE_ROOT", Path.cwd())).resolve()
+
+
+def _selected_frame_count(run_dir: Path) -> int:
+    images = run_dir / "images"
+    if not images.is_dir():
+        return 0
+    return sum(1 for path in images.iterdir() if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"})
 
 
 def _write_json(path: Path, value: object) -> None:
@@ -655,6 +664,12 @@ def run_pipeline(
                             geometry_log,
                             cwd=root,
                         )
+                elif config.geometry_backend == "vggt" and is_degenerate_vggt_input(error, geometry_log):
+                    raise InvalidInputError(
+                        "Input media cannot be reconstructed: VGGT keypoint extraction failed on "
+                        f"{_selected_frame_count(run_dir)} selected frame(s); use more overlapping, "
+                        "normally exposed photos."
+                    ) from error
                 elif config.geometry_backend == "vggt" and is_vggt_ba_failure(error, geometry_log):
                     fallback = replace(
                         config,

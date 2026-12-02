@@ -4,6 +4,7 @@ from dataclasses import replace
 import pytest
 
 from rescene import pipeline
+from rescene.backends import BackendError
 from rescene.config import fast_geometry_config
 from rescene.pipeline import _clear_colmap_outputs, _run_dir_has_results, _sparse_has_points
 
@@ -575,3 +576,38 @@ def test_reuse_forbids_overlap_and_resume(tmp_path):
             reuse_sha256=digest,
             reuse_stage="dense",
         )
+
+
+SIFT_CRASH = (
+    '  File "/root/autodl-tmp/rescene/runtime/third_party/lightglue/lightglue/sift.py", line 25, in filter_dog_point\n'
+    "    np.maximum.at(buffer, tuple(ij), s)\n"
+    "ValueError: array is not broadcastable to correct shape\n"
+)
+
+
+def test_fast_vggt_degenerate_frames_are_reported_as_invalid_input(tmp_path, monkeypatch):
+    source, output, commands = _successful_but_empty_geometry_run(tmp_path, monkeypatch)
+
+    def select_two(_path, dest, **_kwargs):
+        frames = dest / "images"
+        frames.mkdir(parents=True, exist_ok=True)
+        for name in ("000000.jpg", "000001.jpg"):
+            (frames / name).write_bytes(b"frame")
+        (dest / "input_manifest.json").write_text('{"settings":{"seed":42}}')
+
+    monkeypatch.setattr(pipeline, "preprocess_input", select_two)
+
+    def failing(command, log_path, *, cwd):
+        commands.append(command)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        log_path.write_text(SIFT_CRASH, encoding="utf-8")
+        raise BackendError(f"command failed (1); see {log_path}", log_offset=0)
+
+    monkeypatch.setattr(pipeline, "run_command", failing)
+    with pytest.raises(pipeline.InvalidInputError, match="2 selected frame"):
+        pipeline.run_pipeline(
+            "fast", source, "degenerate", config_override=fast_geometry_config("vggt"), output_dir=output
+        )
+
+    assert len(commands) == 1
+    assert not (output / "degradation.json").exists()

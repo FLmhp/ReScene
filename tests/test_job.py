@@ -3,8 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from rescene.backends import InvalidInputError
 from rescene.config import fast_geometry_config, profile_config
-from rescene.job import FAST_GEOMETRY_ROUTES, run_job_spec, worker_fast_geometry_backend
+from rescene.job import FAST_GEOMETRY_ROUTES, read_input_error, run_job_spec, worker_fast_geometry_backend
 
 
 def test_run_job_rejects_missing_fields(tmp_path):
@@ -227,3 +228,43 @@ def test_non_fast_resume_keeps_the_legacy_profile_route(tmp_path, monkeypatch):
     assert options["resume"] is True
     assert options["config_override"] is None
     assert "geometry_route" not in options["metadata"]
+
+
+def test_run_job_marks_invalid_input_for_the_worker(tmp_path, monkeypatch):
+    message = "Input media cannot be reconstructed: VGGT keypoint extraction failed on 2 selected frame(s)"
+
+    def explode(*_args, **_options):
+        raise InvalidInputError(message)
+
+    monkeypatch.setattr("rescene.job.run_pipeline", explode)
+    with pytest.raises(InvalidInputError, match="2 selected frame"):
+        run_job_spec(_fast_spec(tmp_path), tmp_path / "output")
+
+    assert read_input_error(tmp_path / "output") == message
+
+
+def test_run_job_does_not_mark_engine_failures_as_invalid_input(tmp_path, monkeypatch):
+    def explode(*_args, **_options):
+        raise RuntimeError("command failed (1)")
+
+    monkeypatch.setattr("rescene.job.run_pipeline", explode)
+    with pytest.raises(RuntimeError, match="command failed"):
+        run_job_spec(_fast_spec(tmp_path), tmp_path / "output")
+
+    assert read_input_error(tmp_path / "output") is None
+
+
+def test_read_input_error_ignores_unreadable_markers(tmp_path, monkeypatch):
+    output = tmp_path / "output"
+    output.mkdir()
+    assert read_input_error(output) is None
+    (output / "input-error.json").write_text("{not json", encoding="utf-8")
+    assert read_input_error(output) is None
+    (output / "input-error.json").write_text(
+        json.dumps({"error_code": "ENGINE_FAILED", "message": "x"}), encoding="utf-8"
+    )
+    assert read_input_error(output) is None
+    (output / "input-error.json").write_text(
+        json.dumps({"error_code": "INVALID_INPUT", "message": "  "}), encoding="utf-8"
+    )
+    assert read_input_error(output) is None
