@@ -1109,3 +1109,153 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   .admin-nav { width: auto; flex: 0 0 240px; flex-direction: column; }
   .admin-panel { flex: 1; }
 }
+
+/* Cold-launch scan reveal. Static full-logo frame unless motion is allowed. */
+.startup-splash {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32rpx;
+  min-width: 0;
+}
+
+.startup-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32rpx;
+  max-width: 100%;
+  text-align: center;
+}
+
+.startup-mark {
+  position: relative;
+  flex: none;
+  width: 144rpx;
+  height: 144rpx;
+}
+
+.startup-logo {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  bottom: 8rpx;
+  left: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+}
+
+.startup-logo-image {
+  display: block;
+  width: 128rpx;
+  height: 128rpx;
+}
+
+.startup-corner {
+  position: absolute;
+  box-sizing: border-box;
+  width: 20rpx;
+  height: 20rpx;
+  border-width: 0;
+  border-style: solid;
+  border-color: var(--border);
+}
+
+.startup-corner-top-left {
+  top: 8rpx;
+  left: 8rpx;
+  border-top-width: 1PX;
+  border-left-width: 1PX;
+}
+
+.startup-corner-top-right {
+  top: 8rpx;
+  right: 8rpx;
+  border-top-width: 1PX;
+  border-right-width: 1PX;
+}
+
+.startup-corner-bottom-right {
+  right: 8rpx;
+  bottom: 8rpx;
+  border-right-width: 1PX;
+  border-bottom-width: 1PX;
+}
+
+.startup-corner-bottom-left {
+  bottom: 8rpx;
+  left: 8rpx;
+  border-bottom-width: 1PX;
+  border-left-width: 1PX;
+}
+
+.startup-scan {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 32rpx;
+  width: 80rpx;
+  height: 1PX;
+  background: var(--accent);
+  opacity: 0;
+  transform: translateY(116rpx);
+  pointer-events: none;
+}
+
+.startup-text {
+  display: block;
+  max-width: 100%;
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--mini-font-32);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-logo {
+    animation: startup-logo 960ms linear both;
+  }
+
+  .startup-scan {
+    display: block;
+    animation: startup-scan 960ms linear both;
+  }
+}
+
+@keyframes startup-logo {
+  0%,
+  16.6667% {
+    opacity: 0.3;
+  }
+
+  83.3333%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes startup-scan {
+  0% {
+    opacity: 0;
+    transform: translateY(28rpx);
+  }
+
+  12.5% {
+    opacity: 0.48;
+  }
+
+  87.5% {
+    opacity: 0.48;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(116rpx);
+  }
+}

@@ -1,6 +1,7 @@
 import icon from "../../assets/icon.png";
 import { AssetThumbnail } from "../../asset-thumbnail";
 import { Screen } from "../../screen";
+import { StartupSplash, useLaunchStartup } from "../../startup";
 import { explainError, ResceneApiError } from "@rescene/api-client";
 import { JOB_STATUS_LABELS, projectLibraryPage, type Project, type ProjectSummary, type User } from "@rescene/schemas";
 import { Button, Image, Input, Text, View } from "@tarojs/components";
@@ -79,6 +80,7 @@ export default function IndexPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [recovering, setRecovering] = useState(hasToken());
+  const startup = useLaunchStartup(recovering);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [search, setSearch] = useState("");
   const [email, setEmail] = useState("");
@@ -379,6 +381,10 @@ export default function IndexPage() {
     codeRequest.current += 1;
     setError("");
     setNotice("");
+  }
+
+  if (startup) {
+    return <Screen><StartupSplash /></Screen>;
   }
 
   if (recovering) {
