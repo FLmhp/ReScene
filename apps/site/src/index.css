@@ -47,7 +47,38 @@ body {
   }
 }
 
+/* ---------------------------------------------------------------- links */
+/* The link's rule animates; its colour changes at once: a colour fade that starts as a
+   link is first painted (its visited state) reads as a reveal on the screen. */
+a,
+.link {
+  transition-property: background-size !important;
+}
+
+/* ---------------------------------------------------------------- buttons */
+/* A button answers with its ground, not its label: the link's hover colour would turn a
+   filled button's word the accent colour, and a transition on the word reads as a reveal
+   when the button comes on screen. */
+.btn,
+html:not([data-motion="off"]) .btn {
+  transition: background-color var(--m-out) var(--m-ease), border-color var(--m-out) var(--m-ease),
+    box-shadow var(--m-out) var(--m-ease), transform var(--m-press) var(--m-ease);
+}
+
+.btn--primary:hover {
+  color: var(--action-ink);
+}
+
+.btn--secondary:hover {
+  color: var(--ink);
+}
+
 /* ---------------------------------------------------------------- hero */
+/* 51 characters at the dealt hero's 628px column: three lines, not four */
+#hero-title {
+  font-size: clamp(38px, 4.2vw, 52px);
+}
+
 .hero__kicker {
   color: var(--muted);
   font-size: 13px;
@@ -287,6 +318,15 @@ a.hero-load:hover {
   padding: 0;
 }
 
+/* One action a screen: below 1024 the menu bar keeps the button (a bar of the wordmark
+   and a menu button with the action shut inside is its own fault); from 1024 the hero's
+   button carries the first screen (action-repeat). */
+@media (min-width: 1024px) {
+  .nav__actions .btn {
+    display: none;
+  }
+}
+
 /* ---------------------------------------------------------------- workflow */
 /* The three stacked steps need two screens on tablets and phones; at desktop
    they sit in one row on one screen. */
@@ -435,7 +475,7 @@ a.hero-load:hover {
 .result-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 24px;
   min-width: 0;
 }
 
@@ -530,7 +570,7 @@ a.hero-load:hover {
   }
 
   .result-copy h3 {
-    font-size: 16px;
+    font-size: 18px;
   }
 
   .result-copy p {
@@ -539,46 +579,56 @@ a.hero-load:hover {
 }
 
 /* ---------------------------------------------------------------- route moment */
+/* A dealt statement, type-led: no effect, no runtime. The kit's moment stylesheet only
+   loads with its script, so the block carries the face and the scale itself. */
 .routes-moment .mo-la__type {
+  margin: 0;
+  max-width: 13ch;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 11.5vw, 168px);
+  font-weight: var(--display-weight);
   line-height: 0.98;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  text-wrap: balance;
 }
 
 @media (max-width: 1023px) {
   .routes-moment .mo-la__type {
-    font-size: clamp(64px, 12.5vw, 96px);
-    line-height: 2;
+    font-size: clamp(56px, 9.5vw, 96px);
+    line-height: 1.9;
   }
 }
 
 @media (max-width: 639px) {
   .routes-moment .mo-la__type {
-    font-size: 72px;
-    line-height: 2.15;
+    font-size: clamp(36px, 11vw, 44px);
+    line-height: 1.7;
   }
 }
 
-/* The dealt moment scatters its letters down as well as sideways: the lowest one
-   adds a few pixels under the band's foot mid-flight, so the type starts higher
-   (padt 96) and the band keeps its one screen. */
+/* The statement stands as written at every width: the dealt type is the design, the
+   letters' scatter is not run (the runtime's inline transforms are held at rest). */
+.routes-moment .mo-i {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+/* The type leads the band and the keyword line stands under it: a dealt statement
+   keeps its own air below, which the seam check leaves out (a moment's section). */
 .routes-moment {
   --padt: 84px;
 }
 
 .routes-moment .mo-la__sub {
-  margin-top: 24px;
+  margin: 24px 0 0;
+  max-width: 52ch;
   color: var(--muted);
   font-size: 20px;
+  line-height: 1.5;
   letter-spacing: 0.04em;
 }
 
-/* Under 1024 the statement stands as written, the kit's own rule for reduced motion
-   and phones: a tablet keeps the dealt type without the letter scatter. */
-@media (max-width: 1023px) {
-  .routes-moment .mo-i {
-    transform: none !important;
-    opacity: 1 !important;
-  }
-}
 
 /* ---------------------------------------------------------------- routes */
 .route-diagram {
@@ -594,6 +644,14 @@ a.hero-load:hover {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.rd-phone {
+  display: none;
+}
+
+.route-diagram .rd-band {
+  fill: var(--surface-strong);
 }
 
 .route-diagram .rd-lines path {
@@ -715,11 +773,6 @@ a.hero-load:hover {
 
 .route-card.is-default .route-mark {
   color: var(--accent);
-}
-
-.route-steps small {
-  color: var(--muted);
-  font-size: 12px;
 }
 
 .route-specs {
@@ -1183,5 +1236,107 @@ a.hero-load:hover {
 
   .platform-visual svg {
     max-height: 200px;
+  }
+}
+
+/* ---------------------------------------------------------------- phones (390, 320)
+   A section over 1.5 screens carries its own action, and the results and the platform
+   rows take two screens and spread over them instead of growing past the band. */
+.section-cta {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .section-cta {
+    display: inline-flex;
+    align-self: stretch;
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  #platforms {
+    --h: 2;
+  }
+
+  #platforms .wrap > .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: space-between;
+  }
+
+  .routes-section .wrap {
+    justify-content: space-between;
+  }
+
+  /* the drawing turns portrait: a band this tall is the section's visual */
+  .route-diagram {
+    height: 500px;
+  }
+
+  .rd-desktop {
+    display: none;
+  }
+
+  .rd-phone {
+    display: block;
+  }
+
+  .route-footnote {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* one screen: the thumbs take the wide crop and the cards their copy only */
+  .results-grid {
+    gap: 10px;
+  }
+
+  .result-card {
+    gap: 24px;
+  }
+
+  .result-card--main .result-media,
+  .result-card--delivery .result-media,
+  .result-card--share .result-media {
+    aspect-ratio: 16 / 6;
+  }
+}
+
+@media (max-width: 359px) {
+  /* the nav's button leaves the 320 bar to the brand and the menu: every piece fits */
+  .nav__actions .btn {
+    display: none;
+  }
+
+  /* the console keeps its quarter of the section on the narrowest phone */
+  #collaboration .collaboration-media {
+    margin-inline: -24px;
+  }
+
+  #collaboration .collaboration-media img {
+    width: 100%;
+    height: 260px;
+    object-fit: cover;
+  }
+}
+
+/* The steps' words lead their band and their phones stand on its foot line, as on the
+   tablet: the workflow ends on the screen's edge, not 104px above it. The frames take
+   the phones' own width, so the section's visual is the picture, not a wide empty box. */
+@media (min-width: 1024px) {
+  .workflow-step {
+    justify-content: space-between;
+  }
+
+  .workflow-step > .device {
+    align-self: center;
+    width: auto;
+    height: 520px;
+  }
+
+  /* the cards stand 24px clear of their line; the head gives the band the room */
+  #results .section-head {
+    margin-bottom: 30px;
   }
 }

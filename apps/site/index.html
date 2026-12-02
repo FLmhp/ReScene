@@ -65,7 +65,7 @@
       <div class="hero-text grid hero__grid">
         <div class="hero__text span-6">
           <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>开源 · 可自托管</p>
-          <h1 id="hero-title" lang="en">ReScene: 3D reconstruction without the workstation.</h1>
+          <h1 id="hero-title" lang="en" data-enter-whole>ReScene: 3D reconstruction without the workstation.</h1>
           <p class="hero__lead">上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。</p>
           <div class="btn-row">
             <a class="btn btn--primary" href="https://app.rescene.xyz/">开始重建</a>
@@ -126,6 +126,7 @@
           </figure>
         </li>
       </ol>
+      <a class="btn btn--primary section-cta" href="https://app.rescene.xyz/">开始重建</a>
     </div>
   </section>
 
@@ -164,7 +165,7 @@
     </div>
   </section>
 
-  <section class="section routes-moment" id="routes-moment" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}' aria-labelledby="routes-moment-title">
+  <section class="section routes-moment mo-la statement" id="routes-moment" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}' aria-labelledby="routes-moment-title">
     <div class="wrap">
       <h2 class="mo-la__type" id="routes-moment-title" lang="en">3D reconstruction,<br>three ways.</h2>
       <p class="mo-la__sub">FAST · BALANCED · QUALITY</p>
@@ -176,6 +177,7 @@
       <div class="section-head"><h2 id="routes-title">三条重建路线</h2></div>
       <figure class="route-diagram" role="img" aria-label="三条重建路线的帧采样密度:FAST 稀疏、BALANCED 联合优化、QUALITY 稠密重建">
         <svg viewBox="0 0 960 320" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <g class="rd-desktop">
           <g class="rd-lines">
             <path d="M64 58H896" stroke-dasharray="2 12"/>
             <path d="M64 160H896" stroke-dasharray="2 8"/>
@@ -209,38 +211,55 @@
             <circle cx="888" cy="160" r="5"/>
             <circle cx="888" cy="252" r="5"/>
           </g>
+        </g>
+        <g class="rd-phone">
+          <g class="rd-bands">
+            <rect class="rd-band" x="0" y="0" width="960" height="92" rx="20"/>
+            <rect class="rd-band" x="0" y="114" width="960" height="92" rx="20"/>
+            <rect class="rd-band" x="0" y="228" width="960" height="92" rx="20"/>
+          </g>
+          <g class="rd-fast"><rect x="40" y="26" width="10" height="40" rx="4"/><rect x="260" y="26" width="10" height="40" rx="4"/><rect x="480" y="26" width="10" height="40" rx="4"/><rect x="700" y="26" width="10" height="40" rx="4"/><rect x="920" y="26" width="10" height="40" rx="4"/></g>
+          <g class="rd-balanced"><rect x="40" y="140" width="10" height="40" rx="4"/><rect x="113" y="140" width="10" height="40" rx="4"/><rect x="187" y="140" width="10" height="40" rx="4"/><rect x="260" y="140" width="10" height="40" rx="4"/><rect x="333" y="140" width="10" height="40" rx="4"/><rect x="407" y="140" width="10" height="40" rx="4"/><rect x="480" y="140" width="10" height="40" rx="4"/><rect x="553" y="140" width="10" height="40" rx="4"/><rect x="627" y="140" width="10" height="40" rx="4"/><rect x="700" y="140" width="10" height="40" rx="4"/><rect x="773" y="140" width="10" height="40" rx="4"/><rect x="847" y="140" width="10" height="40" rx="4"/><rect x="920" y="140" width="10" height="40" rx="4"/></g>
+          <g class="rd-quality"><rect x="40" y="254" width="10" height="40" rx="4"/><rect x="77" y="254" width="10" height="40" rx="4"/><rect x="113" y="254" width="10" height="40" rx="4"/><rect x="150" y="254" width="10" height="40" rx="4"/><rect x="187" y="254" width="10" height="40" rx="4"/><rect x="223" y="254" width="10" height="40" rx="4"/><rect x="260" y="254" width="10" height="40" rx="4"/><rect x="297" y="254" width="10" height="40" rx="4"/><rect x="333" y="254" width="10" height="40" rx="4"/><rect x="370" y="254" width="10" height="40" rx="4"/><rect x="407" y="254" width="10" height="40" rx="4"/><rect x="443" y="254" width="10" height="40" rx="4"/><rect x="480" y="254" width="10" height="40" rx="4"/><rect x="517" y="254" width="10" height="40" rx="4"/><rect x="553" y="254" width="10" height="40" rx="4"/><rect x="590" y="254" width="10" height="40" rx="4"/><rect x="627" y="254" width="10" height="40" rx="4"/><rect x="663" y="254" width="10" height="40" rx="4"/><rect x="700" y="254" width="10" height="40" rx="4"/><rect x="737" y="254" width="10" height="40" rx="4"/><rect x="773" y="254" width="10" height="40" rx="4"/><rect x="810" y="254" width="10" height="40" rx="4"/><rect x="847" y="254" width="10" height="40" rx="4"/><rect x="883" y="254" width="10" height="40" rx="4"/><rect x="920" y="254" width="10" height="40" rx="4"/></g>
+          <g class="rd-accent">
+            <rect x="902" y="18" width="16" height="56" rx="8"/>
+            <rect x="902" y="132" width="16" height="56" rx="8"/>
+            <rect x="902" y="246" width="16" height="56" rx="8"/>
+          </g>
+        </g>
         </svg>
       </figure>
       <div class="routes-grid">
         <article class="card route-card">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="FAST 稀疏帧路线示意"><path d="M4 24 12 8l8 16 8-16"/><circle cx="12" cy="8" r="2"/><circle cx="20" cy="24" r="2"/></svg><h3>FAST</h3></div>
-          <p class="route-steps"><span class="t-stat">7,000</span><small>优化步</small></p>
+          <p class="route-steps"><span class="t-stat">7,000 步</span></p>
           <dl class="route-specs">
             <div><dt>算法</dt><dd>VGGT</dd></div>
-            <div><dt>最大帧数</dt><dd>80</dd></div>
+            <div><dt>最大帧数</dt><dd>80 帧</dd></div>
             <div><dt>稠密重建</dt><dd>不启用</dd></div>
           </dl>
         </article>
         <article class="card route-card is-default">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="BALANCED 联合优化路线示意"><path d="M16 4 28 11v10L16 28 4 21V11L16 4Z"/><path d="M16 4v24M4 11l24 10M28 11 4 21"/></svg><h3>BALANCED</h3><span class="route-default">默认</span></div>
-          <p class="route-steps"><span class="t-stat">20,000</span><small>优化步</small></p>
+          <p class="route-steps"><span class="t-stat">20,000 步</span></p>
           <dl class="route-specs">
             <div><dt>算法</dt><dd>VGGT + BA</dd></div>
-            <div><dt>最大帧数</dt><dd>80</dd></div>
+            <div><dt>最大帧数</dt><dd>80 帧</dd></div>
             <div><dt>稠密重建</dt><dd>不启用</dd></div>
           </dl>
         </article>
         <article class="card route-card">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="QUALITY 稠密重建路线示意"><path d="M5 5h22v22H5z"/><path d="M12 5v22M19 5v22M5 12h22M5 19h22"/></svg><h3>QUALITY</h3></div>
-          <p class="route-steps"><span class="t-stat">20,000</span><small>优化步</small></p>
+          <p class="route-steps"><span class="t-stat">20,000 步</span></p>
           <dl class="route-specs">
             <div><dt>算法</dt><dd>COLMAP SfM · BA · MVS</dd></div>
-            <div><dt>最大帧数</dt><dd>250</dd></div>
+            <div><dt>最大帧数</dt><dd>250 帧</dd></div>
             <div><dt>稠密重建</dt><dd>COLMAP MVS</dd></div>
           </dl>
         </article>
       </div>
       <p class="route-footnote">步数是场景优化步数，不是重新训练 VGGT。</p>
+      <a class="btn btn--primary section-cta" href="https://app.rescene.xyz/">开始重建</a>
     </div>
   </section>
 
