@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -40,6 +41,7 @@ import {
 } from "./screens/Settings";
 import { ViewerScreen } from "./screens/ViewerScreen";
 import { AppearanceProvider, useAppearance } from "./appearance";
+import { StartupSplash } from "./StartupSplash";
 import { AppearanceScreen, Busy, Button, ErrorText, ScaledText as Text, Screen, useTextStyles } from "./ui";
 
 type RootPage = "projects" | "new-project" | "claim-invite" | "notifications";
@@ -120,10 +122,12 @@ function OfflineSession({ notice, onRetry, onForget }: { notice: string; onRetry
   );
 }
 
-function AppearanceFrame({ children }: PropsWithChildren) {
+type AppearanceFrameProps = PropsWithChildren<{ onLayout?: (event: LayoutChangeEvent) => void }>;
+
+function AppearanceFrame({ children, onLayout }: AppearanceFrameProps) {
   const { theme, dark } = useAppearance();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
+    <SafeAreaView onLayout={onLayout} style={{ flex: 1, backgroundColor: theme.bg }}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
         <View style={{ backgroundColor: theme.bg, flex: 1 }}>{children}</View>
@@ -145,12 +149,43 @@ export function AppRoot() {
   const pendingDeepLink = useRef<RootPage | null>(null);
   const lastDeepLink = useRef<{ url: string; at: number } | null>(null);
   const splashHidden = useRef(false);
+  const splashAnimationStarted = useRef(false);
+  const splashLayoutReady = useRef(false);
+  const splashLogoSettled = useRef(false);
+  const splashDestinationCommitted = useRef(false);
+  const [startupPending, setStartupPending] = useState(Platform.OS === "android");
+  const [splashAnimate, setSplashAnimate] = useState(false);
 
   const hideSplash = useCallback(() => {
     if (splashHidden.current) return;
     splashHidden.current = true;
-    void SplashScreen.hideAsync().catch(() => undefined);
+    void SplashScreen.hideAsync()
+      .then(() => {
+        // Only the Android hand-off plays a scan, and only once.
+        if (Platform.OS !== "android" || splashAnimationStarted.current) return;
+        splashAnimationStarted.current = true;
+        setSplashAnimate(true);
+      })
+      .catch(() => undefined);
   }, []);
+
+  const maybeHideSplash = useCallback(() => {
+    if (Platform.OS !== "android") return;
+    if (!splashLayoutReady.current) return;
+    if (!splashLogoSettled.current && !splashDestinationCommitted.current) return;
+    hideSplash();
+  }, [hideSplash]);
+
+  const handleFrameLayout = useCallback(() => {
+    if (Platform.OS !== "android") return;
+    splashLayoutReady.current = true;
+    maybeHideSplash();
+  }, [maybeHideSplash]);
+
+  const handleLogoSettled = useCallback(() => {
+    splashLogoSettled.current = true;
+    maybeHideSplash();
+  }, [maybeHideSplash]);
 
   const openRootPage = useCallback((target: RootPage) => {
     setRoutes((current) => current.length === 1 && current[0]?.name === target ? current : [{ name: target }]);
@@ -207,8 +242,20 @@ export function AppRoot() {
   }, []);
 
   useEffect(() => {
-    void bootstrap().finally(hideSplash);
+    void bootstrap().finally(() => {
+      // The mount restore is the only one allowed to own the native splash.
+      if (Platform.OS === "android") setStartupPending(false);
+      else hideSplash();
+    });
   }, [bootstrap, hideSplash]);
+
+  // The first restore has settled, so its destination view is committed. A same-size
+  // frame never fires onLayout again, so this signal releases the native splash too.
+  useEffect(() => {
+    if (Platform.OS !== "android" || startupPending) return;
+    splashDestinationCommitted.current = true;
+    maybeHideSplash();
+  }, [maybeHideSplash, startupPending]);
 
   // A broken secure store or a stalled native call must never trap the splash.
   useEffect(() => {
@@ -368,11 +415,13 @@ export function AppRoot() {
 
   let content;
   if (session === "loading") {
-    content = (
-      <Screen title="正在恢复会话">
-        <Busy label="请稍候…" />
-      </Screen>
-    );
+    content = Platform.OS === "android" && startupPending
+      ? <StartupSplash animate={splashAnimate} onLogoSettled={handleLogoSettled} />
+      : (
+        <Screen title="正在恢复会话">
+          <Busy label="请稍候…" />
+        </Screen>
+      );
   } else if (session === "offline") {
     content = (
       <OfflineSession
@@ -491,7 +540,7 @@ export function AppRoot() {
 
   return (
     <AppearanceProvider active={session === "signed-in"}>
-      <AppearanceFrame>{content}</AppearanceFrame>
+      <AppearanceFrame onLayout={handleFrameLayout}>{content}</AppearanceFrame>
     </AppearanceProvider>
   );
 }
