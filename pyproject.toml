@@ -31,12 +31,18 @@ api = [
   "uvicorn[standard]>=0.34,<1",
 ]
 worker = ["oss2>=2.19,<3"]
+tui = [
+  "textual>=8.2.8,<9",
+  "rich>=14.2,<16",
+  "pywin32>=306; sys_platform == 'win32'",
+]
 
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}
 
 [project.scripts]
 rescene = "rescene.cli:main"
+rescene-tui = "rescene.tui:main"
 rescene-api = "rescene_api.main:run"
 rescene-worker = "rescene_worker.main:run"
 
