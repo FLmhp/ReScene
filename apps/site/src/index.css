@@ -520,6 +520,22 @@ a.hero-load:hover {
   }
 }
 
+/* The dealt moment scatters its letters down as well as sideways: the lowest one
+   adds a few pixels under the band's foot mid-flight, so the type starts higher
+   (padt 96) and the band keeps its one screen. */
+.routes-moment {
+  --padt: 96px;
+}
+
+/* Under 1024 the statement stands as written, the kit's own rule for reduced motion
+   and phones: a tablet keeps the dealt type without the letter scatter. */
+@media (max-width: 1023px) {
+  .routes-moment .mo-i {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+}
+
 /* ---------------------------------------------------------------- routes */
 .route-diagram {
   height: 224px;
@@ -1005,5 +1021,64 @@ a.hero-load:hover {
   .hero-load,
   .theme-switch [data-icon] {
     transition: none;
+  }
+}
+
+/* ---------------------------------------------------------- tablet bands (640-1023)
+   The routes cards keep their three columns: stacked full width they read as bands
+   and their heads leave the wrap's left line. The platform grid takes the height its
+   screen leaves instead of growing the band by 139px. */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .routes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* the diagram and the three cards take their own height: the screen's spare room
+     is spread between the heading, the drawing, the cards and the foot line */
+  .routes-section .wrap {
+    justify-content: space-between;
+  }
+
+  .route-card {
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .route-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .route-head h3 {
+    font-size: 17px;
+  }
+
+  .route-specs > div {
+    min-height: 32px;
+  }
+
+  #platforms {
+    --padt: 96px;
+    --padb: 56px;
+  }
+
+  #platforms .wrap > .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: space-between;
+  }
+
+  .platform-visual {
+    flex: none;
+    height: 205px;
+  }
+
+  .platform-row {
+    min-height: 44px;
+  }
+
+  .platform-visual svg {
+    max-height: 200px;
   }
 }
