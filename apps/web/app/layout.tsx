@@ -8,7 +8,7 @@ import { API_BASE } from "./env";
 
 export const metadata: Metadata = {
   title: "ReScene · 三维重建工作台",
-  description: "基于 Gaussian Splatting 的团队三维重建工作台",
+  description: "ReScene 工作台：上传素材、提交重建、检查与分享三维场景。",
 };
 
 /**

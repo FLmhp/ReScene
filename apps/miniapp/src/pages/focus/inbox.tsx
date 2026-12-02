@@ -177,10 +177,11 @@ export function NotificationInbox() {
       ) : null}
       {items.length === 0 && !loading && !error ? <Text className="muted">暂无通知。</Text> : null}
       {items.map((item) => (
-        <View className="project-tile" key={item.id} onClick={() => void openDetail(item)}>
-          <View className="row">
+        <View className="notification-row" key={item.id} role="button" onClick={() => void openDetail(item)}>
+          <View className="notification-head">
+            {!item.read_at ? <View className="notification-dot" aria-hidden /> : null}
             <Text className="label">{item.title}</Text>
-            {!item.read_at ? <Text className="muted">未读</Text> : null}
+            {!item.read_at ? <Text className="status-chip">未读</Text> : null}
           </View>
           <Text className="muted">{metaText(item)}</Text>
           <Text className="muted">{formatDateTime(item.created_at)}</Text>

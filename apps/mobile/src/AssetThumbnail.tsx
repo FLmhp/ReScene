@@ -5,7 +5,7 @@ import type { Asset } from "@rescene/schemas";
 import { cachedAssetPreview, forgetAssetPreview, loadAssetPreview } from "./api";
 import { useAppearance } from "./appearance";
 
-export function AssetThumbnail({ asset }: { asset: Asset }) {
+export function AssetThumbnail({ asset, fill = false }: { asset: Asset; fill?: boolean }) {
   const { theme } = useAppearance();
   const [url, setUrl] = useState(() => cachedAssetPreview(asset.id) ?? "");
   const [attempt, setAttempt] = useState(0);
@@ -33,8 +33,8 @@ export function AssetThumbnail({ asset }: { asset: Asset }) {
     setUrl("");
     setAttempt((value) => value + 1);
   }
-  return <Pressable disabled={!failed} accessibilityRole={failed ? "button" : undefined} accessibilityLabel={failed ? `重试预览 ${asset.filename}` : undefined} onPress={retry} style={{ width: "100%", aspectRatio: 4 / 3, overflow: "hidden", backgroundColor: theme.bgDeep, alignItems: "center", justifyContent: "center" }}>
+  return <Pressable disabled={!failed} accessibilityRole={failed ? "button" : undefined} accessibilityLabel={failed ? `重试预览 ${asset.filename}` : undefined} onPress={retry} style={{ width: "100%", ...(fill ? { height: "100%" } : { aspectRatio: 4 / 3 }), overflow: "hidden", backgroundColor: theme.bgDeep, alignItems: "center", justifyContent: "center" }}>
     {url && !failed ? <Image accessibilityLabel={asset.filename} source={{ uri: url }} resizeMode="cover" style={{ width: "100%", height: "100%" }} onError={() => { forgetAssetPreview(asset.id); setFailed(true); }} /> :
-      <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 20 }}>{failed ? "重试预览" : eligible ? "图片" : "文件"}</Text>}
+      <Text style={{ color: theme.muted, fontSize: 12, lineHeight: 16 }}>{failed ? "重试预览" : eligible ? "图片" : "文件"}</Text>}
   </Pressable>;
 }

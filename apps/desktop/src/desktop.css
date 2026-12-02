@@ -1,0 +1,48 @@
+/* Desktop-only viewer cache states, loaded after the shared workbench styles.
+   The scene dialog is always dark, so these states use the viewer chrome. */
+
+.desktop-viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 240px;
+  padding: 24px;
+  box-sizing: border-box;
+  color: #F1F5F9;
+  background: var(--canvas, #070a0f);
+  text-align: center;
+}
+
+.desktop-status h2 {
+  margin: 0;
+  color: #f1f5f9;
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 600;
+}
+
+.desktop-status p {
+  max-width: 52ch;
+  margin: 0;
+  color: #94A3B8;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.desktop-viewer button {
+  min-height: 36px;
+  padding: 6px 12px;
+  color: #F1F5F9;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 8px;
+}
+.desktop-viewer button:hover:not(:disabled) {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
+}

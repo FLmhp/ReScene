@@ -10,10 +10,11 @@ import { AssetThumbnail } from "../AssetThumbnail";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../queue";
 import { useAppearance } from "../appearance";
 import { GRID_GAP, useLayout } from "../layout";
+import { radii, spacing } from "../theme";
 import type { Palette } from "@rescene/design-tokens";
 import { isQueuedMediaMissing, MediaPreflightError, mediaType, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, uploadErrorCode, type QueueOwner } from "@rescene/uploader";
 import { inspectPickedFiles, isStorageShortage, persistPickedFile, removeManagedMedia, type PickedFile } from "../upload";
-import { Button, Card, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, StatusChip, useTextStyles } from "../ui";
 
 const PROFILES: Profile[] = ["fast", "balanced", "quality"];
 const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" };
@@ -361,14 +362,17 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
   return (
     <Screen scroll scrollReset={scrollReset} title={page === "configure" ? "配置重建" : page === "project-management" ? (detail && !canManage ? "成员" : "项目管理") : detail?.name ?? project.name}
       onBack={onBack} backLabel={page === "configure" ? "返回素材" : page === "project" ? backLabel : "返回项目"}
-      navigation={page === "project" ? <View style={styles.rowHeader}>
+      navigation={page === "project" ? <View style={styles.navRow}>
         <Button tone="ghost" label="项目列表" onPress={() => onNavigateRoot("projects")} />
         <Button tone="ghost" label="通知" onPress={() => onNavigateRoot("notifications")} />
         <Button tone="ghost" label="设置" onPress={() => onNavigateRoot("settings")} />
       </View> : undefined}
-      toolbar={page === "project" ? <View style={styles.rowHeader}>{PROJECT_SECTIONS.map((item) => <Pressable key={item.value} accessibilityLabel={item.label} accessibilityRole="tab" accessibilityState={{ selected: section === item.value }} style={styles.action} onPress={() => setSection(item.value)}><Text style={section === item.value ? styles.link : textStyles.body}>{item.label}</Text></Pressable>)}</View> : undefined}
+      toolbar={page === "project" ? <View style={styles.tabs}>{PROJECT_SECTIONS.map((item) => <Pressable key={item.value} accessibilityLabel={item.label} accessibilityRole="tab" accessibilityState={{ selected: section === item.value }} style={[styles.tab, section === item.value && styles.tabActive]} onPress={() => setSection(item.value)}><Text style={section === item.value ? styles.tabTextActive : styles.tabText}>{item.label}</Text></Pressable>)}</View> : undefined}
       footer={page === "project" && section === "materials" && canWrite ? <View style={styles.selectionBar}>
-        <Text accessibilityLiveRegion="polite" style={textStyles.body}>已选 {selected.length} 个</Text>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text accessibilityLiveRegion="polite" style={textStyles.body}>已选 {selected.length} 个</Text>
+          <Text style={[textStyles.muted, textStyles.numeric]}>{(selectionBytes(selected) / 1024 ** 2).toFixed(1)} MiB</Text>
+        </View>
         <Button disabled={!selected.length} label="配置重建" onPress={onConfigure} />
       </View> : null}>
       {errorVisible ? <Card>
@@ -376,7 +380,10 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
         <Button label="刷新项目" onPress={() => void load()} tone="ghost" />
       </Card> : null}
         {page === "project" && detail ? <View style={styles.projectHeader}>
-          <Text style={textStyles.muted}>{ROLE_LABEL[detail.effective_role]} · {detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
+          <View style={styles.projectMeta}>
+            <Chip label={ROLE_LABEL[detail.effective_role]} />
+            <Text style={textStyles.muted}>{detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
+          </View>
           <Pressable accessibilityRole="button" style={styles.action} onPress={onManagement}>
             <Text style={styles.link}>{canManage ? "项目管理" : "查看成员"}</Text>
           </Pressable>
@@ -443,31 +450,41 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           </View>)}
           {!detail.assets.length && !uploads.length ? <Text style={textStyles.muted}>暂无素材</Text> : null}
           {detail.assets.length > 0 && !detail.assets.some((asset) => asset.status === "READY") ? <Text style={textStyles.muted}>本页素材尚未处理完成，暂时不能选择。</Text> : null}
-          <View style={[styles.assetGrid, { columnGap: GRID_GAP }]}>
-          {detail.assets.map((asset) => <View key={asset.id} style={[styles.asset, { width: layout.assetWidth }, selected.some((item) => item.id === asset.id) && styles.selected]}>
-            <AssetThumbnail asset={asset} />
-            <Pressable
-              accessibilityRole={canWrite ? "checkbox" : undefined}
-              accessibilityState={canWrite ? { checked: selected.some((item) => item.id === asset.id), disabled: asset.status !== "READY" } : undefined}
-              disabled={!canWrite || asset.status !== "READY"}
-              onPress={() => choose([asset])}
-              style={styles.assetChoice}
-            >
-              <Text numberOfLines={2} style={textStyles.body}>{asset.filename}</Text>
-              <Text style={textStyles.muted}>{selected.some((item) => item.id === asset.id) ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text>
-            </Pressable>
-            {canWrite ? <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`删除 ${asset.filename}`}
-              onPress={() => Alert.alert("删除素材", `确定删除「${asset.filename}」？`, [
-                { text: "取消", style: "cancel" },
-                { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteAsset(asset.id); setSelected((items) => items.filter((item) => item.id !== asset.id)); await load(); }, "删除失败，请稍后重试。") },
-              ])}
-              style={styles.action}
-            >
-              <Text style={textStyles.error}>删除</Text>
-            </Pressable> : null}
-          </View>)}
+          <View style={[styles.assetGrid, { columnGap: GRID_GAP, rowGap: GRID_GAP }]}>
+          {detail.assets.map((asset) => {
+            const active = selected.some((item) => item.id === asset.id);
+            const tone = asset.status === "READY" ? theme.success : asset.status === "FAILED" ? theme.danger : theme.warning;
+            return <View key={asset.id} style={[styles.asset, { width: layout.assetWidth }, active && styles.selected]}>
+              <AssetThumbnail asset={asset} />
+              <Pressable
+                accessibilityRole={canWrite ? "checkbox" : undefined}
+                accessibilityState={canWrite ? { checked: active, disabled: asset.status !== "READY" } : undefined}
+                disabled={!canWrite || asset.status !== "READY"}
+                onPress={() => choose([asset])}
+                style={styles.assetChoice}
+              >
+                <Text numberOfLines={2} style={styles.assetName}>{asset.filename}</Text>
+              </Pressable>
+              <View style={styles.assetFooter}>
+                <View style={styles.assetStatus}>
+                  <View style={[styles.statusDot, { backgroundColor: active ? theme.accent : tone }]} />
+                  <Text style={textStyles.muted}>{active ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text>
+                </View>
+                {canWrite ? <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`删除 ${asset.filename}`}
+                  hitSlop={8}
+                  onPress={() => Alert.alert("删除素材", `确定删除「${asset.filename}」？`, [
+                    { text: "取消", style: "cancel" },
+                    { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteAsset(asset.id); setSelected((items) => items.filter((item) => item.id !== asset.id)); await load(); }, "删除失败，请稍后重试。") },
+                  ])}
+                  style={styles.assetDelete}
+                >
+                  <Text style={textStyles.error}>删除</Text>
+                </Pressable> : null}
+              </View>
+            </View>;
+          })}
           </View>
           {pageControls("assets", assetPages, detail.nextAssetCursor)}
         </Card> : null}
@@ -477,15 +494,18 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           {PROFILES.map((value) => {
             const option = RECONSTRUCTION_PROFILES[value];
             return (
-              <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: profile === value }} style={[styles.route, profile === value && styles.selected]} onPress={() => setProfile(value)}>
+              <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: profile === value }} style={[styles.route, profile === value && styles.routeActive]} onPress={() => setProfile(value)}>
                 <Text style={profile === value ? styles.link : textStyles.body}>{option.title} · {value.toUpperCase()}</Text>
                 <Text style={textStyles.muted}>{option.description} · 最多 {option.frames} 帧</Text>
               </Pressable>
             );
           })}
-          <Text style={workerOnline ? styles.online : textStyles.muted}>
-            {workerOnline === true ? "计算节点在线" : workerOnline === false ? "计算节点离线，提交后排队" : "计算节点状态未知"}
-          </Text>
+          <View style={styles.workerStatus}>
+            <View style={[styles.statusDot, { backgroundColor: workerOnline === true ? theme.success : workerOnline === false ? theme.warning : theme.muted }]} />
+            <Text style={workerOnline === true ? styles.online : textStyles.muted}>
+              {workerOnline === true ? "计算节点在线" : workerOnline === false ? "计算节点离线，提交后排队" : "计算节点状态未知"}
+            </Text>
+          </View>
           {!selected.length ? <Text style={textStyles.muted}>请返回素材列表选择要重建的文件。</Text> : null}
           {detail && !canWrite ? <Text style={textStyles.muted}>当前权限不允许创建任务，请返回素材页。</Text> : null}
           {checkingMedia || uploading ? <Text style={textStyles.muted}>请等待素材上传完成。</Text> : null}
@@ -496,12 +516,15 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           {section === "results" ? <Text style={textStyles.muted}>结果按任务页显示。</Text> : null}
           {section === "tasks" && !detail.jobs.length ? <Text style={textStyles.muted}>还没有任务。选择素材和路线后开始重建。</Text> : null}
           {section === "results" && !detail.jobs.some((job) => job.status === "SUCCEEDED" && job.reconstruction_id) ? <><Text style={textStyles.muted}>本页暂无重建结果</Text><Button tone="ghost" label="查看任务" onPress={() => setSection("tasks")} /></> : null}
-          {detail.jobs.filter((job) => section === "tasks" || (job.status === "SUCCEEDED" && job.reconstruction_id)).map((job) => <Pressable accessibilityRole="button" key={job.id} onPress={() => onJob(job.id, { assets: selected, profile, section, assetPages, jobPages }, section === "results" ? "result" : "job")} style={styles.route}>
-            <View style={styles.rowHeader}>
-              <Text style={textStyles.body}>{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
-              <Text style={job.status === "FAILED" ? textStyles.error : styles.link}>{JOB_STATUS_LABELS[job.status]}</Text>
+          {detail.jobs.filter((job) => section === "tasks" || (job.status === "SUCCEEDED" && job.reconstruction_id)).map((job) => <Pressable accessibilityRole="button" key={job.id} onPress={() => onJob(job.id, { assets: selected, profile, section, assetPages, jobPages }, section === "results" ? "result" : "job")} style={styles.jobRow}>
+            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
+              <View style={styles.rowBetween}>
+                <Text style={textStyles.body}>{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
+                <StatusChip status={job.status} label={JOB_STATUS_LABELS[job.status]} />
+              </View>
+              <Text style={[textStyles.muted, textStyles.numeric]}>{formatDateTime(job.created_at)}</Text>
             </View>
-            <Text style={textStyles.muted}>{formatDateTime(job.created_at)}</Text>
+            <Text aria-hidden style={styles.chevron}>›</Text>
           </Pressable>)}
           {pageControls("jobs", jobPages, detail.nextJobCursor)}
         </Card> : null}
@@ -521,16 +544,33 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  projectHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, justifyContent: "space-between" },
-  rowHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, justifyContent: "space-between" },
+  navRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  tabs: { flexDirection: "row", gap: spacing.xl, paddingHorizontal: spacing.lg },
+  tab: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabActive: { borderBottomColor: theme.accent },
+  tabText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  tabTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  projectHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
+  projectMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, minWidth: 0 },
+  rowHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
+  rowBetween: { flexDirection: "row", alignItems: "center", gap: spacing.sm, justifyContent: "space-between" },
   action: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 },
   roleChoice: { minHeight: 44, justifyContent: "center" },
-  link: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  link: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" },
   online: { color: theme.success, fontSize: 14, lineHeight: 20 },
-  assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start", rowGap: 10 },
-  asset: { overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: 12 },
-  assetChoice: { flex: 1, minHeight: 48, padding: 10, gap: 4 },
-  selectionBar: { gap: 8, padding: 12 },
+  chevron: { color: theme.muted, fontSize: 22, lineHeight: 26 },
+  assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start" },
+  asset: { overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: radii.md, backgroundColor: theme.panel },
+  assetChoice: { minHeight: 48, paddingHorizontal: 10, paddingTop: 10, gap: 4 },
+  assetName: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  assetFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, paddingHorizontal: 10, paddingBottom: 8, paddingTop: 4 },
+  assetStatus: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0, flexShrink: 1 },
+  assetDelete: { minHeight: 32, minWidth: 44, alignItems: "flex-end", justifyContent: "center", paddingLeft: 8 },
+  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  selectionBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   selected: { borderColor: theme.accent, backgroundColor: theme.surfaceStrong },
-  route: { gap: 5, minHeight: 48, padding: 12, borderWidth: 1, borderColor: theme.borderSoft, borderRadius: 12 },
+  route: { gap: 4, minHeight: 56, padding: spacing.md, borderWidth: 1, borderColor: theme.borderSoft, borderRadius: radii.lg, backgroundColor: theme.panel },
+  routeActive: { borderColor: theme.accent, backgroundColor: theme.surfaceStrong },
+  workerStatus: { flexDirection: "row", alignItems: "center", gap: 6 },
+  jobRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider },
 }));

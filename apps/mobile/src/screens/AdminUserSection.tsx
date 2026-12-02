@@ -296,7 +296,7 @@ export function AdminUserSection() {
             key={user.id}
             disabled={locked}
             onPress={() => openDetail(user.id)}
-            style={{ flexDirection: "row", alignItems: "center", minHeight: 60, gap: spacing.sm, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}
+            style={{ flexDirection: "row", alignItems: "center", minHeight: 56, gap: spacing.sm, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.divider }}
           >
             <Avatar user={user} size={40} showImage={false} />
             <View style={{ flex: 1 }}>

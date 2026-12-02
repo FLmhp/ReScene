@@ -18,7 +18,7 @@ BASELINE_URLS = (
 )
 SITE = "https://rescene.xyz"
 TIMEOUT_SECONDS = 20
-HOME_HEADING = "Reconstruct Reality in 3D."
+HOME_HEADING = "ReScene: 3D reconstruction without the workstation."
 DEMO_MODEL_PATH = "/assets/flat-roof-534001e8.spz"
 DEMO_MODEL_BYTES = 4_751_956
 DEMO_MODEL_SHA256 = "534001e84c50927b618a7c07c4fa4b31de4833e94ccdb676112ade5dc838937c"
@@ -120,7 +120,13 @@ def content_security_policy(headers):
 
 
 def check_fingerprinted_assets(page):
-    """Require same-origin, immutable `/assets/` references for scripts and styles."""
+    """Require same-origin scripts and styles; `/assets/` must be immutable.
+
+    The design kit lives under `/kit/` because Caddy serves `/assets/*` with a
+    one-year immutable cache: kit files change without a content hash, so they
+    must not inherit that policy. Bundled theme scripts and page styles stay
+    under `/assets/` and are checked for the immutable header.
+    """
     for references, content_types in (
         (page.stylesheets, {"text/css"}),
         (page.scripts, {"text/javascript", "application/javascript", "application/x-javascript"}),
@@ -129,15 +135,18 @@ def check_fingerprinted_assets(page):
             url = urljoin(SITE + "/", reference)
             parts = urlsplit(url)
             require(
-                parts.scheme == "https" and parts.netloc == "rescene.xyz" and parts.path.startswith("/assets/"),
+                parts.scheme == "https"
+                and parts.netloc == "rescene.xyz"
+                and (parts.path.startswith("/assets/") or parts.path.startswith("/kit/")),
                 f"Unexpected asset URL: {reference}",
             )
             asset_headers, _ = check_response(url, 200, content_types)
-            cache = asset_headers.get("Cache-Control", "").lower()
-            require(
-                "immutable" in cache and "max-age=31536000" in cache,
-                f"{url}: missing immutable long-lived Cache-Control",
-            )
+            if parts.path.startswith("/assets/"):
+                cache = asset_headers.get("Cache-Control", "").lower()
+                require(
+                    "immutable" in cache and "max-age=31536000" in cache,
+                    f"{url}: missing immutable long-lived Cache-Control",
+                )
 
 
 def check_demo():
@@ -199,6 +208,7 @@ def check_site():
         ("/favicon.svg", "image/svg+xml"),
         ("/social-card.png", "image/png"),
         ("/social-card.svg", "image/svg+xml"),
+        ("/share.jpg", "image/jpeg"),
         ("/flat-roof.LICENSE.txt", "text/plain"),
         ("/media/admin-console.webp", "image/webp"),
         ("/media/workflow-web.webp", "image/webp"),

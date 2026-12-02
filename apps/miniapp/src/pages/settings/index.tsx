@@ -117,6 +117,7 @@ function SettingsDirectory() {
       <View className="settings-entry-head">
         <Text className="settings-entry-title">{item.title}</Text>
         {item.scope ? <Text className="settings-scope">{item.scope}</Text> : null}
+        <Text className="settings-chevron" aria-hidden>›</Text>
       </View>
       <Text className="muted">{item.summary}</Text>
     </Button>)}
@@ -366,6 +367,7 @@ function LegalSection() {
       <View className="settings-entry-head">
         <Text className="settings-entry-title">{item.title}</Text>
         {item.status ? <Text className="legal-status">{item.status}</Text> : <Text className="settings-scope">开源许可</Text>}
+        <Text className="settings-chevron" aria-hidden>›</Text>
       </View>
       <Text className="muted">{item.id === "licenses" ? "仓库 MIT 许可与 Inter 字体许可全文" : "阅读完整正文"}</Text>
     </Button>)}

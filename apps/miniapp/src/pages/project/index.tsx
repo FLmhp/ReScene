@@ -17,6 +17,12 @@ type UploadItem = { owner: QueueOwner; id: string; file: ChosenFile; progress: n
 type PageCandidate = { kind: "assets" | "jobs"; stack: string[]; projectId: string };
 type Channel = { emit: (name: string, data: ConfigureState) => void };
 const profiles: Profile[] = ["fast", "balanced", "quality"];
+const ROLE_LABEL: Record<NonNullable<ProjectWorkspace["effective_role"]>, string> = {
+  owner: "所有者",
+  admin: "管理员",
+  member: "成员",
+  viewer: "只读",
+};
 const message = (reason: unknown, fallback: string) => {
   if (reason instanceof ResceneApiError) {
     if (reason.status === 403) return "没有权限执行此操作，或你不是该项目成员。";
@@ -385,10 +391,16 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     </View>
     {detail ? <>
       <View className="project-heading">
-        <Text className="muted">{detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
+        <View className="project-tile-meta">
+          <Text className="project-role">{ROLE_LABEL[detail.effective_role]}</Text>
+          <Text className="muted">{detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
+        </View>
         <Button className="button ghost compact" onClick={() => void openFocus("project-management")}>{role === "owner" || role === "admin" ? "项目管理" : "查看成员"}</Button>
       </View>
-      <View className="segmented project-sections">{PROJECT_SECTIONS.map(({ value, label }) => <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}</Button>)}</View>
+      <View className="segmented project-sections">{PROJECT_SECTIONS.map(({ value, label }) => {
+        const count = value === "materials" ? detail.asset_count : value === "tasks" ? detail.job_count : jobs.filter((item) => item.status === "SUCCEEDED" && item.reconstruction_id).length;
+        return <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}<Text className="pane-count">{count}</Text></Button>;
+      })}</View>
     </> : null}
     {!projectId ? <Text className="error">缺少项目参数，请返回项目列表重新打开。</Text> : null}
     {projectId && !detail && !error ? <Text className="muted">加载中…</Text> : null}
@@ -408,7 +420,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       <View className="asset-grid">{detail.assets.map((asset) => {
         const chosen = selectedIds.has(asset.id);
         return <View className={'asset-tile' + (chosen ? ' selected' : '')} key={asset.id}>
-          <AssetThumbnail asset={asset} /><View className="asset-choice" role={canWrite ? "checkbox" : undefined} aria-checked={canWrite ? chosen : undefined} aria-disabled={!canWrite || asset.status !== "READY"} onClick={() => { if (canWrite && asset.status === "READY") choose([asset]); }}><Text>{asset.filename}</Text><Text className="muted">{chosen ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text></View>
+          <AssetThumbnail asset={asset} /><View className="asset-choice" role={canWrite ? "checkbox" : undefined} aria-checked={canWrite ? chosen : undefined} aria-disabled={!canWrite || asset.status !== "READY"} onClick={() => { if (canWrite && asset.status === "READY") choose([asset]); }}><Text>{asset.filename}</Text><Text className={chosen ? "status-chip" : `status-chip status-${asset.status.toLowerCase()}`}>{chosen ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text></View>
           {canWrite ? <Button className="button ghost compact danger-action" aria-label={'删除 ' + asset.filename} onClick={() => void removeAsset(asset)}>删除</Button> : null}</View>;
       })}</View>
       {pageControls("assets", detail.nextAssetCursor)}
@@ -416,7 +428,10 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     {detail && section !== "materials" ? <View id="jobs-list">
       <Text className="section-heading">{section === "tasks" ? "任务" : "结果"}</Text>
       {section === "results" ? <Text className="muted">结果按任务页显示。</Text> : null}
-      {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title} · {JOB_STATUS_LABELS[item.status]}</Text><Text className="muted">{formatDateTime(item.created_at)} · {item.id.slice(0, 8)}</Text></Button>)}
+      {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}>
+        <View className="job-head"><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title}</Text><Text className={`status-chip status-${item.status.toLowerCase()}`}>{JOB_STATUS_LABELS[item.status]}</Text></View>
+        <Text className="muted">{formatDateTime(item.created_at)} · {item.id.slice(0, 8)}</Text>
+      </Button>)}
       {!displayedJobs.length ? <View><Text className="muted">{section === "results" ? "本页暂无重建结果" : "本页暂无任务"}</Text>{section === "results" ? <Button className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}</View> : null}
       {pageControls("jobs", detail.nextJobCursor)}
     </View> : null}

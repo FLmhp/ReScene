@@ -48,7 +48,7 @@ export function Avatar({
         width: size,
         height: size,
         borderRadius: radius,
-        backgroundColor: theme.accentStrong,
+        backgroundColor: theme.accent,
         alignItems: "center",
         justifyContent: "center",
         overflow: "hidden",

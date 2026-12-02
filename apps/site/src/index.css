@@ -1,0 +1,1389 @@
+@import "./tokens.css";
+
+@rescene-site-palette;
+
+/* The homepage's own visuals. The kit supplies the shell, the grid, the type scale,
+   the buttons, the cards and the closing footer. */
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------- navigation */
+.nav__link[aria-current="location"]::after {
+  content: "";
+  position: absolute;
+  left: var(--s-3);
+  right: var(--s-3);
+  bottom: -2px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+@media (max-width: 1023px) {
+  .nav:not(.is-open) .nav__actions > .theme-switch {
+    display: grid;
+  }
+
+  .nav.is-open .nav__actions > .theme-switch {
+    width: 44px;
+    height: 44px;
+    justify-self: center;
+  }
+
+  .nav.is-open .nav__link[aria-current="location"]::after {
+    left: 0;
+    right: auto;
+    bottom: 10px;
+    width: 24px;
+  }
+}
+
+/* ---------------------------------------------------------------- links */
+/* The link's rule animates; its colour changes at once: a colour fade that starts as a
+   link is first painted (its visited state) reads as a reveal on the screen. */
+a,
+.link {
+  transition-property: background-size !important;
+}
+
+/* ---------------------------------------------------------------- buttons */
+/* A button answers with its ground, not its label: the link's hover colour would turn a
+   filled button's word the accent colour, and a transition on the word reads as a reveal
+   when the button comes on screen. */
+.btn,
+html:not([data-motion="off"]) .btn {
+  transition: background-color var(--m-out) var(--m-ease), border-color var(--m-out) var(--m-ease),
+    box-shadow var(--m-out) var(--m-ease), transform var(--m-press) var(--m-ease);
+}
+
+.btn--primary:hover {
+  color: var(--action-ink);
+}
+
+.btn--secondary:hover {
+  color: var(--ink);
+}
+
+/* ---------------------------------------------------------------- hero */
+/* 51 characters at the dealt hero's 628px column: three lines, not four */
+#hero-title {
+  font-size: clamp(38px, 4.2vw, 52px);
+}
+
+.hero__kicker {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.hero__kicker .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+}
+
+.hero__lead {
+  max-width: 32ch;
+  color: var(--muted);
+}
+
+.hero__art {
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--canvas);
+}
+
+.hero__art > .hero-stage {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--canvas);
+}
+
+/* Below the split, the kit stacks the hero; the art needs its own height there. */
+@media (max-width: 1023px) {
+  .hero__art {
+    height: auto;
+    margin-top: var(--s-6);
+    aspect-ratio: 5 / 3;
+  }
+}
+
+/* At 1024–1279 the dealt split gives the six-word h1 a 420px column, on which the
+   fallback face before the display font lands sets four lines: the words take seven
+   columns and the art five, so the headline holds at three lines and two. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .hero__text {
+    grid-column: span 7;
+  }
+
+  .hero__art {
+    grid-column: span 5;
+  }
+}
+
+.hero-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  transition: opacity 320ms var(--ease);
+}
+
+.hero-app {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 350ms var(--ease);
+}
+
+.hero-stage.is-ready .hero-app,
+.hero-stage.is-error .hero-app {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.hero-stage.is-ready .hero-poster {
+  opacity: 0;
+}
+
+.hero-stage .viewer-poster {
+  display: none;
+}
+
+.hero-stage .viewer-message {
+  display: none;
+}
+
+.hero-stage.is-error .viewer-message {
+  display: block;
+}
+
+.hero-stage .hero-app .viewer-shell,
+.hero-stage .hero-app .viewer {
+  min-height: 0;
+}
+
+.hero-load-wrap {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+}
+
+/* the pill sits in the corner through its holder; it keeps its own box for the
+   progress line under it */
+.hero-load-wrap > .hero-load {
+  position: relative;
+  max-width: 100%;
+}
+
+.hero-load-note {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(7, 10, 15, 0.9);
+  color: #cbd5e1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hero-stage.is-ready .hero-load-note,
+.hero-stage.is-error .hero-load-note {
+  opacity: 0;
+}
+
+.hero-load,
+a.hero-load:link,
+a.hero-load:visited,
+a.hero-load:hover,
+a.hero-load:focus,
+a.hero-load:active {
+  position: relative;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  max-width: calc(100% - 32px);
+  padding: 0 14px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: var(--r-btn);
+  background: rgba(7, 10, 15, 0.86);
+  color: #f1f5f9;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), opacity 200ms var(--ease);
+}
+
+.hero-load small {
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+.hero-load::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent-alt);
+  transform: scaleX(var(--hero-progress, 0));
+  transform-origin: 0 50%;
+  transition: transform 120ms linear;
+}
+
+a.hero-load:hover {
+  border-color: var(--accent-alt);
+  background: rgba(7, 10, 15, 0.96);
+}
+
+.hero-load[aria-busy="true"] {
+  pointer-events: none;
+}
+
+.hero-stage.is-ready .hero-load,
+.hero-stage.is-error .hero-load {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hero-toolbar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--r-md);
+  background: rgba(7, 10, 15, 0.82);
+}
+
+.hero-toolbar[hidden] {
+  display: none;
+}
+
+.hero-toolbar button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--r-sm);
+  background: rgba(255, 255, 255, 0.06);
+  color: #eaf5f1;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.hero-toolbar button:hover {
+  border-color: rgba(255, 255, 255, 0.36);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.hero-toolbar button[aria-pressed="true"] {
+  border-color: var(--accent-alt);
+  color: var(--accent-alt);
+}
+
+.hero-toolbar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (pointer: coarse) {
+  .hero-toolbar button {
+    min-height: 44px;
+  }
+}
+
+/* ---------------------------------------------------------------- section headings */
+.section-head p {
+  color: var(--muted);
+}
+
+.nav__toggle {
+  /* its glyph ends on the content's edge, as the logo's starts on the other */
+  justify-items: end;
+  padding: 0;
+}
+
+/* One action a screen: below 1024 the menu bar keeps the button (a bar of the wordmark
+   and a menu button with the action shut inside is its own fault); from 1024 the hero's
+   button carries the first screen (action-repeat). */
+@media (min-width: 1024px) {
+  .nav__actions .btn {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- workflow */
+/* The three stacked steps need two screens on tablets and phones; at desktop
+   they sit in one row on one screen. */
+@media (max-width: 1023px) {
+  .workflow-section {
+    --h: 2;
+    --hm: 2;
+  }
+}
+.workflow-grid {
+  /* The three steps take the height their screen leaves under the heading, so
+     the section ends on its foot instead of leaving an empty band above the
+     next one. */
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Below the desktop row, the steps stack and the picture leads each step, so
+   the workflow's first screen is a real screen, not a column of copy. */
+@media (max-width: 1023px) {
+  .workflow-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workflow-step .device {
+    order: -1;
+  }
+}
+
+.workflow-copy {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.workflow-copy h3,
+.workflow-copy p {
+  grid-column: 1 / -1;
+}
+
+.step-index {
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.step-icon {
+  width: 18px;
+  height: 18px;
+  justify-self: start;
+  color: var(--muted);
+}
+
+.workflow-copy h3 {
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.workflow-copy p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.device {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 420px;
+  margin: 0;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+}
+
+.device img {
+  width: auto;
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border: 1px solid var(--divider);
+  border-radius: var(--r-md);
+  background: var(--bg-deep);
+}
+
+@media (max-width: 639px) {
+  /* the frame takes the column's lines (a box over half its container sits on them) */
+  .device {
+    align-self: stretch;
+    width: 100%;
+    height: 360px;
+  }
+}
+
+/* ---------------------------------------------------------------- results */
+.results-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: var(--gutter);
+  row-gap: 24px;
+  align-items: stretch;
+}
+
+.result-card--main {
+  grid-column: 1 / span 6;
+  grid-row: 1 / span 2;
+}
+
+.result-card--delivery {
+  grid-column: 7 / span 6;
+  grid-row: 1;
+}
+
+.result-card--share {
+  grid-column: 7 / span 6;
+  grid-row: 2;
+}
+
+.result-card {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.result-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.result-copy h3 {
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.result-copy p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.result-media {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--bg-deep);
+}
+
+.result-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+
+.result-card--main .result-media {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.result-card--delivery .result-media,
+.result-card--share .result-media {
+  aspect-ratio: 16 / 5.8;
+}
+
+@media (max-width: 1023px) {
+  .results-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .result-card--main {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+
+  .result-card--delivery,
+  .result-card--share {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .result-card--main .result-media {
+    flex: none;
+    aspect-ratio: 16 / 9;
+  }
+}
+
+@media (max-width: 639px) {
+  .results-grid {
+    gap: 16px;
+  }
+
+  .result-card--main .result-media {
+    aspect-ratio: 1523 / 951;
+  }
+
+  .result-card--side {
+    gap: 12px;
+  }
+
+  .result-card--delivery,
+  .result-card--share {
+    grid-column: 1 / -1;
+  }
+
+  .result-card--delivery .result-media,
+  .result-card--share .result-media {
+    aspect-ratio: 16 / 9;
+  }
+
+  .result-copy h3 {
+    font-size: 18px;
+  }
+
+  .result-copy p {
+    font-size: 13px;
+  }
+}
+
+/* ---------------------------------------------------------------- route moment */
+/* A dealt statement, type-led: no effect, no runtime. The kit's moment stylesheet only
+   loads with its script, so the block carries the face and the scale itself. */
+.routes-moment .mo-la__type {
+  margin: 0;
+  max-width: 13ch;
+  font-family: var(--font-display);
+  font-size: clamp(56px, 11.5vw, 168px);
+  font-weight: var(--display-weight);
+  line-height: 0.98;
+  letter-spacing: -0.04em;
+  color: var(--ink);
+  text-wrap: balance;
+}
+
+@media (max-width: 1023px) {
+  .routes-moment .mo-la__type {
+    font-size: clamp(56px, 9.5vw, 96px);
+    line-height: 1.9;
+  }
+}
+
+@media (max-width: 639px) {
+  .routes-moment .mo-la__type {
+    font-size: clamp(36px, 11vw, 44px);
+    line-height: 1.7;
+  }
+}
+
+/* The statement stands as written at every width: the dealt type is the design, the
+   letters' scatter is not run (the runtime's inline transforms are held at rest). */
+.routes-moment .mo-i {
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+/* The type leads the band and the keyword line stands under it: a dealt statement
+   keeps its own air below, which the seam check leaves out (a moment's section). */
+.routes-moment {
+  --padt: 84px;
+}
+
+.routes-moment .mo-la__sub {
+  margin: 24px 0 0;
+  max-width: 52ch;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+}
+
+
+/* ---------------------------------------------------------------- routes */
+.route-diagram {
+  height: 224px;
+  margin: 0 0 24px;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--panel-alt);
+}
+
+.route-diagram svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.rd-phone {
+  display: none;
+}
+
+.route-diagram .rd-band {
+  fill: var(--surface-strong);
+}
+
+.route-diagram .rd-lines path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.route-diagram .rd-fast circle,
+.route-diagram .rd-balanced circle {
+  fill: var(--muted);
+}
+
+.route-diagram .rd-balanced circle {
+  opacity: 0.72;
+}
+
+.route-diagram .rd-quality path {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+
+.route-diagram .rd-quality circle {
+  fill: var(--muted);
+  opacity: 0.55;
+}
+
+.route-diagram .rd-accent circle {
+  fill: var(--accent);
+}
+
+@media (max-width: 639px) {
+  .route-diagram {
+    height: 625px;
+    margin-bottom: 16px;
+  }
+}
+
+/* On a phone the three cards plus the diagram need a second screen. */
+@media (max-width: 639px) {
+  .routes-section {
+    --hm: 2;
+  }
+}
+
+.routes-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.route-card {
+  gap: 16px;
+  padding: 24px;
+}
+
+.route-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.route-head h3 {
+  /* the name opens the head on the card's left line; the mark and the badge take the
+     far end (a title on the card's own line, not floating beside the mark) */
+  order: -1;
+  margin-right: auto;
+  font-family: var(--font-text);
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.route-default {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.route-card.is-default {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.route-steps {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+}
+
+.route-steps .t-stat {
+  font-size: var(--t-stat);
+  font-variant-numeric: tabular-nums;
+}
+
+.route-mark {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--muted);
+}
+
+.route-mark path,
+.route-mark circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.route-card.is-default .route-mark {
+  color: var(--accent);
+}
+
+.route-specs {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.route-specs > div {
+  /* the value column starts on the card's split line (the card's 5/12 column, its
+     padding and the 24px gutter included), the same line for every row, and reads
+     left from there */
+  display: grid;
+  grid-template-columns: calc(100% * 5 / 12 + var(--spec-split, 6.5px)) minmax(0, 1fr);
+  align-items: center;
+  min-height: 48px;
+  border-top: 1px solid var(--divider);
+}
+
+.route-specs dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.route-specs dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.route-footnote {
+  margin: 24px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 1023px) {
+  .routes-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .route-card {
+    gap: 12px;
+    padding: 20px;
+  }
+
+  .route-specs > div {
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* On the phone a route is a divided row on the page's ground: a padded card sets
+     every line 21px inside the container's lines. The name keeps the card's left
+     line and the default route its accent, on the name. */
+  .routes-grid {
+    gap: 0;
+  }
+
+  .route-card {
+    --spec-split: 10px;
+    padding: 18px 0;
+    border: 0;
+    border-top: 1px solid var(--divider);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .route-card.is-default {
+    border-color: var(--divider);
+    background: transparent;
+  }
+
+  .route-card.is-default .route-head h3 {
+    color: var(--accent);
+  }
+}
+
+/* ---------------------------------------------------------------- architecture */
+.architecture-frame {
+  /* One drawing centred in its frame: a grid, so the frame is never read as a
+     two-column split. */
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  margin: 0;
+  padding: 24px;
+  min-height: 0;
+  overflow-x: visible;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(to right, var(--divider) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--divider) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.architecture-frame svg {
+  display: block;
+  width: 100%;
+  max-height: 100%;
+  height: auto;
+}
+
+/* A phone reads the chain top to bottom: the wide five-column drawing would be
+   9px type, so the same five nodes stack with their arrows and labels. */
+.architecture-frame .architecture-diagram-mobile { display: none; }
+
+.architecture-frame .diagram-arrow-line {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.architecture-edge-labels-m,
+.diagram-edge-labels-m {
+  fill: var(--muted);
+  font-family: var(--font-text);
+  font-size: 11px;
+}
+
+@media (max-width: 639px) {
+  .architecture-frame .architecture-diagram { display: none; }
+  .architecture-frame .architecture-diagram-mobile { display: block; }
+}
+
+.architecture-frame:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.diagram-boxes rect {
+  fill: var(--panel-alt);
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.diagram-lines path {
+  stroke: var(--muted);
+}
+
+.diagram-arrowhead {
+  fill: var(--muted);
+}
+
+.diagram-title {
+  fill: var(--fg);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.diagram-caption {
+  fill: var(--muted);
+  font-family: var(--font-text);
+  font-size: 12px;
+}
+
+.diagram-edge-labels text {
+  fill: var(--muted);
+  font-family: var(--font-text);
+  font-size: 11px;
+}
+
+.diagram-legend line {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.diagram-legend text {
+  fill: var(--muted);
+  font-family: var(--font-text);
+  font-size: 12px;
+}
+
+/* The diagram scales to the frame at every width: a section may not carry a
+   sideways scroller. */
+@media (max-width: 1023px) {
+  .architecture-frame {
+    padding: 16px;
+  }
+  .architecture-frame svg {
+    min-width: 0;
+  }
+  .diagram-edge-labels text {
+    font-size: 9px;
+  }
+}
+
+/* ---------------------------------------------------------------- collaboration */
+.collaboration-grid {
+  /* The screen's left column ends at the section's foot: the .wrap is the flex
+     column, so the split takes the height it has under the heading. */
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  row-gap: 24px;
+}
+
+.collaboration-copy {
+  display: grid;
+  align-content: start;
+  gap: 24px;
+}
+
+.collaboration-copy article {
+  display: grid;
+  gap: 6px;
+}
+
+.collaboration-copy h3 {
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.collaboration-copy p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.collaboration-media {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--panel-alt);
+}
+
+.collaboration-media {
+  align-self: stretch;
+}
+
+.collaboration-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+@media (max-width: 639px) {
+  .collaboration-media {
+    display: grid;
+    place-items: center;
+    min-height: 360px;
+    padding: 16px;
+  }
+
+  .collaboration-media img {
+    height: auto;
+    max-height: 320px;
+    object-fit: contain;
+  }
+}
+
+/* ---------------------------------------------------------------- platforms */
+.platforms-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: stretch;
+  row-gap: 32px;
+}
+
+.platform-copy {
+  min-width: 0;
+}
+
+.platform-list {
+  margin: 0;
+}
+
+.platform-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  border-bottom: 1px solid var(--divider);
+}
+
+.platform-row dt {
+  font-weight: 500;
+}
+
+.platform-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+}
+
+.platform-visual {
+  flex: 1 1 auto;
+  min-height: 220px;
+  margin: 0;
+  padding: 20px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--r-lg);
+  background: var(--panel-alt);
+  color: var(--muted);
+}
+
+.platform-visual svg {
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+}
+
+.platform-row dd {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: right;
+}
+
+.version-note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.platform-copy .version-note {
+  margin: 0 0 12px;
+}
+
+@media (max-width: 639px) {
+  .platform-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+    padding: 12px 0;
+  }
+
+  .platform-row dd {
+    text-align: left;
+  }
+}
+
+/* ---------------------------------------------------------------- closing footer */
+.footer__legal-links {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.footer__legal-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 3px;
+}
+
+.footer__legal-links a:hover {
+  color: var(--action);
+}
+
+.closing__cta.close--type {
+  gap: 24px;
+}
+
+/* ---------------------------------------------------------------- reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .hero-poster,
+  .hero-app,
+  .hero-load,
+  .theme-switch [data-icon] {
+    transition: none;
+  }
+}
+
+/* ---------------------------------------------------------- tablet bands (640-1023)
+   The routes cards keep their three columns: stacked full width they read as bands
+   and their heads leave the wrap's left line. The platform grid takes the height its
+   screen leaves instead of growing the band by 139px. */
+@media (max-width: 1023px) {
+  .result-card {
+    gap: 32px;
+  }
+}
+
+/* ---------------------------------------------------------- tablet bands (640-1023) */
+@media (min-width: 640px) and (max-width: 1023px) {
+  /* one screen: the three steps keep their row, the phones take their own height */
+  .workflow-section {
+    --h: 1;
+    --hm: 1;
+  }
+
+  .workflow-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* the words sit with their phone at the foot of the column: the air under the
+     heading is one band, not a gap inside every step */
+  .workflow-step {
+    justify-content: flex-end;
+  }
+
+  .workflow-copy {
+    min-height: 118px;
+  }
+
+  .workflow-step .device {
+    order: 0;
+  }
+
+  .device {
+    height: 400px;
+  }
+
+  .device img {
+    width: auto;
+    height: 100%;
+  }
+
+  /* the drawing grows a little so the section keeps a real visual */
+  .route-diagram {
+    height: 260px;
+  }
+
+  /* the statement fits the wrap's lines: its longest word sets the size */
+  .routes-moment .mo-la__type {
+    font-size: clamp(56px, 10.5vw, 96px);
+  }
+
+  /* the closing statement leads its screen, as on the desktop */
+  .close--type .section-head h2 {
+    font-size: clamp(44px, 6.5vw, 64px);
+  }
+
+  .routes-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  /* the diagram and the three cards take their own height: the screen's spare room
+     is spread between the heading, the drawing, the cards and the foot line */
+  .routes-section .wrap {
+    justify-content: space-between;
+  }
+
+  .route-card {
+    gap: 10px;
+    padding: 16px;
+  }
+
+  .route-head {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .route-head h3 {
+    font-size: 17px;
+  }
+
+  .route-specs > div {
+    min-height: 32px;
+  }
+
+  #platforms {
+    --padt: 96px;
+    --padb: 56px;
+  }
+
+  #platforms .wrap > .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: space-between;
+  }
+
+  .platform-visual {
+    flex: none;
+    height: 205px;
+  }
+
+  .platform-row {
+    min-height: 44px;
+  }
+
+  .platform-visual svg {
+    max-height: 200px;
+  }
+}
+
+/* ---------------------------------------------------------------- phones (390, 320)
+   A section over 1.5 screens carries its own action, and the results and the platform
+   rows take two screens and spread over them instead of growing past the band. */
+.section-cta {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  .section-cta {
+    display: inline-flex;
+    align-self: stretch;
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  #platforms {
+    --h: 2;
+  }
+
+  #platforms .wrap > .grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-content: space-between;
+  }
+
+  .routes-section .wrap {
+    justify-content: space-between;
+  }
+
+  /* the drawing turns portrait: a band this tall is the section's visual */
+  .route-diagram {
+    height: 500px;
+  }
+
+  .rd-desktop {
+    display: none;
+  }
+
+  .rd-phone {
+    display: block;
+  }
+
+  .route-footnote {
+    margin-top: 16px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* one screen: the thumbs take the wide crop and the cards their copy only */
+  .results-grid {
+    gap: 10px;
+  }
+
+  .result-card {
+    gap: 24px;
+  }
+
+  .result-card--main .result-media,
+  .result-card--delivery .result-media,
+  .result-card--share .result-media {
+    aspect-ratio: 16 / 6;
+  }
+}
+
+@media (max-width: 359px) {
+  /* the nav's button leaves the 320 bar to the brand and the menu: every piece fits */
+  .nav__actions .btn {
+    display: none;
+  }
+
+  /* the console keeps its quarter of the section on the narrowest phone */
+  #collaboration .collaboration-media {
+    margin-inline: -24px;
+  }
+
+  #collaboration .collaboration-media img {
+    width: 100%;
+    height: 260px;
+    object-fit: cover;
+  }
+}
+
+/* The steps' words lead their band and their phones stand on its foot line, as on the
+   tablet: the workflow ends on the screen's edge, not 104px above it. The frame takes
+   the column's lines, so the step's picture stands on the page grid. */
+@media (min-width: 1024px) {
+  .workflow-step {
+    justify-content: space-between;
+  }
+
+  .workflow-step > .device {
+    align-self: stretch;
+    width: 100%;
+    height: 520px;
+  }
+
+  /* the cards stand 24px clear of their line; the head gives the band the room */
+  #results .section-head {
+    margin-bottom: 30px;
+  }
+}

@@ -12,7 +12,7 @@ export function AdminPage({ title, busy = false, onBack, children }: {
   const back = () => { if (!busy) onBack(); };
   return (
     <Modal presentationStyle="fullScreen" onRequestClose={back}>
-      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bgDeep }}>
+      <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
         <Screen title={title} onBack={back} scroll>{children}</Screen>
       </SafeAreaView>
     </Modal>

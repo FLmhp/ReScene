@@ -5,72 +5,61 @@
  */
 
 export const darkColors = {
-  bg: "#101A1B",
-  bgDeep: "#0A1213",
-  bgSoft: "#142122",
-  panel: "#192728",
-  panelAlt: "#142021",
-  surface: "rgba(234,245,241,0.055)",
-  surfaceStrong: "rgba(234,245,241,0.09)",
-  border: "#5C7873",
-  borderSoft: "rgba(234,245,241,0.14)",
-  divider: "rgba(234,245,241,0.08)",
-  fg: "#EAF5F1",
-  muted: "#AAC5BE",
-  accent: "#62D9CA",
-  accentStrong: "#7FE6D8",
-  accentAlt: "#4FB8C9",
-  onAccent: "#062B26",
-  danger: "#FFA1A6",
-  success: "#86E0AE",
-  overlay: "rgba(6,12,13,0.78)",
+  bg: "#0B1120",
+  bgDeep: "#060A13",
+  bgSoft: "#111827",
+  panel: "#111827",
+  panelAlt: "#0F172A",
+  surface: "rgba(255,255,255,0.04)",
+  surfaceStrong: "rgba(255,255,255,0.08)",
+  border: "#334155",
+  borderSoft: "#1E293B",
+  divider: "#1E293B",
+  fg: "#F1F5F9",
+  muted: "#94A3B8",
+  accent: "#6EE7B7",
+  accentStrong: "#A7F3D0",
+  accentAlt: "#5EEAD4",
+  onAccent: "#06281F",
+  danger: "#FCA5A5",
+  success: "#6EE7B7",
+  warning: "#FCD34D",
+  overlay: "rgba(0,0,0,0.72)",
+  canvas: "#070A0F",
+  ring: "#93B4FF",
 } as const;
 
 export type Palette = { [Key in keyof typeof darkColors]: string };
 
 export const lightColors: Palette = {
-  bg: "#F1F5F4", bgDeep: "#E4ECE9", bgSoft: "#F8FBFA",
-  panel: "#FFFFFF", panelAlt: "#F4F8F7", surface: "#FFFFFF",
-  surfaceStrong: "#E3F3EF", border: "#6E8580", borderSoft: "#D3E0DC",
-  divider: "#E2EAE7", fg: "#142C29", muted: "#45615B",
-  accent: "#00665D", accentStrong: "#00524B", accentAlt: "#0A6F86",
-  onAccent: "#FFFFFF", danger: "#A4243B", success: "#14654A",
-  overlay: "rgba(9,28,26,0.45)",
+  bg: "#F8FAFC", bgDeep: "#F1F5F9", bgSoft: "#FFFFFF",
+  panel: "#FFFFFF", panelAlt: "#F8FAFC", surface: "#FFFFFF",
+  surfaceStrong: "#EFF6FF", border: "#CBD5E1", borderSoft: "#E2E8F0",
+  divider: "#E2E8F0", fg: "#0F172A", muted: "#475569",
+  accent: "#047857", accentStrong: "#065F46", accentAlt: "#0F766E",
+  onAccent: "#FFFFFF", danger: "#B91C1C", success: "#047857", warning: "#B45309",
+  overlay: "rgba(15,23,42,0.56)", canvas: "#070A0F", ring: "#2563EB",
 };
 
 const ultramarine = {
   light: {
     ...lightColors,
-    bg: "#EEF2FC", bgDeep: "#DDE6FA", bgSoft: "#F8FAFF", panelAlt: "#F3F6FE",
-    surfaceStrong: "#E0E8FE", border: "#6D80AF", borderSoft: "#CCD7F0", divider: "#DEE5F6",
-    fg: "#17254A", muted: "#435680", accent: "#274A9C", accentStrong: "#203C84", accentAlt: "#355AAE",
-    overlay: "rgba(19,29,58,0.54)",
+    accent: "#1D4ED8", accentStrong: "#1E40AF", accentAlt: "#2563EB", onAccent: "#FFFFFF", ring: "#2563EB",
   },
   dark: {
     ...darkColors,
-    bg: "#10182D", bgDeep: "#0A1021", bgSoft: "#253563", panel: "#1C2847", panelAlt: "#17213A",
-    surface: "rgba(231,238,255,0.06)", surfaceStrong: "rgba(174,192,255,0.16)",
-    border: "#6E82B7", borderSoft: "rgba(188,204,255,0.24)", divider: "rgba(188,204,255,0.12)",
-    fg: "#EEF2FF", muted: "#BBC8E9", accent: "#AEC0FF", accentStrong: "#C4D0FF", accentAlt: "#A9C8FA",
-    onAccent: "#152655", overlay: "rgba(6,11,25,0.80)",
+    accent: "#93B4FF", accentStrong: "#B4C6FF", accentAlt: "#7DD3FC", onAccent: "#0B1120", ring: "#93B4FF",
   },
 } satisfies Record<"light" | "dark", Palette>;
 
 const ink = {
   light: {
     ...lightColors,
-    bg: "#F0F1F3", bgDeep: "#DBDEE3", bgSoft: "#FBFBFC", panelAlt: "#F5F6F7",
-    surfaceStrong: "#E1E4E9", border: "#737B88", borderSoft: "#D2D6DD", divider: "#E0E3E8",
-    fg: "#22262D", muted: "#505967", accent: "#3B4657", accentStrong: "#2B3442", accentAlt: "#4C5C73",
-    overlay: "rgba(25,29,37,0.51)",
+    accent: "#3B4657", accentStrong: "#2B3442", accentAlt: "#4C5C73", onAccent: "#FFFFFF",
   },
   dark: {
     ...darkColors,
-    bg: "#16181D", bgDeep: "#0D0E12", bgSoft: "#303540", panel: "#232730", panelAlt: "#1B1E25",
-    surface: "rgba(237,240,245,0.06)", surfaceStrong: "rgba(213,220,233,0.15)",
-    border: "#737D90", borderSoft: "rgba(220,227,240,0.22)", divider: "rgba(220,227,240,0.12)",
-    fg: "#F1F3F7", muted: "#BCC4D0", accent: "#CFD6E3", accentStrong: "#E0E5ED", accentAlt: "#BFCDE6",
-    onAccent: "#202631", overlay: "rgba(6,8,12,0.79)",
+    accent: "#CFD6E3", accentStrong: "#E0E5ED", accentAlt: "#BFCDE6", onAccent: "#202631",
   },
 } satisfies Record<"light" | "dark", Palette>;
 
@@ -104,7 +93,7 @@ const PALETTE_PRIMARIES: Record<Exclude<Colorway, "custom">, string> = {
 export function colorwayPrimary(colorway: Colorway, customPrimary?: string): string {
   return colorway === "custom" ? normalizePrimary(customPrimary) ?? DEFAULT_PRIMARY : PALETTE_PRIMARIES[colorway];
 }
-export const DEFAULT_PRIMARY = "#28536B";
+export const DEFAULT_PRIMARY = "#1D4ED8";
 export const DISPLAY_STORAGE_KEY = "rescene-display";
 export const FONT_SIZE_SCALES = { standard: 1, large: 1.15, "extra-large": 1.3 } as const;
 export type DisplayPreferences = {
@@ -238,26 +227,32 @@ export function themePreference(value: unknown): ThemePreference {
 
 export const spacing = {
   xs: 4,
-  sm: 7,
-  md: 14,
-  lg: 22,
-  xl: 42,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 24,
+  "2xl": 32,
+  "3xl": 48,
 } as const;
 
 export const radius = {
   none: 0,
-  sm: 10,
-  md: 14,
-  lg: 20,
-  xl: 28,
+  sm: 6,
+  md: 8,
+  lg: 12,
+  xl: 16,
   full: 999,
 } as const;
 
 export const fontSize = {
-  eyebrow: 11,
+  eyebrow: 12,
+  label: 12,
+  small: 13,
   body: 14,
+  lead: 16,
   title: 18,
-  display: 40,
+  heading: 22,
+  display: 32,
 } as const;
 
 export type Colors = typeof colors;

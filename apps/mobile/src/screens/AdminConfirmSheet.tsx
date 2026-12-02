@@ -29,7 +29,7 @@ export function AdminConfirmSheet({
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
   return (
-    <Card style={{ borderColor: destructive ? theme.danger : theme.accent, borderWidth: 2 }}>
+    <Card style={{ borderColor: destructive ? theme.danger : theme.accent }}>
       <Text accessibilityRole="header" style={textStyles.heading}>{title}</Text>
       <View style={{ gap: spacing.xs }}>
         {consequences.map((line, index) => (

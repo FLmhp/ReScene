@@ -9,7 +9,7 @@ import {
   type AuditPage,
 } from "@rescene/schemas";
 import { Button, Input, Switch, Text, Textarea, View } from "@tarojs/components";
-import Taro, { useDidHide, useDidShow, usePageScroll, useResize } from "@tarojs/taro";
+import Taro, { useDidHide, useDidShow, usePageScroll } from "@tarojs/taro";
 import { newIdempotencyKey, type QueueOwner } from "@rescene/uploader";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { currentQueueOwner, isQueueOwnerCurrent, onSessionExpired, queueClient } from "../../api";
@@ -135,11 +135,9 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
   const avatarPath = useRef<string | null>(null);
   const [avatarError, setAvatarError] = useState("");
   const [avatarRetry, setAvatarRetry] = useState(0);
-  const [wide, setWide] = useState(() => Taro.getWindowInfo().windowWidth >= 820);
   const scrollTop = useRef(0);
   const restoreTop = useRef<number | null>(null);
   usePageScroll(({ scrollTop: top }) => { scrollTop.current = top; });
-  useResize(({ size }) => setWide(size.windowWidth >= 820));
 
   function removeAvatarFile() {
     if (avatarPath.current) removeAvatarTemp(avatarPath.current);
@@ -599,12 +597,12 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
 
   return <Screen>
     <Button className="button ghost" disabled={Boolean(busy)} onClick={leaveAdmin}>返回设置</Button>
-    <View style={{ display: "flex", flexDirection: wide ? "row" : "column", gap: "16px", alignItems: "flex-start" }}>
-      <View className="segmented" style={wide ? { flex: "0 0 170px", flexDirection: "column" } : { width: "100%" }}>
+    <View className="admin-layout">
+      <View className="segmented admin-nav">
         {TABS.map(([id, label]) => <Button key={id} className={`button tab${tab === id ? " active" : ""}`}
           aria-pressed={tab === id} disabled={Boolean(busy)} onClick={() => switchTab(id)}>{label}</Button>)}
       </View>
-      <View style={{ minWidth: 0, width: wide ? undefined : "100%", flex: "1", display: "flex", flexDirection: "column", gap: "12px" }}>
+      <View className="admin-panel">
         <View className="project-heading">
           <Text className="section-heading">{TABS.find(([id]) => id === tab)?.[1]}</Text>
           {tab === "users" && <Button className="button compact" disabled={Boolean(busy)} onClick={() => {
@@ -632,16 +630,19 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
           </View>
           {loaded?.kind === "users" ? <>
             <Text className="muted">{loaded.value.total ? `共 ${loaded.value.total} 个账号` : "没有匹配的账号。"}</Text>
-            {loaded.value.items.map((item) => <Button key={item.id} className="button route-option" onClick={() => {
-              if (readyToNavigate() && result && live(result.request)) open({ kind: "user", id: item.id });
-            }}>
-              <View className="avatar-row">
-                <AvatarThumbnail user={item} size="small" />
-                <View className="avatar-meta"><Text className="label">{item.username ?? item.email}</Text>
-                  <Text className="muted">{item.email}</Text><Text>{userRole(item.is_admin)} · {userStatus(item.active)}</Text>
+            <View className="admin-list">
+              <View className="admin-list-head"><Text>账号</Text><Text>角色 · 状态</Text></View>
+              {loaded.value.items.map((item) => <Button key={item.id} className="button admin-row" onClick={() => {
+                if (readyToNavigate() && result && live(result.request)) open({ kind: "user", id: item.id });
+              }}>
+                <View className="avatar-row">
+                  <AvatarThumbnail user={item} size="small" />
+                  <View className="avatar-meta"><Text className="label">{item.username ?? item.email}</Text>
+                    <Text className="muted">{item.email}</Text><Text>{userRole(item.is_admin)} · {userStatus(item.active)}</Text>
+                  </View>
                 </View>
-              </View>
-            </Button>)}
+              </Button>)}
+            </View>
             {pagination((page + 1) * PAGE_SIZE < loaded.value.total)}
           </> : loadFeedback}
         </>}
@@ -676,13 +677,16 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
           </View>
           {loaded?.kind === "logs" ? <>
             <Text className="muted">{loaded.value.total ? `共 ${loaded.value.total} 条` : "没有匹配的审计日志。"}</Text>
-            {loaded.value.items.map((item) => <Button className="button route-option" key={item.id} disabled={Boolean(busy)} onClick={() => {
-              if (readyToNavigate() && result && live(result.request)) open({ kind: "audit", entry: item });
-            }}>
-              <Text>{item.action} · {auditActor(item)}</Text>
-              <Text className="muted">{new Date(item.created_at).toLocaleString()}</Text>
-              <Text className="muted">目标：{item.target_type}/{item.target_id} · 项目：{auditProject(item)}</Text>
-            </Button>)}
+            <View className="admin-list">
+              <View className="admin-list-head"><Text>动作</Text><Text>时间</Text></View>
+              {loaded.value.items.map((item) => <Button className="button admin-row" key={item.id} disabled={Boolean(busy)} onClick={() => {
+                if (readyToNavigate() && result && live(result.request)) open({ kind: "audit", entry: item });
+              }}>
+                <Text>{item.action} · {auditActor(item)}</Text>
+                <Text className="muted">{new Date(item.created_at).toLocaleString()}</Text>
+                <Text className="muted">目标：{item.target_type}/{item.target_id} · 项目：{auditProject(item)}</Text>
+              </Button>)}
+            </View>
             {pagination((page + 1) * PAGE_SIZE < loaded.value.total)}
           </> : loadFeedback}
         </>}

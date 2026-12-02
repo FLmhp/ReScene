@@ -172,7 +172,7 @@ export function AdminAnnouncementSection() {
         {loading && announcements.length === 0 ? <Text style={textStyles.muted}>正在加载公告…</Text> : null}
         {!loading && !error && announcements.length === 0 ? <Text style={textStyles.muted}>暂无公告。</Text> : null}
         {announcements.map((item) => (
-          <View key={item.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: theme.border, gap: 4 }}>
+          <View key={item.id} style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: 6 }}>
             <Text style={textStyles.body}>{item.title}</Text>
             <Text style={textStyles.muted}>{ANNOUNCEMENT_LEVEL_LABELS[item.level]} · {new Date(item.created_at).toLocaleString()}</Text>
             {item.recipient_count != null ? <Text style={textStyles.muted}>站内：{item.read_count ?? 0}/{item.recipient_count} 已读</Text> : null}

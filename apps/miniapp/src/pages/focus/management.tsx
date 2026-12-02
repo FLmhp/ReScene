@@ -30,7 +30,7 @@ export function ManagementFocus({ projectId }: { projectId: string }) {
     {membersError ? <View className="card"><Text className="error">{membersError}</Text><Button className="button ghost" onClick={() => void loadMembers()}>重试成员</Button></View> : null}
     {notice ? <Text>{notice}</Text> : null}
     {project ? <>
-      {canManage ? <View className="card"><Text className="label">项目名称</Text><Input className="input" value={name} onInput={(e) => setName(e.detail.value)} /><Button className="button ghost" disabled={busy} onClick={() => void rename()}>保存名称</Button><Button className="button ghost" disabled={busy} onClick={() => void remove()}>删除项目</Button></View> : null}
+      {canManage ? <View className="card"><Text className="label">项目名称</Text><Input className="input" value={name} onInput={(e) => setName(e.detail.value)} /><Button className="button ghost" disabled={busy} onClick={() => void rename()}>保存名称</Button><Button className="button ghost danger-action" disabled={busy} onClick={() => void remove()}>删除项目</Button></View> : null}
       <View className="card">
         <Text className="section-heading">项目成员</Text>
         {members.map((member) => <View className="row" key={member.user_id}><Text>{member.email} · {ROLE[member.role]}</Text>{canManage && member.role !== "owner" ? <View><Button className="button ghost compact" disabled={busy} onClick={() => void change(member, "role")}>设为{member.role === "member" ? "查看者" : "成员"}</Button><Button className="button ghost compact" disabled={busy} onClick={() => void change(member, "remove")}>移除</Button></View> : null}</View>)}

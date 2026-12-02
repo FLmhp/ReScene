@@ -65,9 +65,12 @@ function ProjectTile({ project, onError }: { project: ProjectSummary; onError: (
     {project.cover ? <View className="project-cover"><AssetThumbnail asset={project.cover} /></View> : null}
     <View className="project-tile-body">
       <Text className="label">{project.name}</Text>
-      <Text className="muted">{ROLE_LABEL[project.effective_role]}</Text>
-      <Text className="muted">{`${project.asset_count} 个素材 · ${project.job_count} 个任务${project.latest_job ? ` · ${JOB_STATUS_LABELS[project.latest_job.status]}` : " · 暂无任务"}`}</Text>
+      <View className="project-tile-meta">
+        <Text className="project-role">{ROLE_LABEL[project.effective_role]}</Text>
+        <Text>{`${project.asset_count} 个素材 · ${project.job_count} 个任务${project.latest_job ? ` · ${JOB_STATUS_LABELS[project.latest_job.status]}` : " · 暂无任务"}`}</Text>
+      </View>
     </View>
+    <Text className="project-chevron" aria-hidden>›</Text>
   </View>;
 }
 

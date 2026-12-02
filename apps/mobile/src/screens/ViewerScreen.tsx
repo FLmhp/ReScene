@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType, type RefAttributes } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
 import {
   WebView as WebViewBase,
   type WebViewMessageEvent,
@@ -8,7 +8,13 @@ import {
 
 import { client, webBaseUrl } from "../api";
 import { useAppearance } from "../appearance";
-import { Button, ScaledText as Text, useTextStyles } from "../ui";
+import { spacing } from "../theme";
+import { Button, ScaledText as Text } from "../ui";
+
+/** The viewer canvas is fixed dark in every palette; its chrome keeps its own contrast. */
+const CANVAS_TEXT = "#F1F5F9";
+const CANVAS_MUTED = "#94A3B8";
+const CANVAS_DANGER = "#FCA5A5";
 
 type WebViewHandle = { injectJavaScript: (script: string) => void };
 
@@ -22,7 +28,6 @@ const WebView = WebViewBase as unknown as ComponentType<WebViewProps & RefAttrib
 
 export function ViewerScreen({ reconstructionId, onBack, backLabel = "返回任务" }: { reconstructionId: string; onBack: () => void; backLabel?: string }) {
   const { theme, dark } = useAppearance();
-  const textStyles = useTextStyles();
   const webview = useRef<WebViewHandle>(null);
   const [error, setError] = useState("");
   const [immersive, setImmersive] = useState(false);
@@ -92,9 +97,23 @@ export function ViewerScreen({ reconstructionId, onBack, backLabel = "返回任�
     }
   }
 
-  return <View style={{ flex: 1, backgroundColor: theme.bg }}>
-    {!immersive ? <View style={{ paddingHorizontal: 16, paddingVertical: 8, backgroundColor: theme.panel, borderBottomWidth: 1, borderBottomColor: theme.divider }}>
-      <Button label={backLabel} tone="ghost" onPress={onBack} />
+  return <View style={{ flex: 1, backgroundColor: theme.canvas }}>
+    {!immersive ? <View style={{
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      minHeight: 56,
+      paddingHorizontal: spacing.lg,
+      backgroundColor: theme.panel,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.divider,
+    }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={backLabel} hitSlop={8} onPress={onBack} style={{ minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: 6 }}>
+        <Text aria-hidden style={{ color: theme.accent, fontSize: 18, lineHeight: 22 }}>‹</Text>
+        <Text style={{ color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>{backLabel}</Text>
+      </Pressable>
+      <Text accessibilityRole="header" numberOfLines={1} style={{ flex: 1, color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600", textAlign: "center" }}>三维场景</Text>
+      <View style={{ width: 44, flexShrink: 0 }} />
     </View> : null}
     {viewer && viewer.scene === scene && !error ? <WebView
       key={viewer.generation}
@@ -117,15 +136,15 @@ export function ViewerScreen({ reconstructionId, onBack, backLabel = "返回任�
           setError(`Viewer 加载失败 (${event.nativeEvent.statusCode})`);
         }
       }}
-      renderLoading={() => <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, backgroundColor: theme.bg }}><ActivityIndicator accessibilityLabel="正在加载三维场景" /><Text style={textStyles.muted}>正在加载三维场景…</Text></View>}
+      renderLoading={() => <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: spacing.md, backgroundColor: theme.canvas }}><ActivityIndicator accessibilityLabel="正在加载三维场景" color={CANVAS_TEXT} /><Text style={{ color: CANVAS_MUTED, fontSize: 13, lineHeight: 18 }}>正在加载三维场景…</Text></View>}
       startInLoadingState
       source={{ uri: viewer.url }}
-      style={{ flex: 1, backgroundColor: theme.bg }}
-    /> : <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 12, padding: 24 }}>
+      style={{ flex: 1, backgroundColor: theme.canvas }}
+    /> : <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: spacing.md, padding: spacing.xl }}>
       {error ? <>
-        <Text accessibilityRole="alert" style={textStyles.error}>{error}</Text>
+        <Text accessibilityRole="alert" style={{ color: CANVAS_DANGER, fontSize: 13, lineHeight: 18 }}>{error}</Text>
         <Button label="重试 Viewer" onPress={load} />
-      </> : <><ActivityIndicator accessibilityLabel="正在获取三维场景" /><Text style={textStyles.muted}>正在获取三维场景…</Text></>}
+      </> : <><ActivityIndicator accessibilityLabel="正在获取三维场景" color={CANVAS_TEXT} /><Text style={{ color: CANVAS_MUTED, fontSize: 13, lineHeight: 18 }}>正在获取三维场景…</Text></>}
     </View>}
   </View>;
 }

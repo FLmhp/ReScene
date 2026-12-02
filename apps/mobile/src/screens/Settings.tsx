@@ -1,14 +1,16 @@
 import { explainError } from "@rescene/api-client";
+import type { Palette } from "@rescene/design-tokens";
 import { legalDocuments, type LegalDocumentId, type NotificationPreferences, type User } from "@rescene/schemas";
 import { LEGACY_QUEUE_NOTICE } from "@rescene/uploader";
 import { useEffect, useRef, useState } from "react";
-import { Switch, View } from "react-native";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
 
 import { AccountProfile } from "../AccountProfile";
 import { apiBaseUrl, changeSessionPassword, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { useAppearance } from "../appearance";
 import { hasLegacyQueue } from "../queue";
-import { Button, Card, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { spacing } from "../theme";
+import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
 const CODE = /^\d{6}$/;
@@ -115,6 +117,8 @@ export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin }
   onAdmin: () => void;
 }) {
   const textStyles = useTextStyles();
+  const { theme } = useAppearance();
+  const styles = stylesFor(theme);
   const { user, error, reload } = useCurrentUser();
   const [legacyQueue, setLegacyQueue] = useState(false);
 
@@ -127,12 +131,25 @@ export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin }
   }, []);
 
   return <Screen backLabel={backLabel} onBack={onBack} scroll title="设置">
-    {GROUPS.map((group) => <Card key={group.page}>
-      <Text accessibilityRole="header" style={textStyles.heading}>{group.title}</Text>
-      {group.scope ? <Text style={textStyles.muted}>{group.scope}</Text> : null}
-      <Text style={textStyles.body}>{group.description}</Text>
-      <Button label={group.action} onPress={() => onOpen(group.page)} />
-    </Card>)}
+    <Card style={styles.directory}>
+      {GROUPS.map((group, index) => <Pressable
+        accessibilityHint={group.action}
+        accessibilityLabel={group.title}
+        accessibilityRole="button"
+        key={group.page}
+        onPress={() => onOpen(group.page)}
+        style={[styles.directoryRow, index === GROUPS.length - 1 && styles.directoryRowLast]}
+      >
+        <View style={styles.directoryBody}>
+          <Text accessibilityRole="header" style={textStyles.heading}>{group.title}</Text>
+          <Text style={textStyles.muted}>{group.description}</Text>
+        </View>
+        <View style={styles.directoryMeta}>
+          {group.scope ? <Chip label={group.scope} /> : null}
+          <Text aria-hidden style={styles.chevron}>›</Text>
+        </View>
+      </Pressable>)}
+    </Card>
     {legacyQueue ? <Text style={textStyles.muted}>{LEGACY_QUEUE_NOTICE}</Text> : null}
     {error ? <Card>
       <ErrorText>{error}</ErrorText>
@@ -408,7 +425,7 @@ export function NotificationSettingsScreen({ backLabel = "返回设置", onBack 
         {SUBSCRIPTIONS.map((item) => {
           const value = preferences[item.key];
           const locked = !preferences.email_verified && !value;
-          return <View key={item.key} style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 12, minHeight: 52 }}>
+          return <View key={item.key} style={{ alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: theme.divider }}>
             <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
               <Text style={textStyles.body}>{item.label}</Text>
               <Text style={textStyles.muted}>{item.hint}</Text>
@@ -420,7 +437,7 @@ export function NotificationSettingsScreen({ backLabel = "返回设置", onBack 
               ios_backgroundColor={theme.border}
               onValueChange={(next) => void toggle(item.key, next)}
               thumbColor={theme.onAccent}
-              trackColor={{ false: theme.border, true: theme.accentStrong }}
+              trackColor={{ false: theme.border, true: theme.accent }}
               value={value}
             />
           </View>;
@@ -474,3 +491,32 @@ export function LegalDocumentScreen({ documentId, backLabel = "返回协议与�
     </View>
   </Screen>;
 }
+
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
+  directory: { padding: 0, gap: 0, overflow: "hidden" },
+  directoryRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 64,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.divider,
+  },
+  directoryRowLast: { borderBottomWidth: 0 },
+  directoryBody: { flex: 1, minWidth: 0, gap: 4 },
+  directoryMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 0 },
+  chevron: { color: theme.muted, fontSize: 22, lineHeight: 26 },
+}));

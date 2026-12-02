@@ -5,6 +5,7 @@ import { Image, Pressable, View } from "react-native";
 import { authenticate, authenticateWithCode, resetPasswordWithCode, sendEmailCode } from "../api";
 import { useAppearance } from "../appearance";
 import { useLayout } from "../layout";
+import { radii } from "../theme";
 import { Button, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -41,7 +42,7 @@ function TextAction({ label, onPress, disabled }: { label: string; onPress: () =
       onPress={onPress}
       style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 4 }}
     >
-      <Text style={{ color: disabled ? theme.muted : theme.accent, fontSize: 15, lineHeight: 21, fontWeight: "600" }}>
+      <Text style={{ color: disabled ? theme.muted : theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" }}>
         {label}
       </Text>
     </Pressable>
@@ -172,14 +173,14 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
       title={TITLES[mode]}
     >
       <View style={{ width: "100%", maxWidth: 420, alignSelf: "center", gap: 16 }}>
-        <View style={{ alignItems: "center", gap: 10, paddingTop: 4, paddingBottom: 4 }}>
+        <View style={{ alignItems: "center", gap: 10, paddingTop: 4, paddingBottom: 8 }}>
           <Image
             accessible={false}
             resizeMode="cover"
             source={require("../../assets/icon.png")}
-            style={{ width: 64, height: 64, borderRadius: 20 }}
+            style={{ width: 56, height: 56, borderRadius: radii.md }}
           />
-          <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 26, lineHeight: 32, fontWeight: "700" }}>
+          <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 22, lineHeight: 28, fontWeight: "600" }}>
             ReScene
           </Text>
         </View>
@@ -263,7 +264,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
           onPress={() => void submit()}
         />
         {hint ? (
-          <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 15, lineHeight: 21 }}>
+          <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>
             {hint}
           </Text>
         ) : null}
