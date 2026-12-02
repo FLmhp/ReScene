@@ -134,15 +134,46 @@ body {
   min-height: 0;
 }
 
+.hero-load-wrap {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 32px);
+}
+
+/* the pill sits in the corner through its holder; it keeps its own box for the
+   progress line under it */
+.hero-load-wrap > .hero-load {
+  position: relative;
+  max-width: 100%;
+}
+
+.hero-load-note {
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(7, 10, 15, 0.9);
+  color: #cbd5e1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hero-stage.is-ready .hero-load-note,
+.hero-stage.is-error .hero-load-note {
+  opacity: 0;
+}
+
 .hero-load,
 a.hero-load:link,
 a.hero-load:visited,
 a.hero-load:hover,
 a.hero-load:focus,
 a.hero-load:active {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
+  position: relative;
   z-index: 3;
   display: inline-flex;
   align-items: center;
@@ -248,6 +279,12 @@ a.hero-load:hover {
 /* ---------------------------------------------------------------- section headings */
 .section-head p {
   color: var(--muted);
+}
+
+.nav__toggle {
+  /* its glyph ends on the content's edge, as the logo's starts on the other */
+  justify-items: end;
+  padding: 0;
 }
 
 /* ---------------------------------------------------------------- workflow */
@@ -524,7 +561,14 @@ a.hero-load:hover {
    adds a few pixels under the band's foot mid-flight, so the type starts higher
    (padt 96) and the band keeps its one screen. */
 .routes-moment {
-  --padt: 96px;
+  --padt: 84px;
+}
+
+.routes-moment .mo-la__sub {
+  margin-top: 24px;
+  color: var(--muted);
+  font-size: 20px;
+  letter-spacing: 0.04em;
 }
 
 /* Under 1024 the statement stands as written, the kit's own rule for reduced motion
@@ -741,7 +785,11 @@ a.hero-load:hover {
   overflow-x: visible;
   border: 1px solid var(--border-soft);
   border-radius: var(--r-lg);
-  background: var(--panel);
+  background-color: var(--panel);
+  background-image:
+    linear-gradient(to right, var(--divider) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--divider) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
 .architecture-frame svg {
@@ -1028,7 +1076,62 @@ a.hero-load:hover {
    The routes cards keep their three columns: stacked full width they read as bands
    and their heads leave the wrap's left line. The platform grid takes the height its
    screen leaves instead of growing the band by 139px. */
+@media (max-width: 1023px) {
+  .result-card {
+    gap: 32px;
+  }
+}
+
+/* ---------------------------------------------------------- tablet bands (640-1023) */
 @media (min-width: 640px) and (max-width: 1023px) {
+  /* one screen: the three steps keep their row, the phones take their own height */
+  .workflow-section {
+    --h: 1;
+    --hm: 1;
+  }
+
+  .workflow-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* the words sit with their phone at the foot of the column: the air under the
+     heading is one band, not a gap inside every step */
+  .workflow-step {
+    justify-content: flex-end;
+  }
+
+  .workflow-copy {
+    min-height: 118px;
+  }
+
+  .workflow-step .device {
+    order: 0;
+  }
+
+  .device {
+    height: 400px;
+  }
+
+  .device img {
+    width: auto;
+    height: 100%;
+  }
+
+  /* the drawing grows a little so the section keeps a real visual */
+  .route-diagram {
+    height: 260px;
+  }
+
+  /* the statement fits the wrap's lines: its longest word sets the size */
+  .routes-moment .mo-la__type {
+    font-size: clamp(56px, 10.5vw, 96px);
+  }
+
+  /* the closing statement leads its screen, as on the desktop */
+  .close--type .section-head h2 {
+    font-size: clamp(44px, 6.5vw, 64px);
+  }
+
   .routes-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;

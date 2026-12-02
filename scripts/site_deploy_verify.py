@@ -18,7 +18,7 @@ BASELINE_URLS = (
 )
 SITE = "https://rescene.xyz"
 TIMEOUT_SECONDS = 20
-HOME_HEADING = "3D reconstruction from photos and video, without the workstation."
+HOME_HEADING = "ReScene: 3D reconstruction without the workstation."
 DEMO_MODEL_PATH = "/assets/flat-roof-534001e8.spz"
 DEMO_MODEL_BYTES = 4_751_956
 DEMO_MODEL_SHA256 = "534001e84c50927b618a7c07c4fa4b31de4833e94ccdb676112ade5dc838937c"

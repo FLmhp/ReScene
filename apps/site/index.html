@@ -37,7 +37,7 @@
      moments: letters-assemble, #routes-moment -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
-    <a class="skip-link" href="#top">跳到正文</a>
+    <a class="skip-link" href="#top" aria-label="跳到正文 Skip to content">跳到正文</a>
     <a class="nav__logo" href="#top" aria-label="ReScene 首页"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75"/><rect x="2" y="9.25" width="14" height="5.5" rx="2.75"/><rect x="2" y="16" width="8" height="5.5" rx="2.75"/></svg></span>ReScene</a>
     <nav class="nav__links" aria-label="主导航">
       <div class="nav__item"><a class="nav__link" href="#workflow">流程</a></div>
@@ -65,7 +65,7 @@
       <div class="hero-text grid hero__grid">
         <div class="hero__text span-6">
           <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>开源 · 可自托管</p>
-          <h1 id="hero-title" lang="en">3D reconstruction from photos and video, without the workstation.</h1>
+          <h1 id="hero-title" lang="en">ReScene: 3D reconstruction without the workstation.</h1>
           <p class="hero__lead">上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。</p>
           <div class="btn-row">
             <a class="btn btn--primary" href="https://app.rescene.xyz/">开始重建</a>
@@ -75,10 +75,12 @@
         <div class="hero__art span-6 start-7">
           <div class="hero-stage" data-hero-stage data-model-src="%RESCENE_DEMO_MODEL%">
             <img class="hero-poster" src="/media/flat-roof-render-680.webp" srcset="/media/flat-roof-render-680.webp 680w, /media/flat-roof-render-1080.webp 1080w, /media/flat-roof-render-1360.webp 1360w, /media/flat-roof-render.webp 1536w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) min(calc(100vw - 96px), 680px), (min-width: 1280px) 1080px, 900px" width="1536" height="1024" loading="eager" fetchpriority="high" decoding="async" alt="独立商业建筑裁剪后的 SPZ 场景渲染预览">
-            <a class="hero-load" data-hero-load href="/demo/">
-              <span data-hero-load-label>查看三维场景</span>
-              <small data-hero-load-detail>约 4.8 MB</small>
-            </a>
+            <div class="hero-load-wrap">
+              <a class="hero-load" data-hero-load href="/demo/">
+                <span data-hero-load-label>查看三维场景</span>
+              </a>
+              <small class="hero-load-note" data-hero-load-detail>约 4.8 MB</small>
+            </div>
             <div class="hero-app" data-hero-app></div>
           </div>
         </div>
@@ -164,7 +166,8 @@
 
   <section class="section routes-moment" id="routes-moment" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}' aria-labelledby="routes-moment-title">
     <div class="wrap">
-      <h2 class="mo-la__type" id="routes-moment-title" lang="en">FAST<br> BALANCED<br> QUALITY</h2>
+      <h2 class="mo-la__type" id="routes-moment-title" lang="en">3D reconstruction,<br>three ways.</h2>
+      <p class="mo-la__sub">FAST · BALANCED · QUALITY</p>
     </div>
   </section>
 
