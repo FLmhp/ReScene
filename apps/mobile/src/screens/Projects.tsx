@@ -2,19 +2,21 @@ import { explainError, isOfflineError } from "@rescene/api-client";
 import { QUEUE_PAUSED, newIdempotencyKey } from "@rescene/uploader";
 import { JOB_STATUS_LABELS, projectLibraryPage } from "@rescene/schemas";
 import type { ProjectSummary } from "@rescene/schemas";
+import type { Palette } from "@rescene/design-tokens";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
 import { Inbox } from "./Inbox";
 import { enqueue, replayQueued } from "../queue";
 import { useAppearance } from "../appearance";
-import { useLayout } from "../layout";
-import { Button, Card, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { radii, spacing } from "../theme";
+import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 type ProjectsPage = "projects" | "new-project" | "claim-invite" | "notifications";
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
+const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" } as const;
 
 export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnToProject, onOpen, onJob, returnToProject }: {
   page: ProjectsPage | null;
@@ -28,7 +30,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
-  const layout = useLayout();
+  const styles = stylesFor(theme);
   const [projectPage, setProjectPage] = useState(0);
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,31 +206,30 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         {loading ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>正在加载项目…</Text> : null}
         {listError ? <Card><ErrorText>{listError}</ErrorText><Button label="重新加载" onPress={() => void load()} tone="ghost" /></Card> : null}
         {!loading && !listError && library.count === 0 ? <Text style={textStyles.muted}>{search.trim() ? "没有匹配的项目。" : "还没有项目。创建第一个项目开始上传素材。"}</Text> : null}
-        {!listError ? <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 12 }}>
-          {library.items.map((item) => (
-            <Pressable accessibilityHint="打开项目" accessibilityLabel={item.name} accessibilityRole="button" key={item.id} onPress={() => onOpen(item)}
-              style={{
-                width: layout.projectWidth,
-                flexDirection: layout.projectCardStacked ? "column" : "row",
-                gap: 12,
-                padding: 18,
-                borderRadius: 12,
-                backgroundColor: theme.panel,
-                borderWidth: 1,
-                borderColor: theme.borderSoft,
-                minHeight: 112,
-              }}>
-              {item.cover ? <View style={{ width: 88, flexShrink: 0, alignSelf: layout.projectCardStacked ? "flex-start" : "center", borderRadius: 8, overflow: "hidden" }}>
-                <AssetThumbnail asset={item.cover} />
-              </View> : null}
-              <View style={{ flex: layout.projectCardStacked ? undefined : 1, minWidth: 0, gap: 8, justifyContent: "center" }}>
-                <Text style={textStyles.heading}>{item.name}</Text>
-                <Text style={textStyles.muted}>{{ owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" }[item.effective_role]} · {item.asset_count} 个素材 · {item.job_count} 个任务</Text>
-                <Text style={textStyles.muted}>{item.latest_job ? `最近任务：${JOB_STATUS_LABELS[item.latest_job.status]}` : "暂无任务"}</Text>
+        {!listError && library.count > 0 ? <Card style={styles.projectList}>
+          {library.items.map((item, index) => (
+            <Pressable
+              accessibilityHint="打开项目"
+              accessibilityLabel={item.name}
+              accessibilityRole="button"
+              key={item.id}
+              onPress={() => onOpen(item)}
+              style={[styles.projectRow, index === library.items.length - 1 && styles.projectRowLast]}
+            >
+              {item.cover ? <View style={styles.projectCover}><AssetThumbnail asset={item.cover} fill /></View> :
+                <View style={[styles.projectCover, styles.projectCoverEmpty]}><Text aria-hidden style={styles.projectInitial}>{item.name.slice(0, 1)}</Text></View>}
+              <View style={styles.projectBody}>
+                <Text numberOfLines={1} style={textStyles.heading}>{item.name}</Text>
+                <View style={styles.projectMeta}>
+                  <Chip label={ROLE_LABEL[item.effective_role]} />
+                  <Text numberOfLines={1} style={[textStyles.muted, textStyles.numeric]}>{item.asset_count} 个素材 · {item.job_count} 个任务</Text>
+                </View>
+                <Text numberOfLines={1} style={textStyles.muted}>{item.latest_job ? `最近任务：${JOB_STATUS_LABELS[item.latest_job.status]}` : "暂无任务"}</Text>
               </View>
+              <Text aria-hidden style={styles.chevron}>›</Text>
             </Pressable>
           ))}
-        </View> : null}
+        </Card> : null}
         {!listError && library.pages > 1 ? <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, alignItems: "center" }}>
           <Button label="上一页" tone="ghost" disabled={library.index === 0} onPress={() => setProjectPage(library.index - 1)} />
           <Text style={[textStyles.muted, textStyles.numeric]}>第 {library.index + 1} / {library.pages} 页</Text>
@@ -249,3 +250,35 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
     </Screen>
   );
 }
+
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
+  projectList: { padding: 0, gap: 0, overflow: "hidden" },
+  projectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    minHeight: 72,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.divider,
+  },
+  projectRowLast: { borderBottomWidth: 0 },
+  projectCover: { width: 56, height: 56, borderRadius: radii.md, overflow: "hidden", backgroundColor: theme.bgDeep, flexShrink: 0 },
+  projectCoverEmpty: { alignItems: "center", justifyContent: "center" },
+  projectInitial: { color: theme.muted, fontSize: 20, lineHeight: 26, fontWeight: "600" },
+  projectBody: { flex: 1, minWidth: 0, gap: 4 },
+  projectMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
+  chevron: { color: theme.muted, fontSize: 22, lineHeight: 26, marginLeft: 2 },
+}));

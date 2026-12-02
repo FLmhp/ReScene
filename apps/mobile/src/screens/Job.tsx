@@ -1,12 +1,14 @@
 import { explainError } from "@rescene/api-client";
+import type { Palette } from "@rescene/design-tokens";
 import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Image, Linking, Share, View } from "react-native";
+import { Alert, AppState, Image, Linking, Platform, Share, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient, webBaseUrl } from "../api";
 import { useAppearance } from "../appearance";
-import { Button, Card, ScaledText as Text, Screen, Segmented, useTextStyles } from "../ui";
+import { radii, spacing } from "../theme";
+import { Button, Card, ScaledText as Text, Screen, Segmented, StatusChip, useTextStyles } from "../ui";
 
 const ACTIVE: Record<string, true> = { QUEUED: true, LEASED: true, RUNNING: true };
 const LOG_POLL_MS = 3000;
@@ -43,13 +45,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
-  const LOG_TEXT = {
-    color: theme.muted,
-    fontSize: 14,
-    paddingVertical: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.border,
-  } as const;
+  const styles = stylesFor(theme);
   const [job, setJob] = useState<Job | null>(null);
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [shares, setShares] = useState<ShareSummary[]>([]);
@@ -280,19 +276,17 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   return (
     <Screen title={title} scroll onBack={onBack} backLabel={backLabel}>
       {page === "job" ? <Card>
-        <Text accessibilityLiveRegion="polite" style={[textStyles.heading, job?.status === "SUCCEEDED" && { color: theme.success }, job?.status === "FAILED" && textStyles.error]}>
-          {job ? JOB_STATUS_LABELS[job.status] : "加载中…"}
-        </Text>
+        {job ? <StatusChip status={job.status} label={JOB_STATUS_LABELS[job.status]} /> : <Text accessibilityLiveRegion="polite" style={textStyles.muted}>加载中…</Text>}
         {job ? <>
           <Text style={textStyles.body}>{stageLabel(job.current_stage)} · {progress}%</Text>
           <View
             accessible accessibilityRole="progressbar" accessibilityLabel="重建进度"
             accessibilityValue={{ min: 0, max: 100, now: progress }}
-            style={{ height: 8, borderRadius: 4, overflow: "hidden", backgroundColor: theme.bgDeep }}
+            style={styles.progressTrack}
           >
-            <View style={{ width: `${progress}%`, height: 8, backgroundColor: theme.accentStrong }} />
+            <View style={{ width: `${progress}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
-          <Text selectable style={textStyles.muted}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
+          <Text selectable style={[textStyles.muted, textStyles.numeric]}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
         </> : null}
         {job?.status === "QUEUED" ? <Text style={textStyles.muted}>{queuedJobHint(online)}</Text> : null}
         {job?.status === "FAILED" && (job.error_message || job.error_code) ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || job.error_message || job.error_code}</Text> : null}
@@ -321,11 +315,15 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
       </Card> : null}
       {page === "downloads" && artifacts.length > 0 ? <Card>
         <Text accessibilityRole="header" style={textStyles.heading}>下载</Text>
-        {artifacts.map((artifact) => <View key={artifact.kind} style={{ paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderBottomColor: theme.divider }}>
-          <Text style={textStyles.body}>{artifact.kind.toUpperCase()} · {artifact.size == null ? "大小未知" : `${(artifact.size / 1024 / 1024).toFixed(1)} MB`}</Text>
-          <Text selectable style={textStyles.muted}>SHA-256: {artifact.sha256 ?? "未提供"}</Text>
-          <Button label={`下载 ${artifact.kind.toUpperCase()}`} disabled={busy} onPress={() => void action(() => download(artifact.kind))} />
-          {artifact.kind === "ply" && job?.reconstruction_id ? <Button label="打开 PLY 场景" tone="ghost" onPress={() => onOpenScene(job.reconstruction_id!)} /> : null}
+        {artifacts.map((artifact) => <View key={artifact.kind} style={styles.artifactRow}>
+          <View style={styles.artifactBody}>
+            <Text style={textStyles.body}>{artifact.kind.toUpperCase()} · {artifact.size == null ? "大小未知" : `${(artifact.size / 1024 / 1024).toFixed(1)} MB`}</Text>
+            <Text selectable numberOfLines={1} style={textStyles.muted}>SHA-256: {artifact.sha256 ?? "未提供"}</Text>
+          </View>
+          <View style={styles.artifactActions}>
+            <Button label={`下载 ${artifact.kind.toUpperCase()}`} disabled={busy} onPress={() => void action(() => download(artifact.kind))} />
+            {artifact.kind === "ply" && job?.reconstruction_id ? <Button label="打开 PLY 场景" tone="ghost" onPress={() => onOpenScene(job.reconstruction_id!)} /> : null}
+          </View>
         </View>)}
       </Card> : null}
       {page === "shares" && writer && job?.reconstruction_id && job.status === "SUCCEEDED" ? <Card>
@@ -336,9 +334,9 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         {shareToken ? <Image
           accessibilityLabel="分享二维码"
           source={{ uri: client.shareQrUrl(shareToken) }}
-          style={{ width: 160, height: 160, backgroundColor: "#fff", borderRadius: 8, marginTop: 12 }}
+          style={{ width: 160, height: 160, backgroundColor: "#FFFFFF", borderRadius: radii.md, marginTop: 12 }}
         /> : null}
-        {shares.map((share) => <View key={share.id} style={{ paddingVertical: 8, gap: 8, borderBottomWidth: 1, borderBottomColor: theme.divider }}>
+        {shares.map((share) => <View key={share.id} style={styles.shareRow}>
           <Text style={textStyles.muted}>{share.revoked_at ? "已撤销" : "有效或等待到期"} · 到期：{formatDateTime(share.expires_at) || "无期限"}</Text>
           {!share.revoked_at ? <Button label="撤销分享" disabled={busy} tone="ghost" onPress={() => Alert.alert("撤销分享", "撤销后链接将立即失效。", [{ text: "返回", style: "cancel" }, { text: "撤销", style: "destructive", onPress: () => void action(async () => { await client.revokeShare(share.id); setShares(await client.listShares(job.reconstruction_id!)); if (shareToken) setShareToken(""); }) }])} /> : null}
         </View>)}
@@ -346,8 +344,8 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
       {page === "job" && timeline.length > 0 ? <Card>
         <Text accessibilityRole="header" style={textStyles.heading}>阶段记录</Text>
         {timeline.some((row) => Object.keys(row.metrics).length > 0) ? <Button tone="ghost" label={showMetrics ? "隐藏技术指标" : "查看技术指标"} onPress={() => setShowMetrics((value) => !value)} /> : null}
-        {timeline.map((row) => <View key={row.key} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border }}>
-          <Text style={textStyles.body}>{stageLabel(row.stage)} · {row.status} · {Math.round(row.progress * 100)}%</Text>
+        {timeline.map((row) => <View key={row.key} style={styles.timelineRow}>
+          <Text style={[textStyles.body, textStyles.numeric]}>{stageLabel(row.stage)} · {row.status} · {Math.round(row.progress * 100)}%</Text>
           {row.message ? <Text style={textStyles.muted}>{row.message}</Text> : null}
           {showMetrics && Object.keys(row.metrics).length > 0 ? <Text style={textStyles.muted}>{JSON.stringify(row.metrics)}</Text> : null}
         </View>)}
@@ -362,7 +360,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         {!logError && logs.length === 0 ? <Text style={textStyles.muted}>{!logReady ? "正在加载运行日志…" : jobStatus && ACTIVE[jobStatus] ? "等待 Worker 输出…" : "暂无运行日志。"}</Text> : logs.map((row) => {
           const attemptText = row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`;
           return (
-            <Text key={row.id} selectable style={LOG_TEXT}>{formatDateTime(row.created_at)} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</Text>
+            <Text key={row.id} selectable style={styles.logLine}>{formatDateTime(row.created_at)} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</Text>
           );
         })}
         {hasEarlier ? <Button disabled={earlierBusy} label="加载更早" tone="ghost" onPress={() => void loadEarlier()} /> : null}
@@ -374,3 +372,39 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
     </Screen>
   );
 }
+
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
+  progressTrack: { height: 6, borderRadius: radii.full, overflow: "hidden", backgroundColor: theme.bgDeep },
+  artifactRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.divider,
+  },
+  artifactBody: { flex: 1, minWidth: 0, gap: 4 },
+  artifactActions: { flexShrink: 0, gap: 6 },
+  shareRow: { paddingVertical: spacing.md, gap: 8, borderBottomWidth: 1, borderBottomColor: theme.divider },
+  timelineRow: { paddingVertical: spacing.md, gap: 4, borderBottomWidth: 1, borderBottomColor: theme.divider },
+  logLine: {
+    color: theme.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.divider,
+  },
+}));

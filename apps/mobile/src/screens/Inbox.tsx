@@ -1,15 +1,17 @@
 import { explainError } from "@rescene/api-client";
+import type { Palette } from "@rescene/design-tokens";
 import {
   ANNOUNCEMENT_LEVEL_LABELS,
   NOTIFICATION_KIND_LABELS,
 } from "@rescene/schemas";
 import type { AppNotification, NotificationKind, ProjectSummary } from "@rescene/schemas";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { useAppearance } from "../appearance";
-import { Button, ErrorText, ScaledText as Text, Segmented, useTextStyles } from "../ui";
+import { spacing } from "../theme";
+import { Button, Card, ErrorText, ScaledText as Text, Segmented, useTextStyles } from "../ui";
 
 const PAGE_SIZE = 20;
 
@@ -42,6 +44,7 @@ export function Inbox({
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
+  const styles = stylesFor(theme);
 
   const [readFilter, setReadFilter] = useState<ReadFilter>("all");
   const [kindFilter, setKindFilter] = useState<KindFilter>("all");
@@ -171,16 +174,7 @@ export function Inbox({
     return (
       <View style={{ gap: 12 }}>
         <Button label="返回通知列表" tone="ghost" onPress={() => { setError(""); setDetail(null); }} />
-        <View
-          style={{
-            padding: 16,
-            borderRadius: 12,
-            backgroundColor: theme.panel,
-            borderWidth: 1,
-            borderColor: detail.read_at ? theme.borderSoft : theme.accent,
-            gap: 10,
-          }}
-        >
+        <Card style={[styles.detailCard, !detail.read_at && styles.unreadBorder]}>
           <Text style={textStyles.body}>
             {detail.read_at ? "" : "未读 · "}
             {NOTIFICATION_KIND_LABELS[detail.kind as NotificationKind] ?? detail.kind}
@@ -191,7 +185,7 @@ export function Inbox({
           <Text style={[textStyles.muted, textStyles.numeric]}>
             {new Date(detail.created_at).toLocaleString()}
           </Text>
-        </View>
+        </Card>
 
         {error ? <ErrorText>{error}</ErrorText> : null}
         {!detail.read_at ? <Button label="标记已读" disabled={marking} onPress={() => void mark(detail.id)} /> : null}
@@ -244,46 +238,47 @@ export function Inbox({
 
       {!error && !loading && items.length === 0 ? <Text style={textStyles.muted}>暂无通知。</Text> : null}
 
-      {items.map((item) => {
-        const unreadBadge = !item.read_at ? "未读 · " : "";
-        const levelLabel = item.announcement_level
-          ? ` · ${ANNOUNCEMENT_LEVEL_LABELS[item.announcement_level]}`
-          : "";
-        return (
-          <Pressable
-            key={item.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${unreadBadge}${
-              NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind
-            } · ${item.title}`}
-            onPress={() => openDetail(item)}
-            style={{
-              padding: 12,
-              borderRadius: 12,
-              backgroundColor: theme.panel,
-              borderWidth: 1,
-              borderColor: item.read_at ? theme.borderSoft : theme.accent,
-              gap: 6,
-              minHeight: 44,
-            }}
-          >
-            <Text style={textStyles.body}>
-              {unreadBadge}
-              {NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind}
-              {levelLabel}
-            </Text>
-            <Text style={textStyles.heading}>{item.title}</Text>
-            {item.body ? (
-              <Text numberOfLines={2} style={textStyles.muted}>
-                {item.body}
-              </Text>
-            ) : null}
-            <Text style={[textStyles.muted, textStyles.numeric]}>
-              {new Date(item.created_at).toLocaleString()}
-            </Text>
-          </Pressable>
-        );
-      })}
+      {items.length > 0 ? <Card style={styles.list}>
+        {items.map((item, index) => {
+          const unreadBadge = !item.read_at ? "未读 · " : "";
+          const levelLabel = item.announcement_level
+            ? ` · ${ANNOUNCEMENT_LEVEL_LABELS[item.announcement_level]}`
+            : "";
+          return (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${unreadBadge}${
+                NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind
+              } · ${item.title}`}
+              onPress={() => openDetail(item)}
+              style={[styles.row, index === items.length - 1 && styles.rowLast]}
+            >
+              <View style={styles.unreadColumn}>
+                {!item.read_at ? <View style={styles.unreadDot} /> : null}
+              </View>
+              <View style={styles.rowBody}>
+                <Text style={styles.title}>{item.title}</Text>
+                <View style={styles.rowMeta}>
+                  <Text style={styles.kind}>
+                    {NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind}
+                    {levelLabel}
+                  </Text>
+                  <Text style={[styles.time, textStyles.numeric]}>
+                    {new Date(item.created_at).toLocaleString()}
+                  </Text>
+                </View>
+                {item.body ? (
+                  <Text numberOfLines={2} style={textStyles.muted}>
+                    {item.body}
+                  </Text>
+                ) : null}
+              </View>
+              <Text aria-hidden style={styles.chevron}>›</Text>
+            </Pressable>
+          );
+        })}
+      </Card> : null}
 
       {loading && items.length === 0 ? (
         <Text accessibilityLiveRegion="polite" style={textStyles.muted}>
@@ -297,3 +292,39 @@ export function Inbox({
     </View>
   );
 }
+
+function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
+  const cache = new WeakMap<Palette, T>();
+  return (theme) => {
+    const cached = cache.get(theme);
+    if (cached) return cached;
+    const styles = create(theme);
+    cache.set(theme, styles);
+    return styles;
+  };
+}
+
+const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
+  detailCard: { gap: spacing.sm },
+  unreadBorder: { borderColor: theme.accent },
+  list: { padding: 0, gap: 0, overflow: "hidden" },
+  row: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+    minHeight: 64,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.divider,
+  },
+  rowLast: { borderBottomWidth: 0 },
+  unreadColumn: { width: 8, paddingTop: 7, alignItems: "center" },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accent },
+  rowBody: { flex: 1, minWidth: 0, gap: 4 },
+  rowMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm },
+  kind: { color: theme.muted, fontSize: 12, lineHeight: 16 },
+  time: { color: theme.muted, fontSize: 12, lineHeight: 16 },
+  title: { color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  chevron: { color: theme.muted, fontSize: 20, lineHeight: 26, marginTop: 1 },
+}));

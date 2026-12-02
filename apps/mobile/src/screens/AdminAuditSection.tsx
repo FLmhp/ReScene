@@ -166,7 +166,7 @@ export function AdminAuditSection() {
             key={entry.id}
             disabled={loading || !!error}
             onPress={() => setDetail(entry)}
-            style={{ minHeight: 44, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: theme.border, gap: 2 }}
+            style={{ minHeight: 48, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: 2 }}
           >
             <Text style={textStyles.body}>{entry.action}</Text>
             <Text style={textStyles.muted}>
