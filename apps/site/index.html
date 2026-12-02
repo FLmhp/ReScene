@@ -232,7 +232,7 @@
       <div class="routes-grid">
         <article class="card route-card">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="FAST 稀疏帧路线示意"><path d="M4 24 12 8l8 16 8-16"/><circle cx="12" cy="8" r="2"/><circle cx="20" cy="24" r="2"/></svg><h3>FAST</h3></div>
-          <p class="route-steps"><span class="t-stat">7,000 步</span></p>
+          <div class="route-steps"><span class="t-stat">7,000 步</span></div>
           <dl class="route-specs">
             <div><dt>算法</dt><dd>VGGT</dd></div>
             <div><dt>最大帧数</dt><dd>80 帧</dd></div>
@@ -241,7 +241,7 @@
         </article>
         <article class="card route-card is-default">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="BALANCED 联合优化路线示意"><path d="M16 4 28 11v10L16 28 4 21V11L16 4Z"/><path d="M16 4v24M4 11l24 10M28 11 4 21"/></svg><h3>BALANCED</h3><span class="route-default">默认</span></div>
-          <p class="route-steps"><span class="t-stat">20,000 步</span></p>
+          <div class="route-steps"><span class="t-stat">20,000 步</span></div>
           <dl class="route-specs">
             <div><dt>算法</dt><dd>VGGT + BA</dd></div>
             <div><dt>最大帧数</dt><dd>80 帧</dd></div>
@@ -250,9 +250,9 @@
         </article>
         <article class="card route-card">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="QUALITY 稠密重建路线示意"><path d="M5 5h22v22H5z"/><path d="M12 5v22M19 5v22M5 12h22M5 19h22"/></svg><h3>QUALITY</h3></div>
-          <p class="route-steps"><span class="t-stat">20,000 步</span></p>
+          <div class="route-steps"><span class="t-stat">20,000 步</span></div>
           <dl class="route-specs">
-            <div><dt>算法</dt><dd>COLMAP SfM · BA · MVS</dd></div>
+            <div><dt>算法</dt><dd>COLMAP SfM</dd></div>
             <div><dt>最大帧数</dt><dd>250 帧</dd></div>
             <div><dt>稠密重建</dt><dd>COLMAP MVS</dd></div>
           </dl>

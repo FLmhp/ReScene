@@ -119,6 +119,19 @@ html:not([data-motion="off"]) .btn {
   }
 }
 
+/* At 1024–1279 the dealt split gives the six-word h1 a 420px column, on which the
+   fallback face before the display font lands sets four lines: the words take seven
+   columns and the art five, so the headline holds at three lines and two. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .hero__text {
+    grid-column: span 7;
+  }
+
+  .hero__art {
+    grid-column: span 5;
+  }
+}
+
 .hero-poster {
   position: absolute;
   inset: 0;
@@ -441,9 +454,10 @@ a.hero-load:hover {
 }
 
 @media (max-width: 639px) {
+  /* the frame takes the column's lines (a box over half its container sits on them) */
   .device {
-    align-self: center;
-    width: min(100%, 240px);
+    align-self: stretch;
+    width: 100%;
     height: 360px;
   }
 }
@@ -718,6 +732,10 @@ a.hero-load:hover {
 }
 
 .route-head h3 {
+  /* the name opens the head on the card's left line; the mark and the badge take the
+     far end (a title on the card's own line, not floating beside the mark) */
+  order: -1;
+  margin-right: auto;
   font-family: var(--font-text);
   font-size: 20px;
   font-weight: 500;
@@ -782,10 +800,12 @@ a.hero-load:hover {
 }
 
 .route-specs > div {
-  display: flex;
+  /* the value column starts on the card's split line (the card's 5/12 column, its
+     padding and the 24px gutter included), the same line for every row, and reads
+     left from there */
+  display: grid;
+  grid-template-columns: calc(100% * 5 / 12 + var(--spec-split, 6.5px)) minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
   min-height: 48px;
   border-top: 1px solid var(--divider);
 }
@@ -799,7 +819,7 @@ a.hero-load:hover {
   margin: 0;
   font-size: 13px;
   font-weight: 500;
-  text-align: right;
+  text-align: left;
   font-variant-numeric: tabular-nums;
 }
 
@@ -822,6 +842,33 @@ a.hero-load:hover {
 
   .route-specs > div {
     min-height: 40px;
+  }
+}
+
+@media (max-width: 639px) {
+  /* On the phone a route is a divided row on the page's ground: a padded card sets
+     every line 21px inside the container's lines. The name keeps the card's left
+     line and the default route its accent, on the name. */
+  .routes-grid {
+    gap: 0;
+  }
+
+  .route-card {
+    --spec-split: 10px;
+    padding: 18px 0;
+    border: 0;
+    border-top: 1px solid var(--divider);
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .route-card.is-default {
+    border-color: var(--divider);
+    background: transparent;
+  }
+
+  .route-card.is-default .route-head h3 {
+    color: var(--accent);
   }
 }
 
@@ -1322,16 +1369,16 @@ a.hero-load:hover {
 }
 
 /* The steps' words lead their band and their phones stand on its foot line, as on the
-   tablet: the workflow ends on the screen's edge, not 104px above it. The frames take
-   the phones' own width, so the section's visual is the picture, not a wide empty box. */
+   tablet: the workflow ends on the screen's edge, not 104px above it. The frame takes
+   the column's lines, so the step's picture stands on the page grid. */
 @media (min-width: 1024px) {
   .workflow-step {
     justify-content: space-between;
   }
 
   .workflow-step > .device {
-    align-self: center;
-    width: auto;
+    align-self: stretch;
+    width: 100%;
     height: 520px;
   }
 
