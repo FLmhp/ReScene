@@ -13,6 +13,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
+from typing import NoReturn
 
 from PIL import Image
 
@@ -47,6 +48,14 @@ def _selected_frame_count(run_dir: Path) -> int:
     if not images.is_dir():
         return 0
     return sum(1 for path in images.iterdir() if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png"})
+
+
+def _raise_degenerate_input(run_dir: Path, error: Exception) -> NoReturn:
+    """Report unusable media as invalid input instead of an engine fault."""
+    raise InvalidInputError(
+        "Input media cannot be reconstructed: VGGT keypoint extraction failed on "
+        f"{_selected_frame_count(run_dir)} selected frame(s); use more overlapping, normally exposed photos."
+    ) from error
 
 
 def _write_json(path: Path, value: object) -> None:
@@ -665,11 +674,7 @@ def run_pipeline(
                             cwd=root,
                         )
                 elif config.geometry_backend == "vggt" and is_degenerate_vggt_input(error, geometry_log):
-                    raise InvalidInputError(
-                        "Input media cannot be reconstructed: VGGT keypoint extraction failed on "
-                        f"{_selected_frame_count(run_dir)} selected frame(s); use more overlapping, "
-                        "normally exposed photos."
-                    ) from error
+                    _raise_degenerate_input(run_dir, error)
                 elif config.geometry_backend == "vggt" and is_vggt_ba_failure(error, geometry_log):
                     fallback = replace(
                         config,
@@ -691,6 +696,8 @@ def run_pipeline(
                             )
                             recovered = True
                         except Exception as fallback_error:
+                            if is_degenerate_vggt_input(fallback_error, retry_log):
+                                _raise_degenerate_input(run_dir, fallback_error)
                             if not is_vggt_ba_failure(fallback_error, retry_log):
                                 raise
                     if not recovered:
@@ -730,11 +737,16 @@ def run_pipeline(
                         record_hashes=record_hashes,
                         validation_sources=validation_sources,
                     )
-                    run_command(
-                        vggt_command(root, run_dir, fallback, seed=seed, diagnostics=diagnostics),
-                        geometry_log,
-                        cwd=root,
-                    )
+                    try:
+                        run_command(
+                            vggt_command(root, run_dir, fallback, seed=seed, diagnostics=diagnostics),
+                            geometry_log,
+                            cwd=root,
+                        )
+                    except Exception as oom_error:
+                        if is_degenerate_vggt_input(oom_error, geometry_log):
+                            _raise_degenerate_input(run_dir, oom_error)
+                        raise
                     geometry_config = fallback
             if not _sparse_has_points(run_dir):
                 # This recovery switches algorithms, so it belongs only to the VGGT FAST
@@ -766,6 +778,8 @@ def run_pipeline(
                         cwd=root,
                     )
                 except Exception as fallback_error:
+                    if is_degenerate_vggt_input(fallback_error, geometry_log):
+                        _raise_degenerate_input(run_dir, fallback_error)
                     if not is_vggt_ba_failure(fallback_error, geometry_log):
                         raise
                     degraded = {
