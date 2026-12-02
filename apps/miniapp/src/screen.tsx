@@ -149,7 +149,7 @@ export function Screen({ children }: PropsWithChildren) {
   // size at the value it has on a 750px phone so tablets and desktop windows
   // do not magnify text without bound. Phones keep the exact rpx values.
   const fontUnit = viewportWidth > 750 ? "px" : "rpx";
-  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
+  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 48, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
   const panelChannels = [1, 3, 5].map(index => parseInt(palette.panel.slice(index, index + 2), 16));
   if (panelChannels.every(Number.isFinite)) variables.push(`--chrome-tint:rgba(${panelChannels.join(",")},${display.surface === "solid" ? 1 : 0.94})`);
   return <View className={`screen theme-${dark ? "dark" : "light"} palette-${display.colorway} surface-${display.surface}`} style={variables.join(";")}>
@@ -210,8 +210,8 @@ function AppearanceForm() {
       <View className="appearance-primary"><View className="appearance-swatch" style={`background:${draftColor}`} /><Input className="input" value={primaryDraft} maxlength={7} onInput={event => { setPrimaryDraft(event.detail.value); setPrimaryError(false); }} onConfirm={applyPrimary} aria-label="主色调 HEX" /></View>
       {primaryError && <Text className="error">请输入 6 位十六进制颜色，例如 #28536B。</Text>}
       <Button className="button ghost" onClick={applyPrimary}>应用主色</Button>
-      <View className="appearance-preview"><Text>浅色</Text><View className="appearance-preview-swatch" style={`background:linear-gradient(155deg,${lightPreview.bgSoft},${lightPreview.bgDeep})`} /></View>
-      <View className="appearance-preview"><Text>深色</Text><View className="appearance-preview-swatch" style={`background:linear-gradient(155deg,${darkPreview.bgSoft},${darkPreview.bgDeep})`} /></View>
+      <View className="appearance-preview"><Text>浅色</Text><View className="appearance-preview-swatch" style={`background:${lightPreview.panel};border-color:${lightPreview.borderSoft}`} /><View className="appearance-preview-swatch" style={`background:${lightPreview.bg}`} /><View className="appearance-preview-swatch appearance-preview-accent" style={`background:${lightPreview.accent}`} /></View>
+      <View className="appearance-preview"><Text>深色</Text><View className="appearance-preview-swatch" style={`background:${darkPreview.panel};border-color:${darkPreview.borderSoft}`} /><View className="appearance-preview-swatch" style={`background:${darkPreview.bg}`} /><View className="appearance-preview-swatch appearance-preview-accent" style={`background:${darkPreview.accent}`} /></View>
     </View>}
     <View className="appearance-field"><Text className="label">字体大小</Text>
       <Picker mode="selector" range={sizes.map(item => item.label)} value={sizes.findIndex(item => item.value === display.fontSize)} onChange={event => {
