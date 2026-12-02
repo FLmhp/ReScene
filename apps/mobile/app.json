@@ -34,7 +34,15 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#0B1120"
+          "backgroundColor": "#0B1120",
+          "android": {
+            "imageWidth": 64,
+            "backgroundColor": "#F8FAFC",
+            "dark": {
+              "image": "./assets/splash-icon.png",
+              "backgroundColor": "#0B1120"
+            }
+          }
         }
       ],
       "./withAndroidReleaseProfile",

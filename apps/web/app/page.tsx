@@ -56,14 +56,19 @@ export default function Page() {
     () => WEB_BASE || (typeof window === "undefined" ? "" : window.location.origin),
   );
   return (
-    <Workbench
-      client={client}
-      uploader={uploader}
-      viewer={Viewer}
-      tokenStore={tokenStore}
-      webBaseUrl={webBaseUrl}
-      platform="web"
-      appVersion={APP_VERSION}
-    />
+    <>
+      <noscript className="startup-noscript">
+        <p>请启用 JavaScript 后重新加载。</p>
+      </noscript>
+      <Workbench
+        client={client}
+        uploader={uploader}
+        viewer={Viewer}
+        tokenStore={tokenStore}
+        webBaseUrl={webBaseUrl}
+        platform="web"
+        appVersion={APP_VERSION}
+      />
+    </>
   );
 }

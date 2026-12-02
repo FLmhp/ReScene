@@ -5,10 +5,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/startup.css" />
     <title>ReScene Desktop</title>
   </head>
   <body>
     <div id="root"></div>
+    <div id="desktop-startup" class="startup-splash">
+      <div class="startup-stage" role="status">
+        <div class="startup-mark" aria-hidden="true">
+          <span class="startup-corner"></span>
+          <span class="startup-corner"></span>
+          <span class="startup-corner"></span>
+          <span class="startup-corner"></span>
+          <div class="startup-logo"></div>
+          <span class="startup-scan"></span>
+        </div>
+        <p class="startup-text">正在启动 ReScene…</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

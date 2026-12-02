@@ -10,7 +10,7 @@ Windows PowerShell：
 
 ```powershell
 py -3.11 -m venv .venv
-uv pip install --python .venv/Scripts/python.exe -c infra/api/constraints.txt -e ".[dev,api,worker]" scipy
+uv pip install --python .venv/Scripts/python.exe -c infra/api/constraints.txt -e ".[dev,api,worker,tui]" scipy
 . .venv/Scripts/Activate.ps1
 pnpm install --frozen-lockfile
 ```
@@ -19,7 +19,7 @@ Linux/macOS：
 
 ```bash
 python3.11 -m venv .venv
-uv pip install --python .venv/bin/python -c infra/api/constraints.txt -e '.[dev,api,worker]' scipy
+uv pip install --python .venv/bin/python -c infra/api/constraints.txt -e '.[dev,api,worker,tui]' scipy
 source .venv/bin/activate
 pnpm install --frozen-lockfile
 ```
@@ -169,6 +169,15 @@ pnpm -r test
 ```
 
 Python/API 改动至少运行相关测试和 Python 检查；共享契约改动还需覆盖各调用端的类型和测试；桌面壳改动需运行 Rust 检查。按受影响的平台运行构建，配置要求以工作流为准。`pnpm quality` 不启动 CI 的 PostgreSQL 服务，本地 SQLite 结果不能替代 PostgreSQL 测试。
+
+改动 `rescene-tui` 时，安装可选的 `tui` 依赖后单独检查：
+
+```bash
+python -m pip install -e ".[tui]"
+python -m pytest -q tests/test_tui_app.py tests/test_tui_parser.py tests/test_tui_process.py tests/test_cli.py
+```
+
+进程取消需分别在 Windows 和 POSIX 验证。在真实终端检查宽屏及 54×16 下的补全、草稿、滚动和退出；Pilot 测试不能替代终端检查。
 
 按需执行的命令示例（共享包变更还需检查受影响的消费端）：
 

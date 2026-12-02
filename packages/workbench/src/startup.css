@@ -1,0 +1,149 @@
+/* Shared Web + Desktop startup splash. Depends on design-tokens/web.css. */
+
+.startup-splash {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--fg);
+  /* No webfont on the first frame: use the platform stack while keeping body scaling. */
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.startup-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  text-align: center;
+}
+
+.startup-mark {
+  position: relative;
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+
+.startup-logo {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  place-items: center;
+  opacity: 1;
+}
+
+.startup-logo > svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+
+.startup-corner {
+  position: absolute;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 0 solid var(--border);
+}
+
+/* Four brackets, one per corner; keep the spans first in .startup-mark. */
+.startup-corner:nth-child(1) {
+  top: 4px;
+  left: 4px;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.startup-corner:nth-child(2) {
+  top: 4px;
+  right: 4px;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+
+.startup-corner:nth-child(3) {
+  right: 4px;
+  bottom: 4px;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+.startup-corner:nth-child(4) {
+  bottom: 4px;
+  left: 4px;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+
+/* Final frame by default, including when motion is reduced. */
+.startup-scan {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 16px;
+  width: 40px;
+  height: 1px;
+  background: var(--accent);
+  opacity: 0;
+  transform: translateY(58px);
+  pointer-events: none;
+}
+
+.startup-text {
+  max-width: min(100%, 20rem);
+  margin: 0;
+  color: var(--fg);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .startup-logo {
+    animation: startup-logo 960ms linear both;
+  }
+
+  .startup-scan {
+    display: block;
+    animation: startup-scan 960ms linear both;
+  }
+}
+
+@keyframes startup-logo {
+  0%,
+  16.6667% {
+    opacity: 0.3;
+  }
+
+  83.3333%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes startup-scan {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  12.5% {
+    opacity: 0.48;
+  }
+
+  87.5% {
+    opacity: 0.48;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(58px);
+  }
+}

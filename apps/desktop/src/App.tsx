@@ -5,7 +5,7 @@ import { Workbench, type KeyValueStore } from "@rescene/workbench";
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 
-import "@rescene/design-tokens/web.css";
+// Design tokens load from the HTML first-paint stylesheet (src/startup.css).
 import "@rescene/viewer/viewer.css";
 import "@rescene/workbench/workbench.css";
 import "./desktop.css";

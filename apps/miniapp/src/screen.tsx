@@ -4,6 +4,7 @@ import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
 import { hasToken, hasVerifiedSession, onSessionChange, verifySession } from "./api";
 import { openHome } from "./navigation";
+import { StartupSplash, useLaunchStartup } from "./startup";
 
 const ScreenPaletteContext = createContext<Palette>(resolvePalette(DEFAULT_COLORWAY, false));
 
@@ -231,6 +232,7 @@ function AppearanceForm() {
 export function WorkspaceEntry({ children, hasTarget = true }: PropsWithChildren<{ hasTarget?: boolean }>) {
   const [allowed, setAllowed] = useState(() => hasTarget && hasVerifiedSession());
   const [checking, setChecking] = useState(() => hasTarget && !hasVerifiedSession() && hasToken());
+  const startup = useLaunchStartup(checking);
   const [error, setError] = useState("");
   const pending = useRef(false);
   const shown = useRef(true);
@@ -286,6 +288,7 @@ export function WorkspaceEntry({ children, hasTarget = true }: PropsWithChildren
     }
   }), []);
   if (allowed && hasTarget) return children;
+  if (startup) return <Screen><StartupSplash onBack={goHome} /></Screen>;
   return (
     <Screen>
       <Text className="title">{checking ? "正在恢复登录…" : error ? "无法确认登录状态" : "请先登录"}</Text>

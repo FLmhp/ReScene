@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "@rescene/design-tokens/web.css";
 import "@rescene/viewer/viewer.css";
 import "@rescene/workbench/workbench.css";
+import "@rescene/workbench/startup.css";
 import "./globals.css";
 
 import { API_BASE } from "./env";
