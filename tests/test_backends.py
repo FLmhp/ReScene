@@ -3,7 +3,15 @@ from pathlib import Path
 
 import pytest
 
-from rescene.backends import BackendError, gsplat_command, is_cuda_oom, is_vggt_ba_failure, run_command, vggt_command
+from rescene.backends import (
+    BackendError,
+    gsplat_command,
+    is_cuda_oom,
+    is_degenerate_vggt_input,
+    is_vggt_ba_failure,
+    run_command,
+    vggt_command,
+)
 from rescene.config import profile_config
 
 
@@ -109,3 +117,34 @@ def test_gsplat_image_cache_is_opt_in(tmp_path: Path) -> None:
     config = baseline.with_overrides({"gsplat_train_workers": 8})
     command = gsplat_command(tmp_path, tmp_path, tmp_path, config)
     assert command[command.index("--train-workers") + 1] == "8"
+
+
+SIFT_CRASH = (
+    '  File "/root/autodl-tmp/rescene/runtime/third_party/lightglue/lightglue/sift.py", line 25, in filter_dog_point\n'
+    "    np.maximum.at(buffer, tuple(ij), s)\n"
+    "ValueError: array is not broadcastable to correct shape\n"
+)
+
+
+def test_degenerate_vggt_input_detection_reads_current_attempt_log(tmp_path: Path) -> None:
+    log = tmp_path / "geometry.log"
+    log.write_text(SIFT_CRASH, encoding="utf-8")
+
+    assert is_degenerate_vggt_input(BackendError("command failed (1)", log_offset=0), log)
+    assert not is_degenerate_vggt_input(BackendError("failed", log_offset=0), tmp_path / "missing")
+
+
+def test_degenerate_vggt_input_ignores_earlier_attempt_text(tmp_path: Path) -> None:
+    log = tmp_path / "geometry.log"
+    log.write_text(SIFT_CRASH, encoding="utf-8")
+    offset = log.stat().st_size
+    log.write_text(log.read_text(encoding="utf-8") + "RuntimeError: unrelated stage failure\n", encoding="utf-8")
+
+    assert not is_degenerate_vggt_input(BackendError("command failed (1)", log_offset=offset), log)
+
+
+def test_degenerate_vggt_input_needs_the_sift_signature(tmp_path: Path) -> None:
+    log = tmp_path / "geometry.log"
+    log.write_text("ValueError: array is not broadcastable to correct shape\n", encoding="utf-8")
+
+    assert not is_degenerate_vggt_input(BackendError("command failed (1)", log_offset=0), log)

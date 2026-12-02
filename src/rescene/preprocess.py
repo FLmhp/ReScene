@@ -15,6 +15,7 @@ import imageio_ffmpeg
 import numpy as np
 from PIL import Image, ImageOps
 
+from rescene.backends import InvalidInputError
 from rescene.metrics import sha256_file
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
@@ -165,7 +166,7 @@ def _coverage_descriptor(path: Path) -> np.ndarray:
 
 def _coverage_limit(records: list[dict[str, object]], candidates: list[int], limit: int) -> set[int]:
     if len(candidates) < 2:
-        raise ValueError("At least two non-duplicate frames are required")
+        raise InvalidInputError("At least two non-duplicate frames are required")
     if limit < 2:
         raise ValueError("max_frames must be at least 2")
     if len(candidates) <= limit:
@@ -306,7 +307,7 @@ def preprocess_input(
     else:
         selected_indexes = _coverage_limit(records, eligible_indexes, budget)
     if len(selected_indexes) < 2:
-        raise ValueError("At least two non-duplicate frames are required")
+        raise InvalidInputError("At least two non-duplicate frames are required")
     if frozen_validation is not None:
         selected_ids = {str(records[index]["source_id"]) for index in selected_indexes}
         missing = frozen_validation - selected_ids

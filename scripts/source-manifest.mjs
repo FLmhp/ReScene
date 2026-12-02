@@ -18,7 +18,10 @@ async function walk(path, files) {
     const full = join(path, entry.name);
     if (entry.isDirectory()) {
       if (!excludedDirs.has(entry.name.toLowerCase()) && !entry.name.endsWith('.egg-info')) await walk(full, files);
-    } else if (entry.isFile() && (extensions.has(extname(entry.name).toLowerCase()) || ['Dockerfile', 'workerctl'].includes(entry.name))) {
+    } else if (
+      entry.isFile() &&
+      (extensions.has(extname(entry.name).toLowerCase()) || ['Dockerfile', 'workerctl', 'rescene-node'].includes(entry.name))
+    ) {
       files.push(full);
     }
   }

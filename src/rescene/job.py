@@ -5,16 +5,43 @@ from __future__ import annotations
 import json
 import os
 import uuid
+from contextlib import suppress
 from pathlib import Path
 
+from rescene.backends import InvalidInputError
 from rescene.config import ProfileConfig, fast_geometry_config
 from rescene.pipeline import run_pipeline
 from rescene.preprocess import classify_input
+
+INPUT_ERROR_FILE = "input-error.json"
 
 FAST_GEOMETRY_ROUTES: dict[str, str] = {
     "vggt": "fast-vggt-v1",
     "colmap": "fast-colmap-sparse-v1",
 }
+
+
+def _write_input_error(output_dir: Path, message: str) -> None:
+    """Record an invalid-input verdict where the Worker can read it."""
+    with suppress(OSError):
+        (output_dir / INPUT_ERROR_FILE).write_text(
+            json.dumps({"error_code": "INVALID_INPUT", "message": message}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+
+def read_input_error(output_dir: Path) -> str | None:
+    """Return the engine's invalid-input message, or None when it failed otherwise."""
+    try:
+        payload = json.loads((output_dir / INPUT_ERROR_FILE).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict) or payload.get("error_code") != "INVALID_INPUT":
+        return None
+    message = payload.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return None
+    return message.strip()[:4000]
 
 
 def _canary_job_ids(value: str) -> frozenset[str]:
@@ -91,12 +118,16 @@ def run_job_spec(spec_path: Path, output_dir: Path, *, force_resume: bool = Fals
         config_override = fast_geometry_config(backend)
         metadata["geometry_route"] = FAST_GEOMETRY_ROUTES[backend]
     output_dir.mkdir(parents=True, exist_ok=True)
-    return run_pipeline(
-        profile,
-        input_path,
-        job_id,
-        resume=resume,
-        config_override=config_override,
-        output_dir=output_dir,
-        metadata=metadata,
-    )
+    try:
+        return run_pipeline(
+            profile,
+            input_path,
+            job_id,
+            resume=resume,
+            config_override=config_override,
+            output_dir=output_dir,
+            metadata=metadata,
+        )
+    except InvalidInputError as error:
+        _write_input_error(output_dir, str(error))
+        raise
