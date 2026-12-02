@@ -2,7 +2,7 @@
   "expo": {
     "name": "ReScene",
     "slug": "rescene",
-    "version": "0.7.3",
+    "version": "0.7.5",
     "scheme": "rescene",
     "orientation": "default",
     "userInterfaceStyle": "automatic",
@@ -14,7 +14,7 @@
     },
     "android": {
       "package": "app.rescene.mobile",
-      "versionCode": 14,
+      "versionCode": 15,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
