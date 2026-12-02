@@ -1,12 +1,6 @@
 import { THEME_STORAGE_KEY } from "@rescene/design-tokens";
 
 const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
-const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-/** `startViewTransition` is still typed as experimental in some TS DOM builds. */
-type ViewTransitionDocument = Document & {
-  startViewTransition?: (update: () => void) => { ready: Promise<void> };
-};
 
 function readSaved(): "light" | "dark" | null {
   try {
@@ -26,7 +20,7 @@ function readSaved(): "light" | "dark" | null {
 export function initSiteTheme(): void {
   const root = document.documentElement;
   const button = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
-  const doc = document as ViewTransitionDocument;
+  const themeColor = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   root.classList.add("js");
 
   const syncControl = () => {
@@ -39,7 +33,9 @@ export function initSiteTheme(): void {
 
   const apply = (theme: "light" | "dark") => {
     root.dataset.siteTheme = theme;
+    root.dataset.theme = theme;
     root.style.colorScheme = theme;
+    if (themeColor) themeColor.content = theme === "dark" ? "#0B1120" : "#F8FAFC";
     syncControl();
   };
 
@@ -47,51 +43,15 @@ export function initSiteTheme(): void {
 
   if (button) {
     button.hidden = false;
-    const toggleTheme = (event: MouseEvent) => {
+    button.addEventListener("click", () => {
       const next = root.dataset.siteTheme === "dark" ? "light" : "dark";
-      const updateTheme = () => {
-        apply(next);
-        try {
-          localStorage.setItem(THEME_STORAGE_KEY, next);
-        } catch {
-          // The current page still switches; only the stored preference is lost.
-        }
-      };
-
-      // Reveal the new theme from the control with a circular wipe when the
-      // browser can animate it; every other case switches instantly.
-      if (reducedMotionQuery.matches || typeof doc.startViewTransition !== "function") {
-        updateTheme();
-        return;
-      }
-
-      const rect = button.getBoundingClientRect();
-      const x = rect.left + rect.width / 2;
-      const y = rect.top + rect.height / 2;
-      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-
+      apply(next);
       try {
-        const transition = doc.startViewTransition(updateTheme);
-        transition.ready
-          .then(() => {
-            root
-              .animate(
-                { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-                {
-                  duration: 450,
-                  easing: "cubic-bezier(.22, 1, .36, 1)",
-                  pseudoElement: "::view-transition-new(root)",
-                } as KeyframeAnimationOptions,
-              )
-              .finished.catch(() => {});
-          })
-          .catch(() => {});
+        localStorage.setItem(THEME_STORAGE_KEY, next);
       } catch {
-        // A transition that cannot start must never block the theme change.
-        updateTheme();
+        // The current page still switches; only the stored preference is lost.
       }
-    };
-    button.addEventListener("click", toggleTheme);
+    });
   }
 
   darkQuery.addEventListener("change", (event) => {

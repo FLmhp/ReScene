@@ -1,472 +1,455 @@
 <!doctype html>
-<html lang="zh-CN" data-site-theme="system" data-type="software" data-radius="soft" data-buttons="solid">
+<html lang="zh-CN" data-site-theme="system" data-type="software" data-radius="soft" data-buttons="solid" data-motion>
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="page-type" content="software">
   <meta name="site-kind" content="software">
   <!-- rescene-theme-init -->
   <title>ReScene：照片与视频三维重建</title>
-  <meta name="description" content="上传照片或视频，生成可以浏览、检查和分享的三维场景。">
+  <meta name="description" content="上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。">
   <link rel="canonical" href="https://rescene.xyz/">
   <meta property="og:type" content="website">
   <meta property="og:title" content="ReScene：照片与视频三维重建">
-  <meta property="og:description" content="上传照片或视频，生成可以浏览、检查和分享的三维场景。">
+  <meta property="og:description" content="上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。">
   <meta property="og:url" content="https://rescene.xyz/">
-  <meta property="og:image" content="https://rescene.xyz/social-card.png">
+  <meta property="og:image" content="https://rescene.xyz/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ReScene：照片与视频三维重建">
-  <meta name="twitter:description" content="上传照片或视频，生成可以浏览、检查和分享的三维场景。">
-  <meta name="twitter:image" content="https://rescene.xyz/social-card.png">
+  <meta name="twitter:description" content="上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。">
+  <meta name="twitter:image" content="https://rescene.xyz/share.jpg">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/src/styles.css">
-  <script type="module" src="/src/main.ts"></script>
+  <meta name="theme-color" content="#F8FAFC">
+  <link rel="stylesheet" href="/kit/system.css">
+  <link rel="stylesheet" href="/kit/ui/cards.css">
+  <link rel="stylesheet" href="/kit/motion/motion.css">
+  <link rel="stylesheet" href="/kit/layout/layout.css">
+  <link rel="stylesheet" href="/kit/icons/icon.css">
+  <link rel="stylesheet" href="/src/index.css">
+  <link rel="modulepreload" href="/kit/moments/moments.js">
+  <link rel="modulepreload" href="/kit/moments/lib.js">
+  <link rel="modulepreload" href="/kit/moments/letters-assemble/moment.js">
 </head>
 <body>
-  <div class="scroll-progress" data-scroll-progress aria-hidden="true"></div>
-  <header class="site-header">
-    <div class="header-inner container">
-      <a class="skip-link" href="#main">跳到正文</a>
-      <a class="brand" href="/" aria-label="ReScene 首页">
-        <span class="brand-mark"><img src="/media/rescene-mark.svg" alt="" width="32" height="32"></span>
-        <span class="brand-word">ReScene</span>
-      </a>
-      <nav class="desktop-nav" aria-label="主导航">
-        <span class="nav-highlight" data-nav-highlight aria-hidden="true"></span>
-        <a href="#workflow">流程</a><a href="#results">成果</a><a href="#technology">技术</a><a href="#capabilities">协作</a>
-      </nav>
-      <button class="theme-toggle" type="button" data-theme-toggle hidden aria-label="切换主题">
-        <svg data-icon="sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
-        <svg data-icon="moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
+<!-- type: software
+     deal: hero collage; palette brand (ReScene #F8FAFC / #0F172A / #1D4ED8; the dealt soot-pale-lime was overridden by the shared product palette); type epilogue; nav-centre; footer-columns; close-type; rhythm surface-pairs; buttons solid (the dealt arrow was overridden: the shared system has a bordered secondary); mark stack
+     moments: letters-assemble, #routes-moment -->
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">跳到正文</a>
+    <a class="nav__logo" href="#top" aria-label="ReScene 首页"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75"/><rect x="2" y="9.25" width="14" height="5.5" rx="2.75"/><rect x="2" y="16" width="8" height="5.5" rx="2.75"/></svg></span>ReScene</a>
+    <nav class="nav__links" aria-label="主导航">
+      <div class="nav__item"><a class="nav__link" href="#workflow">流程</a></div>
+      <div class="nav__item"><a class="nav__link" href="#results">成果</a></div>
+      <div class="nav__item"><a class="nav__link" href="#routes">技术</a></div>
+      <div class="nav__item"><a class="nav__link" href="#collaboration">协作</a></div>
+      <div class="nav__item"><a class="nav__link" href="#platforms">平台</a></div>
+    </nav>
+    <div class="nav__actions">
+      <button class="theme-switch" type="button" data-theme-toggle hidden aria-label="切换主题">
+        <svg data-icon="sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"/></svg>
+        <svg data-icon="moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg>
       </button>
-      <a class="button button-primary header-cta" href="https://app.rescene.xyz/" aria-label="打开工作台">
-        工作台<span class="external-mark" aria-hidden="true">↗</span>
-      </a>
-      <details id="mobile-navigation" class="mobile-navigation">
-        <summary>导航 <span class="menu-icon" aria-hidden="true"></span></summary>
-        <nav aria-label="移动导航">
-          <a href="#workflow">流程</a><a href="#results">成果</a><a href="#technology">技术</a><a href="#capabilities">协作</a><a href="https://app.rescene.xyz/">打开工作台</a>
-        </nav>
-      </details>
+      <a class="btn btn--primary" href="https://app.rescene.xyz/">开始重建</a>
     </div>
-  </header>
-  <main id="main" tabindex="-1">
-    <section class="hero" data-hero aria-labelledby="hero-title">
-      <div class="hero-inner container">
-        <div class="hero-copy">
-          <h1 id="hero-title" lang="en">Reconstruct Reality in 3D.</h1>
-          <p class="hero-description">上传照片或视频，生成可以浏览、检查和分享的三维场景。</p>
-          <ul class="hero-tags" aria-label="支持的技术与格式">
-            <li>VGGT</li><li>COLMAP</li><li>SPZ</li><li>PLY</li>
-          </ul>
-          <div class="actions">
-            <a class="button button-primary" href="https://app.rescene.xyz/">开始重建<span class="button-arrow" aria-hidden="true">→</span></a>
-            <a class="button button-secondary" href="#results">查看重建结果</a>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="打开导航">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top" tabindex="-1">
+  <section class="hero hero--collage" id="hero" data-enter aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero-text grid hero__grid">
+        <div class="hero__text span-6">
+          <p class="hero__kicker"><span class="dot" aria-hidden="true"></span>开源 · 可自托管</p>
+          <h1 id="hero-title" lang="en">3D reconstruction from photos and video, without the workstation.</h1>
+          <p class="hero__lead">上传一组照片或一段视频，在浏览器里检查、导出和分享三维场景。</p>
+          <div class="btn-row">
+            <a class="btn btn--primary" href="https://app.rescene.xyz/">开始重建</a>
+            <a class="btn btn--secondary" href="/demo/">查看三维场景</a>
           </div>
         </div>
-        <figure class="inspector">
-          <div class="inspector-toolbar">
-            <span>场景预览</span>
-            <span>ReScene SPZ 演示产物</span>
-          </div>
-          <div class="inspector-stage hero-stage" data-hero-stage data-model-src="%RESCENE_DEMO_MODEL%">
-            <img class="inspector-poster hero-poster" src="/media/flat-roof-render-680.webp" srcset="/media/flat-roof-render-680.webp 680w, /media/flat-roof-render-1080.webp 1080w, /media/flat-roof-render-1360.webp 1360w, /media/flat-roof-render.webp 1536w" sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 1024px) min(calc(100vw - 96px), 680px), calc((min(1220px, 100vw - 144px) - clamp(32px, 4.5vw, 72px)) * 0.5833)" width="1536" height="1024" loading="eager" fetchpriority="high" decoding="async" alt="独立商业建筑裁剪后的 SPZ 场景渲染预览">
+        <div class="hero__art span-6 start-7">
+          <div class="hero-stage" data-hero-stage data-model-src="%RESCENE_DEMO_MODEL%">
+            <img class="hero-poster" src="/media/flat-roof-render-680.webp" srcset="/media/flat-roof-render-680.webp 680w, /media/flat-roof-render-1080.webp 1080w, /media/flat-roof-render-1360.webp 1360w, /media/flat-roof-render.webp 1536w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) min(calc(100vw - 96px), 680px), (min-width: 1280px) 1080px, 900px" width="1536" height="1024" loading="eager" fetchpriority="high" decoding="async" alt="独立商业建筑裁剪后的 SPZ 场景渲染预览">
             <a class="hero-load" data-hero-load href="/demo/">
               <span data-hero-load-label>查看三维场景</span>
               <small data-hero-load-detail>约 4.8 MB</small>
             </a>
             <div class="hero-app" data-hero-app></div>
           </div>
-          <figcaption class="inspector-meta">
-            <p class="inspector-credit">独立商业建筑 · <a class="link" href="/flat-roof.LICENSE.txt">素材许可</a></p>
-            <a class="button button-secondary inspector-open" href="/demo/">打开三维演示</a>
-          </figcaption>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section workflow-section" id="workflow" aria-labelledby="workflow-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="workflow-title">从素材到场景</h2></div>
+      <ol class="workflow-grid">
+        <li class="workflow-step">
+          <div class="workflow-copy">
+            <span class="step-index" aria-hidden="true">01</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+            <h3>上传素材</h3>
+            <p>从相机胶卷或文件选择器添加素材。</p>
+          </div>
+          <figure class="device">
+            <img src="/media/workflow-web.webp" width="390" height="840" loading="lazy" decoding="async" alt="手机网页版的素材网格，已选中三个素材">
+          </figure>
+        </li>
+        <li class="workflow-step">
+          <div class="workflow-copy">
+            <span class="step-index" aria-hidden="true">02</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 9.5v5l4-2.5-4-2.5Z"/></svg>
+            <h3>提交重建</h3>
+            <p>选择重建路线，提交 GPU 任务。</p>
+          </div>
+          <figure class="device">
+            <img src="/media/workflow-wechat.webp" width="324" height="698" loading="lazy" decoding="async" alt="微信小程序项目页的素材选择与重建路线">
+          </figure>
+        </li>
+        <li class="workflow-step">
+          <div class="workflow-copy">
+            <span class="step-index" aria-hidden="true">03</span>
+            <svg class="step-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></svg>
+            <h3>查看结果</h3>
+            <p>任务完成后打开结果页。</p>
+          </div>
+          <figure class="device">
+            <img src="/media/workflow-android.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Android Viewer 中已完成的三维重建场景与控制条">
+          </figure>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section" id="results" aria-labelledby="results-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="results-title">重建结果与交付</h2></div>
+      <div class="results-grid">
+        <article class="result-card result-card--main">
+          <div class="result-copy">
+            <h3>场景预览</h3>
+            <p>在 Viewer 中旋转、缩放和检查重建结果。</p>
+          </div>
+          <figure class="result-media">
+            <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1523w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 737px, 55vw" width="1523" height="951" loading="lazy" decoding="async" alt="Viewer 中的 Knock Community Hall 三维场景与视角控制">
+          </figure>
+        </article>
+        <article class="result-card result-card--side result-card--delivery">
+          <div class="result-copy">
+            <h3>文件导出</h3>
+            <p>下载 SPZ 或 PLY，附指标与报告。</p>
+          </div>
+          <figure class="result-media">
+            <img src="/media/result-delivery-400.webp" srcset="/media/result-delivery-400.webp 400w, /media/result-delivery-800.webp 800w, /media/result-delivery.webp 1066w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), 628px" width="1066" height="703" loading="lazy" decoding="async" alt="工作台交付区的 SPZ、PLY、METRICS 与 REPORT 下载列表">
+          </figure>
+        </article>
+        <article class="result-card result-card--side result-card--share">
+          <div class="result-copy">
+            <h3>场景分享</h3>
+            <p>生成限时链接，按权限撤销。</p>
+          </div>
+          <figure class="result-media">
+            <img src="/media/result-share-400.webp" srcset="/media/result-share-400.webp 400w, /media/result-share-800.webp 800w, /media/result-share.webp 868w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), 628px" width="868" height="560" loading="lazy" decoding="async" alt="工作台交付区的复制 Viewer 链接与管理分享操作">
+          </figure>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section routes-moment" id="routes-moment" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}' aria-labelledby="routes-moment-title">
+    <div class="wrap">
+      <h2 class="mo-la__type" id="routes-moment-title" lang="en">FAST<br> BALANCED<br> QUALITY</h2>
+    </div>
+  </section>
+
+  <section class="section routes-section" id="routes" aria-labelledby="routes-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="routes-title">三条重建路线</h2></div>
+      <figure class="route-diagram" role="img" aria-label="三条重建路线的帧采样密度:FAST 稀疏、BALANCED 联合优化、QUALITY 稠密重建">
+        <svg viewBox="0 0 960 320" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <g class="rd-lines">
+            <path d="M64 58H896" stroke-dasharray="2 12"/>
+            <path d="M64 160H896" stroke-dasharray="2 8"/>
+            <path d="M64 252H896"/>
+          </g>
+          <g class="rd-fast">
+            <circle cx="120" cy="58" r="4"/><circle cx="228" cy="58" r="4"/><circle cx="336" cy="58" r="4"/>
+            <circle cx="444" cy="58" r="4"/><circle cx="552" cy="58" r="4"/><circle cx="660" cy="58" r="4"/>
+            <circle cx="768" cy="58" r="4"/><circle cx="876" cy="58" r="4"/>
+          </g>
+          <g class="rd-balanced">
+            <circle cx="120" cy="160" r="4"/><circle cx="168" cy="160" r="4"/><circle cx="216" cy="160" r="4"/>
+            <circle cx="264" cy="160" r="4"/><circle cx="312" cy="160" r="4"/><circle cx="360" cy="160" r="4"/>
+            <circle cx="408" cy="160" r="4"/><circle cx="456" cy="160" r="4"/><circle cx="504" cy="160" r="4"/>
+            <circle cx="552" cy="160" r="4"/><circle cx="600" cy="160" r="4"/><circle cx="648" cy="160" r="4"/>
+            <circle cx="696" cy="160" r="4"/><circle cx="744" cy="160" r="4"/><circle cx="792" cy="160" r="4"/>
+            <circle cx="840" cy="160" r="4"/><circle cx="888" cy="160" r="4"/>
+          </g>
+          <g class="rd-quality">
+            <path d="M120 244h744M120 252h744M120 260h744M120 268h744M120 276h744"/>
+            <path d="M120 244h744M132 252h720M144 260h696M156 268h672M168 276h648"/>
+            <circle cx="120" cy="252" r="3"/><circle cx="168" cy="252" r="3"/><circle cx="216" cy="252" r="3"/>
+            <circle cx="264" cy="252" r="3"/><circle cx="312" cy="252" r="3"/><circle cx="360" cy="252" r="3"/>
+            <circle cx="408" cy="252" r="3"/><circle cx="456" cy="252" r="3"/><circle cx="504" cy="252" r="3"/>
+            <circle cx="552" cy="252" r="3"/><circle cx="600" cy="252" r="3"/><circle cx="648" cy="252" r="3"/>
+            <circle cx="696" cy="252" r="3"/><circle cx="744" cy="252" r="3"/><circle cx="792" cy="252" r="3"/>
+            <circle cx="840" cy="252" r="3"/><circle cx="888" cy="252" r="3"/>
+          </g>
+          <g class="rd-accent">
+            <circle cx="876" cy="58" r="5"/>
+            <circle cx="888" cy="160" r="5"/>
+            <circle cx="888" cy="252" r="5"/>
+          </g>
+        </svg>
+      </figure>
+      <div class="routes-grid">
+        <article class="card route-card">
+          <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="FAST 稀疏帧路线示意"><path d="M4 24 12 8l8 16 8-16"/><circle cx="12" cy="8" r="2"/><circle cx="20" cy="24" r="2"/></svg><h3>FAST</h3></div>
+          <p class="route-steps"><span class="t-stat">7,000</span><small>优化步</small></p>
+          <dl class="route-specs">
+            <div><dt>算法</dt><dd>VGGT</dd></div>
+            <div><dt>最大帧数</dt><dd>80</dd></div>
+            <div><dt>稠密重建</dt><dd>不启用</dd></div>
+          </dl>
+        </article>
+        <article class="card route-card is-default">
+          <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="BALANCED 联合优化路线示意"><path d="M16 4 28 11v10L16 28 4 21V11L16 4Z"/><path d="M16 4v24M4 11l24 10M28 11 4 21"/></svg><h3>BALANCED</h3><span class="route-default">默认</span></div>
+          <p class="route-steps"><span class="t-stat">20,000</span><small>优化步</small></p>
+          <dl class="route-specs">
+            <div><dt>算法</dt><dd>VGGT + BA</dd></div>
+            <div><dt>最大帧数</dt><dd>80</dd></div>
+            <div><dt>稠密重建</dt><dd>不启用</dd></div>
+          </dl>
+        </article>
+        <article class="card route-card">
+          <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="QUALITY 稠密重建路线示意"><path d="M5 5h22v22H5z"/><path d="M12 5v22M19 5v22M5 12h22M5 19h22"/></svg><h3>QUALITY</h3></div>
+          <p class="route-steps"><span class="t-stat">20,000</span><small>优化步</small></p>
+          <dl class="route-specs">
+            <div><dt>算法</dt><dd>COLMAP SfM · BA · MVS</dd></div>
+            <div><dt>最大帧数</dt><dd>250</dd></div>
+            <div><dt>稠密重建</dt><dd>COLMAP MVS</dd></div>
+          </dl>
+        </article>
+      </div>
+      <p class="route-footnote">步数是场景优化步数，不是重新训练 VGGT。</p>
+    </div>
+  </section>
+
+  <section class="section ground-surface" id="architecture" aria-labelledby="architecture-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="architecture-title">系统架构</h2>
+        <p>任务由 API 统一调度，计算与文件存储相互独立。</p>
+      </div>
+      <div class="architecture-frame fill" tabindex="0" role="group" aria-label="系统架构图">
+        <svg class="architecture-diagram" viewBox="0 0 960 352" role="img" aria-labelledby="architecture-svg-title architecture-svg-desc" xmlns="http://www.w3.org/2000/svg">
+          <title id="architecture-svg-title">ReScene 系统架构与任务调度</title>
+          <desc id="architecture-svg-desc">客户端经 HTTPS 调用 API；API 在 PostgreSQL 中保存项目、任务与租约，并签发 OSS 地址。GPU Worker 经 API 领取租约并上报心跳，从 OSS 读取素材并写入结果。</desc>
+          <defs>
+            <marker id="diagram-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path class="diagram-arrowhead" d="M0 0 8 4 0 8z"/>
+            </marker>
+          </defs>
+
+          <g class="diagram-boxes">
+            <rect x="18" y="24" width="204" height="92" rx="10"/>
+            <rect x="378" y="24" width="204" height="92" rx="10"/>
+            <rect x="738" y="24" width="204" height="92" rx="10"/>
+            <rect x="378" y="212" width="204" height="92" rx="10"/>
+            <rect x="738" y="212" width="204" height="92" rx="10"/>
+          </g>
+
+          <g class="diagram-lines" fill="none" stroke-width="1.5" marker-end="url(#diagram-arrow)">
+            <path d="M222 70H378"/>
+            <path d="M582 70H738"/>
+            <path d="M480 116V212"/>
+            <path d="M840 212V164H540V116" stroke-dasharray="4 5"/>
+            <path d="M738 258H582"/>
+            <path d="M120 116V258H378"/>
+          </g>
+
+          <g class="diagram-edge-labels" aria-hidden="true">
+            <text x="300" y="60">HTTPS · 任务</text>
+            <text x="660" y="60">项目 · 任务</text>
+            <text x="467" y="168" text-anchor="end">签发地址</text>
+            <text x="690" y="154">领取租约 · 心跳</text>
+            <text x="660" y="248">读素材 · 写结果</text>
+            <text x="249" y="248">直传素材</text>
+          </g>
+
+          <g class="diagram-text">
+            <text class="diagram-title" x="38" y="54">客户端</text>
+            <text class="diagram-caption" x="38" y="78">Web · 桌面 · Android</text>
+            <text class="diagram-caption" x="38" y="96">微信小程序</text>
+
+            <text class="diagram-title" x="398" y="54">API Server</text>
+            <text class="diagram-caption" x="398" y="78">鉴权 · 项目 · 任务</text>
+            <text class="diagram-caption" x="398" y="96">签发上传与分享地址</text>
+
+            <text class="diagram-title" x="758" y="54">PostgreSQL</text>
+            <text class="diagram-caption" x="758" y="78">项目 · 任务 · 租约</text>
+            <text class="diagram-caption" x="758" y="96">Worker 状态与心跳</text>
+
+            <text class="diagram-title" x="398" y="242">Private OSS</text>
+            <text class="diagram-caption" x="398" y="266">素材 · 结果 · 下载</text>
+            <text class="diagram-caption" x="398" y="284">仅通过签名地址读取</text>
+
+            <text class="diagram-title" x="758" y="242">GPU Worker</text>
+            <text class="diagram-caption" x="758" y="266">VGGT · COLMAP</text>
+            <text class="diagram-caption" x="758" y="284">3DGS 场景优化</text>
+          </g>
+
+          <g class="diagram-legend" aria-hidden="true">
+            <line x1="18" y1="330" x2="54" y2="330"/>
+            <text x="64" y="334">请求与数据</text>
+            <line x1="168" y1="330" x2="204" y2="330" stroke-dasharray="4 5"/>
+            <text x="214" y="334">租约与心跳</text>
+          </g>
+        </svg>
+        <svg class="architecture-diagram-mobile" viewBox="0 0 320 424" role="img" aria-labelledby="architecture-svg-title-m architecture-svg-desc-m" xmlns="http://www.w3.org/2000/svg">
+          <title id="architecture-svg-title-m">ReScene 系统架构与任务调度（竖排）</title>
+          <desc id="architecture-svg-desc-m">客户端经 HTTPS 调用 API；API 在 PostgreSQL 中保存项目、任务与租约，并签发上传与分享地址。GPU Worker 经 API 领取租约并上报心跳，从 OSS 读取素材并写入结果。</desc>
+          <rect x="8" y="8" width="304" height="64" rx="10"/>
+          <text class="diagram-title" x="24" y="36">客户端</text>
+          <text class="diagram-caption" x="24" y="56">Web · 桌面 · Android · 微信小程序</text>
+          <path class="diagram-arrow-line" d="M160 72v16" marker-end="url(#diagram-arrow)"/>
+          <text class="diagram-edge-labels-m" x="176" y="88">HTTPS · 任务</text>
+          <rect x="8" y="96" width="304" height="64" rx="10"/>
+          <text class="diagram-title" x="24" y="124">API Server</text>
+          <text class="diagram-caption" x="24" y="144">鉴权 · 项目 · 任务 · 签发地址</text>
+          <path class="diagram-arrow-line" d="M160 160v16" marker-end="url(#diagram-arrow)"/>
+          <text class="diagram-edge-labels-m" x="176" y="176">项目 · 任务 · 租约</text>
+          <rect x="8" y="184" width="304" height="64" rx="10"/>
+          <text class="diagram-title" x="24" y="212">PostgreSQL</text>
+          <text class="diagram-caption" x="24" y="232">Worker 状态与心跳</text>
+          <path class="diagram-arrow-line" d="M160 248v16" marker-end="url(#diagram-arrow)"/>
+          <text class="diagram-edge-labels-m" x="176" y="264">领取租约 · 读素材</text>
+          <rect x="8" y="272" width="304" height="64" rx="10"/>
+          <text class="diagram-title" x="24" y="300">Private OSS</text>
+          <text class="diagram-caption" x="24" y="320">素材 · 结果 · 仅签名地址可读</text>
+          <path class="diagram-arrow-line" d="M160 336v16" marker-end="url(#diagram-arrow)"/>
+          <text class="diagram-edge-labels-m" x="176" y="352">VGGT · COLMAP</text>
+          <rect x="8" y="360" width="304" height="64" rx="10"/>
+          <text class="diagram-title" x="24" y="388">GPU Worker</text>
+          <text class="diagram-caption" x="24" y="408">3DGS 场景优化 · 写回结果</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="collaboration" aria-labelledby="collaboration-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="collaboration-title">项目协作</h2></div>
+      <div class="grid collaboration-grid">
+        <div class="collaboration-copy span-5">
+          <article><h3>成员权限</h3><p>邀请成员，设置编辑或只读权限。</p></article>
+          <article><h3>任务记录</h3><p>查看任务阶段、运行日志和失败原因。</p></article>
+          <article><h3>文件管理</h3><p>按项目归档，查看任务产物。</p></article>
+        </div>
+        <figure class="collaboration-media span-6 start-7">
+          <img src="/media/admin-console-928.webp" srcset="/media/admin-console-704.webp 704w, /media/admin-console-928.webp 928w, /media/admin-console-1408.webp 1408w, /media/admin-console.webp 1600w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 628px, 42vw" width="1600" height="1125" loading="lazy" decoding="async" alt="ReScene 工作台中的管理控制台">
         </figure>
       </div>
-    </section>
-    <section id="workflow" class="section" tabindex="-1" aria-labelledby="workflow-title">
-      <div class="container">
-        <div class="section-heading" data-reveal>
-          <h2 id="workflow-title">从素材到场景</h2>
-          <p>上传素材后，在工作台跟踪任务状态和运行日志。</p>
+    </div>
+  </section>
+
+  <section class="section" id="platforms" aria-labelledby="platforms-title">
+    <div class="wrap">
+      <div class="section-head"><h2 id="platforms-title">平台与发行</h2></div>
+      <div class="grid platforms-grid">
+        <div class="span-5 platform-copy">
+          <p class="version-note">源码版本 · <span class="tabular">%RESCENE_VERSION%</span></p>
+          <dl class="platform-list">
+            <div class="platform-row"><dt>Web</dt><dd><a class="link" href="https://app.rescene.xyz/">打开在线工作台</a></dd></div>
+            <div class="platform-row"><dt>Windows / Linux / macOS</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases">查看发行包</a></dd></div>
+            <div class="platform-row"><dt>Android</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases">查看 APK 发行状态</a></dd></div>
+            <div class="platform-row"><dt>微信小程序</dt><dd>体验版状态见发行说明</dd></div>
+          </dl>
         </div>
-        <div class="workflow-layout" data-workflow>
-          <ol class="steps" aria-label="重建流程">
-            <li class="step is-active" data-workflow-step="upload">
-              <button class="step-trigger" type="button" aria-controls="workflow-panel" aria-current="step">
-                <span class="step-index" aria-hidden="true">01</span>
-                <span class="step-title">上传素材</span>
-                <span class="step-text">选择同一场景的照片或视频。</span>
-              </button>
-              <figure class="step-shot">
-                <a class="workflow-shot interactive-card" data-glow href="/media/workflow-web.webp" data-lightbox-trigger aria-label="放大手机网页版截图">
-                  <span class="workflow-shot-label">手机网页版</span>
-                  <img src="/media/workflow-web.webp" width="390" height="840" loading="lazy" decoding="async" alt="手机网页版的素材上传区与 Knock Community Hall 预览图">
-                </a>
-              </figure>
-            </li>
-            <li class="step" data-workflow-step="submit">
-              <button class="step-trigger" type="button" aria-controls="workflow-panel">
-                <span class="step-index" aria-hidden="true">02</span>
-                <span class="step-title">提交重建</span>
-                <span class="step-text">选择重建路线，提交 GPU 任务。</span>
-              </button>
-              <figure class="step-shot">
-                <a class="workflow-shot interactive-card" data-glow href="/media/workflow-wechat.webp" data-lightbox-trigger aria-label="放大微信小程序截图">
-                  <span class="workflow-shot-label">微信小程序</span>
-                  <img src="/media/workflow-wechat.webp" width="324" height="698" loading="lazy" decoding="async" alt="微信小程序项目中的素材选择与重建路线">
-                </a>
-              </figure>
-            </li>
-            <li class="step" data-workflow-step="result">
-              <button class="step-trigger" type="button" aria-controls="workflow-panel">
-                <span class="step-index" aria-hidden="true">03</span>
-                <span class="step-title">查看结果</span>
-                <span class="step-text">打开 Viewer，检查并导出场景。</span>
-              </button>
-              <figure class="step-shot">
-                <a class="workflow-shot interactive-card" data-glow href="/media/workflow-android.webp" data-lightbox-trigger aria-label="放大 Android 截图">
-                  <span class="workflow-shot-label">Android</span>
-                  <img src="/media/workflow-android.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Android Viewer 中已完成的三维重建预览">
-                </a>
-              </figure>
-            </li>
-          </ol>
-          <div class="workflow-viewer" id="workflow-panel" data-workflow-panel>
-            <figure class="workflow-frame">
-              <div class="workflow-frame-media">
-                <a class="workflow-frame-link is-active" data-workflow-link="upload" href="/media/workflow-web.webp" data-lightbox-trigger aria-label="放大手机网页版截图">
-                  <img data-workflow-image="upload" src="/media/workflow-web.webp" width="390" height="840" loading="lazy" decoding="async" alt="手机网页版的素材上传区与 Knock Community Hall 预览图">
-                </a>
-                <a class="workflow-frame-link" data-workflow-link="submit" href="/media/workflow-wechat.webp" data-lightbox-trigger aria-label="放大微信小程序截图">
-                  <img data-workflow-image="submit" src="/media/workflow-wechat.webp" width="324" height="698" loading="lazy" decoding="async" alt="微信小程序项目中的素材选择与重建路线">
-                </a>
-                <a class="workflow-frame-link" data-workflow-link="result" href="/media/workflow-android.webp" data-lightbox-trigger aria-label="放大 Android 截图">
-                  <img data-workflow-image="result" src="/media/workflow-android.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Android Viewer 中已完成的三维重建预览">
-                </a>
-              </div>
-              <figcaption data-workflow-caption aria-live="polite">手机网页版 · 素材上传</figcaption>
-            </figure>
-          </div>
-        </div>
-      </div>
-    </section>
-    <section id="results" class="section" tabindex="-1" aria-labelledby="results-title">
-      <div class="container">
-        <div class="section-heading" data-reveal>
-          <h2 id="results-title">重建结果与交付</h2>
-          <p>任务完成后，在同一处浏览、下载与分享场景。</p>
-        </div>
-        <ul class="result-grid">
-          <li class="result-card" data-reveal>
-            <figure class="result-media">
-              <a href="/media/result-viewer.webp" data-lightbox-trigger aria-label="放大 Viewer 场景预览截图">
-                <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1523w" sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 900px) calc(100vw - 96px), (max-width: 1024px) calc((100vw - 128px) * 0.3333), calc((min(1220px, 100vw - 144px) - 32px) * 0.3333)" width="1523" height="951" loading="lazy" decoding="async" alt="Viewer 中的 Knock Community Hall 三维场景与视角控制">
-              </a>
-            </figure>
-            <div class="result-copy">
-              <span class="result-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 7.5v9L12 21 4 16.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/></svg></span>
-              <h3>场景预览</h3>
-              <p>浏览和检查三维重建结果。</p>
-            </div>
-          </li>
-          <li class="result-card" data-reveal>
-            <figure class="result-media">
-              <a href="/media/result-delivery.webp" data-lightbox-trigger aria-label="放大产物下载截图">
-                <img src="/media/result-delivery-800.webp" srcset="/media/result-delivery-400.webp 400w, /media/result-delivery-800.webp 800w, /media/result-delivery.webp 1066w" sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 900px) calc(100vw - 96px), (max-width: 1024px) calc((100vw - 128px) * 0.3333), calc((min(1220px, 100vw - 144px) - 32px) * 0.3333)" width="1066" height="703" loading="lazy" decoding="async" alt="Windows 桌面版的产物下载列表，包含 SPZ、PLY、METRICS 与 REPORT">
-              </a>
-            </figure>
-            <div class="result-copy">
-              <span class="result-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19h14"/></svg></span>
-              <h3>文件导出</h3>
-              <p>下载 SPZ 或 PLY 文件。</p>
-            </div>
-          </li>
-          <li class="result-card" data-reveal>
-            <figure class="result-media">
-              <a href="/media/result-share.webp" data-lightbox-trigger aria-label="放大场景分享截图">
-                <img src="/media/result-share-800.webp" srcset="/media/result-share-400.webp 400w, /media/result-share-800.webp 800w, /media/result-share.webp 868w" sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 900px) calc(100vw - 96px), (max-width: 1024px) calc((100vw - 128px) * 0.3333), calc((min(1220px, 100vw - 144px) - 32px) * 0.3333)" width="868" height="560" loading="lazy" decoding="async" alt="工作台交付区的复制 Viewer 链接与管理分享操作">
-              </a>
-            </figure>
-            <div class="result-copy">
-              <span class="result-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 13.5a4 4 0 0 0 5.7 0l2.4-2.4a4 4 0 0 0-5.7-5.7l-1.3 1.3"/><path d="M13.5 10.5a4 4 0 0 0-5.7 0l-2.4 2.4a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg></span>
-              <h3>场景分享</h3>
-              <p>生成或撤销限时分享链接。</p>
-            </div>
-          </li>
-        </ul>
-      </div>
-    </section>
-    <section id="technology" class="section" tabindex="-1" aria-labelledby="technology-title">
-      <div class="container">
-        <div class="section-heading" data-reveal>
-          <h2 id="technology-title">三条重建路线</h2>
-          <p>根据素材规模与交付精度选择配置。</p>
-        </div>
-        <div class="route-compare" data-route-compare>
-          <div class="route-table-scroll" tabindex="0" role="region" aria-label="三条重建路线参数对比">
-            <table class="route-table">
-              <caption class="visually-hidden">三条重建路线的参数对比</caption>
-              <thead>
-                <tr>
-                  <th scope="col">参数</th>
-                  <th scope="col">
-                    <button class="route-choice" type="button" data-route="fast" aria-pressed="false" data-note="跳过 Bundle Adjustment，优先完成快速重建。">
-                      <span class="route-choice-tier">快速预览</span>
-                      <span class="route-choice-name">FAST</span>
-                      <span class="route-choice-steps">7,000<small>步</small></span>
-                    </button>
-                  </th>
-                  <th scope="col">
-                    <button class="route-choice" type="button" data-route="balanced" aria-pressed="true" data-note="在 VGGT 结果上执行 Bundle Adjustment，不做稠密重建。">
-                      <span class="route-choice-tier">均衡重建 · 默认</span>
-                      <span class="route-choice-name">BALANCED</span>
-                      <span class="route-choice-steps">20,000<small>步</small></span>
-                    </button>
-                  </th>
-                  <th scope="col">
-                    <button class="route-choice" type="button" data-route="quality" aria-pressed="false" data-note="COLMAP 全流程，包含稠密重建，适合更大规模素材。">
-                      <span class="route-choice-tier">精细重建</span>
-                      <span class="route-choice-name">QUALITY</span>
-                      <span class="route-choice-steps">20,000<small>步</small></span>
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr data-reveal>
-                  <th scope="row">算法</th>
-                  <td data-route-cell="fast">VGGT</td>
-                  <td data-route-cell="balanced">VGGT + BA</td>
-                  <td data-route-cell="quality">COLMAP SfM · BA · MVS</td>
-                </tr>
-                <tr data-reveal>
-                  <th scope="row">最大输入帧数</th>
-                  <td data-route-cell="fast">80</td>
-                  <td data-route-cell="balanced">80</td>
-                  <td data-route-cell="quality">250</td>
-                </tr>
-                <tr data-reveal>
-                  <th scope="row">稠密重建</th>
-                  <td data-route-cell="fast">不启用</td>
-                  <td data-route-cell="balanced">不启用</td>
-                  <td data-route-cell="quality">COLMAP MVS</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="route-note" data-route-note aria-live="polite">在 VGGT 结果上执行 Bundle Adjustment，不做稠密重建。</p>
-        </div>
-        <p class="route-footnote">步数是场景优化步数，不是重新训练 VGGT。</p>
-        <div class="architecture" data-reveal>
-          <div class="architecture-head">
-            <div>
-              <h3>系统架构</h3>
-              <p>任务由 API 统一调度，计算与文件存储相互独立。</p>
-            </div>
-            <div class="diagram-demo" hidden>
-              <button type="button" class="button button-secondary diagram-demo-button">查看任务流向</button>
-              <span class="diagram-status" role="status"></span>
-            </div>
-          </div>
-          <figure class="architecture-frame">
-            <span class="architecture-scroll-hint" aria-hidden="true">横向滑动查看完整架构</span>
-            <div class="architecture-scroll" tabindex="0" role="group" aria-label="系统架构图，窄屏可横向滚动">
-              <svg class="architecture-diagram" viewBox="0 0 960 352" role="img" aria-labelledby="architecture-title architecture-desc" xmlns="http://www.w3.org/2000/svg">
-                <title id="architecture-title">ReScene 系统架构与任务调度</title>
-                <desc id="architecture-desc">客户端经 HTTPS 调用 API；API 在 PostgreSQL 中保存项目、任务与租约，并签发 OSS 地址。GPU Worker 经 API 领取租约并上报心跳，从 OSS 读取素材并写入结果。</desc>
-                <defs>
-                  <marker id="diagram-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                    <path class="diagram-arrowhead" d="M0 0 8 4 0 8z"/>
-                  </marker>
-                </defs>
-
-                <g class="diagram-boxes">
-                  <rect data-node="client" x="18" y="24" width="204" height="92" rx="10"/>
-                  <rect data-node="api" x="378" y="24" width="204" height="92" rx="10"/>
-                  <rect data-node="postgres" x="738" y="24" width="204" height="92" rx="10"/>
-                  <rect data-node="oss" x="378" y="212" width="204" height="92" rx="10"/>
-                  <rect data-node="gpu" x="738" y="212" width="204" height="92" rx="10"/>
-                </g>
-
-                <g class="diagram-lines" fill="none" stroke-width="1.5" marker-end="url(#diagram-arrow)">
-                  <path data-connects="client api" d="M222 70H378"/>
-                  <path data-connects="api postgres" d="M582 70H738"/>
-                  <path data-connects="api oss" d="M480 116V212"/>
-                  <path data-connects="gpu api" d="M840 212V164H540V116" stroke-dasharray="4 5"/>
-                  <path data-connects="gpu oss" d="M738 258H582"/>
-                  <path data-connects="client oss" d="M120 116V258H378"/>
-                </g>
-                <g class="diagram-flow" fill="none" aria-hidden="true">
-                  <path pathLength="100" d="M222 70H378"/>
-                  <path pathLength="100" d="M582 70H738"/>
-                  <path pathLength="100" d="M480 116V212"/>
-                  <path pathLength="100" d="M840 212V164H540V116"/>
-                  <path pathLength="100" d="M738 258H582"/>
-                  <path pathLength="100" d="M120 116V258H378"/>
-                </g>
-
-                <g class="diagram-edge-labels" aria-hidden="true">
-                  <text data-connects="client api" x="300" y="60">HTTPS · 任务</text>
-                  <text data-connects="api postgres" x="660" y="60">项目 · 任务</text>
-                  <text data-connects="api oss" x="467" y="168" text-anchor="end">签发地址</text>
-                  <text data-connects="gpu api" x="690" y="154">领取租约 · 心跳</text>
-                  <text data-connects="gpu oss" x="660" y="248">读素材 · 写结果</text>
-                  <text data-connects="client oss" x="249" y="248">直传素材</text>
-                </g>
-
-                <g class="diagram-text">
-                  <text class="diagram-title" x="38" y="54">客户端</text>
-                  <text class="diagram-caption" x="38" y="78">Web · 桌面 · Android</text>
-                  <text class="diagram-caption" x="38" y="96">微信小程序</text>
-
-                  <text class="diagram-title" x="398" y="54">API Server</text>
-                  <text class="diagram-caption" x="398" y="78">鉴权 · 项目 · 任务</text>
-                  <text class="diagram-caption" x="398" y="96">签发上传与分享地址</text>
-
-                  <text class="diagram-title" x="758" y="54">PostgreSQL</text>
-                  <text class="diagram-caption" x="758" y="78">项目 · 任务 · 租约</text>
-                  <text class="diagram-caption" x="758" y="96">Worker 状态与心跳</text>
-
-                  <text class="diagram-title" x="398" y="242">Private OSS</text>
-                  <text class="diagram-caption" x="398" y="266">素材 · 结果 · 下载</text>
-                  <text class="diagram-caption" x="398" y="284">仅通过签名地址读取</text>
-
-                  <text class="diagram-title" x="758" y="242">GPU Worker</text>
-                  <text class="diagram-caption" x="758" y="266">VGGT · COLMAP</text>
-                  <text class="diagram-caption" x="758" y="284">3DGS 场景优化</text>
-                </g>
-
-                <g class="diagram-endpoints" aria-hidden="true">
-                  <circle cx="378" cy="70" r="4"/>
-                  <circle cx="738" cy="70" r="4"/>
-                  <circle cx="480" cy="212" r="4"/>
-                  <circle cx="540" cy="116" r="4"/>
-                  <circle cx="582" cy="258" r="4"/>
-                  <circle cx="378" cy="258" r="4"/>
-                </g>
-
-                <g class="diagram-legend" aria-hidden="true">
-                  <line x1="18" y1="330" x2="54" y2="330"/>
-                  <text x="64" y="334">请求与数据</text>
-                  <line x1="168" y1="330" x2="204" y2="330" stroke-dasharray="4 5"/>
-                  <text x="214" y="334">租约与心跳</text>
-                </g>
-              </svg>
-            </div>
+        <div class="span-6 start-7 platform-aside">
+          <figure class="platform-visual" role="img" aria-label="一个项目的产物进入 Web、桌面、Android 与微信小程序">
+            <svg viewBox="0 0 560 220" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
+              <rect x="20" y="70" width="140" height="80" rx="10"/>
+              <path d="M160 110h52m0 0V39h52m-52 71v71h52"/>
+              <rect x="264" y="18" width="124" height="42" rx="8"/>
+              <rect x="264" y="110" width="124" height="42" rx="8"/>
+              <rect x="440" y="18" width="100" height="42" rx="8"/>
+              <rect x="440" y="110" width="100" height="42" rx="8"/>
+              <path d="M292 39h68M292 131h68M468 39h44M468 131h44" stroke-dasharray="3 5"/>
+            </svg>
           </figure>
-          <div class="architecture-nodes" role="group" aria-label="查看架构节点">
-            <button type="button" class="architecture-node interactive-card" data-glow data-architecture-node="client" aria-pressed="false">客户端</button>
-            <button type="button" class="architecture-node interactive-card" data-glow data-architecture-node="api" aria-pressed="false">API Server</button>
-            <button type="button" class="architecture-node interactive-card" data-glow data-architecture-node="postgres" aria-pressed="false">PostgreSQL</button>
-            <button type="button" class="architecture-node interactive-card" data-glow data-architecture-node="oss" aria-pressed="false">私有 OSS</button>
-            <button type="button" class="architecture-node interactive-card" data-glow data-architecture-node="gpu" aria-pressed="false">GPU Worker</button>
-          </div>
-          <p class="architecture-caption" data-architecture-caption aria-live="polite">选择节点查看连接关系与职责。</p>
-          <details class="architecture-details">
-            <summary>查看架构说明</summary>
-            <p>客户端经 HTTPS 提交任务并查询进度；PostgreSQL 保存项目、任务与租约状态。GPU Worker 只通过 API 领取租约并上报心跳，不直接连接数据库。素材与交付文件保存在私有 OSS，读取一律使用 API 签发的限时签名地址，分享可按权限撤销。</p>
-          </details>
-        </div>
-      </div>
-    </section>
-    <section id="capabilities" class="section" tabindex="-1" aria-labelledby="capabilities-title">
-      <div class="container">
-        <div class="section-heading" data-reveal>
-          <h2 id="capabilities-title">项目协作</h2>
-          <p>成员、任务与文件都在同一个工作台中处理。</p>
-        </div>
-        <div class="capabilities-layout" data-reveal>
-          <div class="feature-list">
-            <article><h3>成员权限</h3><p>邀请成员，并设置编辑或只读权限。</p></article>
-            <article><h3>任务记录</h3><p>查看任务阶段、运行日志和失败原因。</p></article>
-            <article><h3>文件管理</h3><p>下载重建文件，管理场景分享链接。</p></article>
-          </div>
-          <figure data-reveal="media">
-            <a class="capabilities-shot" href="/media/admin-console.webp" data-lightbox-trigger aria-label="放大管理控制台截图">
-              <img src="/media/admin-console-928.webp" srcset="/media/admin-console-704.webp 704w, /media/admin-console-928.webp 928w, /media/admin-console-1408.webp 1408w, /media/admin-console.webp 1600w" sizes="(max-width: 640px) calc(100vw - 48px), (max-width: 1024px) calc(100vw - 96px), calc((min(1220px, 100vw - 144px) - clamp(24px, 3.5vw, 48px)) * 0.6)" width="1600" height="1125" loading="lazy" decoding="async" alt="ReScene 工作台中的管理控制台">
-            </a>
-            <figcaption>工作台 · 管理控制台</figcaption>
-          </figure>
-        </div>
-      </div>
-    </section>
-    <section id="delivery" class="section" tabindex="-1" aria-labelledby="delivery-title">
-      <div class="container">
-        <div class="section-heading" data-reveal>
-          <h2 id="delivery-title">平台与发行</h2>
-          <p>安装包与签名以发行页面当前资产为准。</p>
-        </div>
-        <dl class="platform-list">
-          <div class="platform-row"><dt>Web</dt><dd><a class="link link-external" href="https://app.rescene.xyz/">打开在线工作台<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></dd></div>
-          <div class="platform-row"><dt>Windows / Linux / macOS</dt><dd><a class="link link-external" href="https://github.com/FLmhp/ReScene/releases">查看发行包<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></dd></div>
-          <div class="platform-row"><dt>Android</dt><dd><a class="link link-external" href="https://github.com/FLmhp/ReScene/releases">查看 APK 发行状态<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></dd></div>
-          <div class="platform-row"><dt>微信小程序</dt><dd>体验版状态见发行说明</dd></div>
-        </dl>
-        <p class="version-note">源码版本 · <span class="tabular">%RESCENE_VERSION%</span></p>
-        <div class="faq-section" data-reveal="fade">
-          <div class="faq-intro">
-            <h3>常见问题</h3>
-          </div>
           <div class="faq">
-            <details><summary>素材有什么要求？</summary><p>选择一组同一场景的照片或一个视频。图片建议 20–80 张；视角不足可能导致重建失败。</p></details>
-            <details><summary>为什么任务会排队？</summary><p>Worker 可能离线或正在执行其他任务。提交后可在工作台查看队列和任务进度。</p></details>
-            <details><summary>如何邀请其他成员？</summary><p>项目管理者可在成员区签发一次性领取码，受邀者用对应邮箱登录后领取。</p></details>
-            <details><summary>如何下载重建结果？</summary><p>任务完成后打开场景，在交付区域下载 SPZ 或 PLY 文件。</p></details>
+            <details>
+              <summary>素材有什么要求？</summary>
+              <p>图片建议 20–80 张，视频按帧计；分辨率与重叠见帮助。</p>
+            </details>
+            <details>
+              <summary>为什么任务会排队？</summary>
+              <p>Worker 离线或正在执行其他任务时，任务会排队。</p>
+            </details>
+            <details>
+              <summary>如何下载结果？</summary>
+              <p>登录后打开任务详情，在交付区下载。</p>
+            </details>
           </div>
         </div>
-        <div class="boundaries" data-reveal="fade">
-          <div id="privacy" tabindex="-1">
-            <h3>数据与隐私</h3>
-            <p>输入素材与交付文件存储于私有 OSS。分享链接可由项目成员按权限撤销。</p>
-          </div>
-          <div id="terms" tabindex="-1">
-            <h3>模型与许可</h3>
-            <p>项目源码采用 MIT 许可。VGGT-1B 权重受学术非商用许可约束，使用前请确认适用条件。</p>
-            <a class="link link-external" href="https://github.com/FLmhp/ReScene/blob/main/LICENSE">MIT 许可全文<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-  <footer class="site-footer">
-    <div class="footer-inner container">
-      <div class="footer-brand">
-        <a class="brand" href="/">
-          <span class="brand-mark"><img src="/media/rescene-mark.svg" alt="" width="32" height="32"></span>
-          <span class="brand-word">ReScene</span>
-        </a>
-        <p>照片与视频三维重建：上传、任务、Viewer 与交付在同一个项目里完成。</p>
-      </div>
-      <div class="footer-group">
-        <h2 class="footer-title">项目</h2>
-        <a href="https://app.rescene.xyz/">工作台<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <a href="https://github.com/FLmhp/ReScene">GitHub 项目<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-        <a href="https://github.com/FLmhp/ReScene/releases">发行包<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" focusable="false"><path d="M4.5 11.5 11.5 4.5M6 4.5h5.5V10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-      </div>
-      <div class="footer-group">
-        <h2 class="footer-title">信息</h2>
-        <a href="#privacy">数据与隐私</a>
-        <a href="#terms">模型与许可</a>
-        <a href="https://github.com/FLmhp/ReScene/blob/main/LICENSE">MIT 许可</a>
       </div>
     </div>
-    <div class="footer-meta">
-      <div class="container">
+  </section>
+</main>
+
+<footer class="footer closing" id="contact" aria-labelledby="close-title">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-title">把下一处空间，变成可检查的场景。</h2>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="https://app.rescene.xyz/">开始重建<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-5 stack-4">
+          <a class="nav__logo" href="#top" aria-label="ReScene 首页"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><rect x="2" y="2.5" width="20" height="5.5" rx="2.75"/><rect x="2" y="9.25" width="14" height="5.5" rx="2.75"/><rect x="2" y="16" width="8" height="5.5" rx="2.75"/></svg></span>ReScene</a>
+          <p class="footer__lede">照片与视频三维重建。</p>
+        </div>
+        <div class="span-3 start-7 footer__col">
+          <h3>项目</h3>
+          <ul>
+            <li><a href="https://app.rescene.xyz/">工作台</a></li>
+            <li><a href="https://github.com/FLmhp/ReScene">GitHub 项目</a></li>
+            <li><a href="https://github.com/FLmhp/ReScene/releases">发行包</a></li>
+          </ul>
+        </div>
+        <div class="span-3 footer__col">
+          <h3>信息</h3>
+          <ul>
+            <li><a href="#platforms">常见问题</a></li>
+            <li><a href="/flat-roof.LICENSE.txt">素材许可</a></li>
+            <li><a href="https://github.com/FLmhp/ReScene/blob/main/LICENSE">MIT 许可</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer__legal">
         <span>© 2026 ReScene contributors</span>
         <span>源码版本 <span class="tabular">%RESCENE_VERSION%</span></span>
+        <span class="footer__legal-links"><span>Privacy</span> · <span>Terms</span> · <a href="https://github.com/FLmhp/ReScene/blob/main/LICENSE">MIT</a></span>
+        <details class="credits">
+          <summary>场景素材：flat-roof（CC BY 4.0）· 字体：Epilogue、JetBrains Mono（SIL OFL）· 模型：VGGT-1B（CC BY-NC 4.0）</summary>
+          <p>场景 <a href="/flat-roof.LICENSE.txt">flat-roof 素材许可</a> · 字体 <a href="/kit/fonts/OFL-epilogue.txt">Epilogue</a>、<a href="/kit/fonts/OFL-mono.txt">JetBrains Mono</a> · 模型 VGGT-1B（CC BY-NC 4.0）</p>
+        </details>
       </div>
     </div>
-  </footer>
-  <button class="back-to-top" type="button" data-back-to-top hidden aria-label="回到顶部">
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-  </button>
-  <dialog class="lightbox" data-lightbox aria-label="截图预览">
-    <button class="lightbox-close" type="button" data-lightbox-close aria-label="关闭大图">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>
-    </button>
-    <img data-lightbox-image alt="">
-  </dialog>
+  </div>
+</footer>
+
+<script type="module" src="/kit/system.js"></script>
+<script type="module" src="/kit/motion/motion.js"></script>
+<script type="module" src="/src/main.ts"></script>
 </body>
 </html>

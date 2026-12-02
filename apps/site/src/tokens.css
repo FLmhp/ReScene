@@ -1,0 +1,143 @@
+@import "@rescene/design-tokens/web.css";
+
+/* Self-hosted display and mono faces. CJK always falls back to the system font. */
+@font-face {
+  font-family: "Epilogue";
+  src: url("/kit/fonts/epilogue.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/kit/fonts/mono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+}
+
+:root {
+  /* The kit reads --p-*; every value comes from the shared palette. */
+  --p-bg: var(--bg);
+  --p-surface: var(--panel);
+  --p-ink: var(--fg);
+  --p-muted: var(--muted);
+  --p-accent: var(--accent);
+  --p-accent-ink: var(--on-accent);
+  --p-action: var(--accent);
+  --p-action-ink: var(--on-accent);
+  --p-inv-bg: var(--canvas);
+  --p-inv-surface: #111827;
+  --p-inv-ink: #f1f5f9;
+  --p-inv-muted: #94a3b8;
+  --p-inv-accent: #93b4ff;
+  --p-inv-accent-ink: #0b1120;
+  --p-inv-action: #93b4ff;
+  --p-inv-action-ink: #0b1120;
+
+  --font-display: "Epilogue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-text: "Epilogue", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-family: var(--font-text);
+
+  --display-weight: 600;
+  --display-tracking: -0.02em;
+  --display-tracking-xl: -0.025em;
+  --ly-scale: 1;
+
+  /* The site and the product share one radius scale. */
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-btn: 8px;
+}
+
+:root[data-radius="soft"] {
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-btn: 8px;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Drawn inline so the production CSP (img-src 'self') still shows the mark:
+   the kit's data: URL marks would be blocked. */
+.brand-mark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.brand-mark svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+}
+
+/* Shared theme control: the homepage and the demo use the same button. */
+.theme-switch {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.theme-switch[hidden] {
+  display: none;
+}
+
+.theme-switch:hover {
+  border-color: var(--accent);
+  color: var(--fg);
+}
+
+.theme-switch [data-icon] {
+  grid-area: 1 / 1;
+  width: 18px;
+  height: 18px;
+  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+}
+
+.theme-switch [data-icon="sun"] {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.8);
+}
+
+:root[data-site-theme="dark"] .theme-switch [data-icon="sun"] {
+  opacity: 1;
+  transform: none;
+}
+
+:root[data-site-theme="dark"] .theme-switch [data-icon="moon"] {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.8);
+}
+
+@media (pointer: coarse) {
+  .theme-switch {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--fg);
+}
