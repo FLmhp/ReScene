@@ -2633,7 +2633,7 @@ dependencies = [
 
 [[package]]
 name = "rescene-desktop"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "futures-util",
  "reqwest 0.12.28",
