@@ -34,10 +34,11 @@ const element = (type, props) => ({ type, props: props || {} });
 const modules = {
   react,
   'react/jsx-runtime': { jsx: element, jsxs: element, Fragment: 'Fragment' },
-  'react-native': { ActivityIndicator: 'ActivityIndicator', Text: 'Text', View: 'View' },
+  'react-native': { ActivityIndicator: 'ActivityIndicator', Pressable: 'Pressable', Text: 'Text', View: 'View' },
   'react-native-webview': { WebView: 'WebView' },
   '../api': { webBaseUrl: 'https://app.example.com', client: { getManifest: (id) => manifest(id) } },
   '../appearance': { useAppearance: () => ({ theme: { bg: '#fff' }, dark: false }) },
+  '../theme': { spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 } },
   '../ui': { Button: 'Button', ScaledText: 'Text', useTextStyles: () => ({ error: {} }) },
 };
 const source = fs.readFileSync('apps/mobile/src/screens/ViewerScreen.tsx', 'utf8');
@@ -91,7 +92,8 @@ async function tick() { await Promise.resolve(); await Promise.resolve(); }
   view.props.onHttpError({ nativeEvent: { url: 'https://app.example.com/viewer?reconstruction=scene-a', statusCode: 503 } });
   tree = render();
   assert.ok(find(tree, 'Text'), 'main document HTTP error is visible');
-  assert.ok(find(tree, 'Button').props.label === '返回任务');
+  const back = find(tree, 'Pressable');
+  assert.ok(back && back.props.accessibilityRole === 'button' && back.props.accessibilityLabel === '返回任务', 'the error screen keeps its back action');
   const retry = find(find(tree, 'Fragment'), 'Button');
   assert.equal(retry.props.label, '重试 Viewer');
   retry.props.onPress();
