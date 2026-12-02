@@ -260,12 +260,23 @@ a.hero-load:hover {
   }
 }
 .workflow-grid {
+  /* The three steps take the height their screen leaves under the heading, so
+     the section ends on its foot instead of leaving an empty band above the
+     next one. */
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 24px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.workflow-step {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .workflow-step {
@@ -811,6 +822,10 @@ a.hero-load:hover {
 
 /* ---------------------------------------------------------------- collaboration */
 .collaboration-grid {
+  /* The screen's left column ends at the section's foot: the .wrap is the flex
+     column, so the split takes the height it has under the heading. */
+  flex: 1 1 auto;
+  min-height: 0;
   align-items: stretch;
   row-gap: 24px;
 }
