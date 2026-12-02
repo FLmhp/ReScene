@@ -12,6 +12,17 @@ button:focus-visible,
 input:focus-visible,
 a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
+@media (scripting: none) {
+  .startup-noscript {
+    display: grid;
+    min-height: 100dvh;
+    place-items: center;
+    padding: 1rem;
+    text-align: center;
+  }
+  .startup-noscript + .startup-splash { display: none; }
+}
+
 .shared-scene {
   display: flex;
   flex-direction: column;

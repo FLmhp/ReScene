@@ -32,6 +32,7 @@ import { SettingsView, type SettingsCategory } from "./SettingsView";
 import type { AppearanceSelection } from "./ThemeControl";
 import { AssetPreview } from "./AssetPreview";
 import { ProjectCard } from "./ProjectCard";
+import { StartupSplash } from "./StartupSplash";
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
 export type WorkbenchViewerProps = { src: string; artifactKind?: string; reconstructionId?: string; sha256?: string; size?: number; keyboardControls?: boolean; onStatus?: (status: "loading" | "ready" | "error", detail?: string) => void; onRetry?: () => void };
@@ -400,13 +401,25 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   }, [pane, view, detail?.id, detail?.effective_role, selectedAssets.length > 0]);
 
   useEffect(() => {
-    const saved = tokenStore.get(TOKEN_KEY);
-    if (saved) {
-      client.setToken(saved);
-      setToken(saved);
+    let savedToken: string | null;
+    let savedProject: string | null;
+    let savedJob: string | null;
+    try {
+      // Read the whole snapshot before applying any of it so a denied read cannot leave a partial session.
+      savedToken = tokenStore.get(TOKEN_KEY);
+      savedProject = tokenStore.get(PROJECT_KEY);
+      savedJob = tokenStore.get(JOB_KEY);
+    } catch {
+      setMessage("无法读取本地会话，请允许本地存储后重新加载。");
+      setSessionReady(true);
+      return;
     }
-    setSelected(tokenStore.get(PROJECT_KEY) ?? "");
-    setSelectedJob(tokenStore.get(JOB_KEY) ?? "");
+    if (savedToken) {
+      client.setToken(savedToken);
+      setToken(savedToken);
+    }
+    setSelected(savedProject ?? "");
+    setSelectedJob(savedJob ?? "");
     setSessionReady(true);
   }, [client, tokenStore]);
   const adoptVerifiedUser = useCallback((user: User, credential: string) => {
@@ -1299,7 +1312,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const derivedUnread = notifications.filter((item) => item.read_at === null).length;
   const unread = unreadCount ?? derivedUnread;
 
-  if (!sessionReady) return <main className="login-shell solo"><section className="login-card"><div className="mark"><BrandMark size={30} /></div><p className="eyebrow">RESCENE</p><h1>正在恢复会话…</h1></section></main>;
+  if (!sessionReady) return platform === "web" ? <StartupSplash /> : null;
 
   if (!token) {
     const feedback = message ? <p className="error" role="alert">{message}</p> : null;

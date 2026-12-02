@@ -148,6 +148,50 @@ afterEach(() => {
 });
 
 describe("session gate", () => {
+  it("does not apply a partial session or touch storage when a restore read is denied", async () => {
+    stubFetch(routeTable());
+    const data = new Map([
+      ["rescene-token", "token-1"],
+      ["rescene-project", "p1"],
+      ["rescene-job", "j1"],
+    ]);
+    const set = vi.fn();
+    const remove = vi.fn();
+    const get = vi.fn((key: string) => {
+      if (key === "rescene-job") throw new Error("storage denied");
+      return data.get(key) ?? null;
+    });
+    const store = { data, get, set, remove };
+    const client = new ResceneClient("https://api.example");
+
+    renderWorkbench(client, store);
+
+    expect(await screen.findByRole("heading", { name: "登录" })).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toBe("无法读取本地会话，请允许本地存储后重新加载。");
+    expect(get.mock.calls.map(([key]) => key)).toEqual(["rescene-token", "rescene-project", "rescene-job"]);
+    expect(client.getToken()).toBeNull();
+    expect(set).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("lifts the startup gate without waiting for /auth/me", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example", "token-1");
+    const pendingMe = Promise.withResolvers<User>();
+    const getMe = vi.spyOn(client, "getMe").mockReturnValue(pendingMe.promise);
+
+    renderWorkbench(client);
+    await waitFor(() => expect(getMe).toHaveBeenCalled());
+
+    expect(screen.queryByText("正在启动 ReScene…")).toBeNull();
+    expect(screen.getByRole("button", { name: "项目列表" })).toBeTruthy();
+
+    await act(async () => {
+      pendingMe.resolve({ id: "u1", email: "ops@example.com", is_admin: false } as User);
+      await pendingMe.promise;
+    });
+  });
+
   it("keeps off-page selections and sends both pages' asset IDs", async () => {
     const second = { ...asset, id: "a2", filename: "second.jpg" };
     const job = { id: "new-job", project_id: "p1", profile: "balanced", status: "QUEUED", progress: 0, attempt: 0,
