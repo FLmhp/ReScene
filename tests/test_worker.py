@@ -970,3 +970,52 @@ def test_log_shipper_tails_incrementally(tmp_path):
     flusher.start()
     flusher.stop()
     assert flushed == ["final words"]
+
+
+@pytest.mark.parametrize(
+    ("marker", "expected_code", "expected_message"),
+    [
+        ("Input media cannot be reconstructed: 2 selected frame(s)", "INVALID_INPUT", None),
+        (None, "ENGINE_FAILED", "Engine failed"),
+    ],
+)
+def test_engine_failure_uses_the_invalid_input_marker(tmp_path, monkeypatch, marker, expected_code, expected_message):
+    monkeypatch.setattr("rescene_worker.main.oss2.Bucket", Mock())
+    monkeypatch.setattr(
+        "rescene_worker.main.download_inputs",
+        Mock(side_effect=lambda _bucket, _assets, input_dir, _events: input_dir / "input.jpg"),
+    )
+    process = Mock(returncode=1, pid=4321)
+    monkeypatch.setattr("rescene_worker.main.subprocess.Popen", Mock(return_value=process))
+
+    def engine(_api, _endpoint, _job, _process, output_dir, _bucket, _events):
+        if marker is not None:
+            (output_dir / "input-error.json").write_text(
+                json.dumps({"error_code": "INVALID_INPUT", "message": marker}, ensure_ascii=False),
+                encoding="utf-8",
+            )
+
+    monkeypatch.setattr("rescene_worker.main.monitor_job", engine)
+    api = Mock()
+    job = {
+        "job_id": "degenerate",
+        "profile": "fast",
+        "attempt": 1,
+        "assets": [],
+        "output_prefix": "projects/p/jobs/degenerate/attempts/1/",
+        "oss": {"endpoint": "oss.example", "bucket": "fixture"},
+    }
+
+    execute_attempt(
+        api,
+        "/v1/worker/jobs/degenerate",
+        job,
+        tmp_path / "degenerate" / "attempt-1",
+        (Event(), Event()),
+        lock_fd=7,
+    )
+
+    failures = [call for call in api.post.call_args_list if call.args[0].endswith("/fail")]
+    assert failures[-1].args[1]["error_code"] == expected_code
+    assert failures[-1].args[1]["retryable"] is False
+    assert failures[-1].args[1]["error_message"] == (marker if expected_message is None else expected_message)

@@ -26,7 +26,7 @@ import oss2
 from oss2.credentials import Credentials, CredentialsProvider
 from PIL import Image
 
-from rescene.job import worker_fast_geometry_backend
+from rescene.job import read_input_error, worker_fast_geometry_backend
 from rescene.metrics import final_ply_path
 from rescene.preprocess import (
     IMAGE_SUFFIXES,
@@ -637,6 +637,13 @@ def execute_attempt(
             if stage_log.stat().st_size:
                 bucket.put_object_from_file(f"{job['output_prefix']}logs/{stage_log.name}", str(stage_log))
     if process.returncode != 0:
+        invalid = read_input_error(output_dir)
+        if invalid:
+            api.post(
+                f"{endpoint}/fail",
+                {"error_code": "INVALID_INPUT", "error_message": invalid, "retryable": False},
+            )
+            return
         tail = log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
         api.post(
             f"{endpoint}/fail",
