@@ -18,7 +18,7 @@ const ratio = (a, b) => {
 };
 
 test("generated palettes preserve contrast and endpoints", () => {
-  for (const color of ["#9E3150", "#B3483D", "#915A35", "#28536B", "#000000", "#FFFFFF", "#FFFF00", "#0000FF", "#808080"]) {
+  for (const color of ["#9E3150", "#B3483D", "#915A35", "#28536B", "#1D4ED8", "#047857", "#B45309", "#B91C1C", "#000000", "#FFFFFF", "#FFFF00", "#0000FF", "#808080"]) {
     for (const dark of [false, true]) {
       const palette = tokens.deriveMonochromePalette(color, dark);
       const backgrounds = ["bg", "bgDeep", "bgSoft", "panel", "panelAlt", "surface", "surfaceStrong"];
@@ -31,9 +31,9 @@ test("generated palettes preserve contrast and endpoints", () => {
   const palette = tokens.deriveMonochromePalette("#28536B", false);
   assert.equal(palette.bgSoft, "#FBFCFC");
   assert.equal(palette.bgDeep, "#DFE5E9");
-  assert.equal(tokens.resolvePalette("jade", false).bg, "#F1F5F4");
-  assert.equal(tokens.resolvePalette("ultramarine", true).accent, "#AEC0FF");
-  assert.equal(tokens.resolvePalette("ink", false).fg, "#22262D");
+  assert.equal(tokens.resolvePalette("jade", false).bg, "#F8FAFC");
+  assert.equal(tokens.resolvePalette("ultramarine", true).accent, "#93B4FF");
+  assert.equal(tokens.resolvePalette("ink", false).fg, "#0F172A");
 });
 
 test("defaults are system plus ultramarine and every colourway name is four characters", () => {
@@ -50,7 +50,7 @@ test("defaults are system plus ultramarine and every colourway name is four char
   assert.equal(new Set(samples).size, samples.length, "each colourway previews a distinct primary");
   assert.equal(tokens.colorwayPrimary("custom", "#aa405c"), "#AA405C");
   assert.equal(tokens.colorwayPrimary("custom", "bad"), tokens.DEFAULT_PRIMARY);
-  assert.equal(tokens.colorwayPrimary("jade"), "#00665D");
+  assert.equal(tokens.colorwayPrimary("jade"), "#047857");
 });
 
 test("display storage values are independently normalized", () => {
@@ -58,7 +58,7 @@ test("display storage values are independently normalized", () => {
   assert.equal(tokens.normalizePrimary(" aa405c "), "#AA405C");
   assert.equal(tokens.displayPreferences("invalid", "ultramarine").colorway, "ultramarine");
   const display = tokens.displayPreferences({ colorway: "custom", primary: "bad", fontSize: "large", surface: "solid" });
-  assert.equal(display.primary, "#28536B");
+  assert.equal(display.primary, "#1D4ED8");
   assert.equal(display.colorway, "custom");
   assert.equal(display.fontSize, "large");
   assert.equal(display.surface, "solid");
