@@ -61,10 +61,20 @@ export function ThemeControl({ preference, display, onChange }: ThemeControlProp
         ))}
       </div>
     </fieldset>
-    {display.colorway === "custom" && <div style={{ display: "grid", gap: 8 }}>
+    <div className="appearance-preview" aria-hidden="true">
+      <div className="appearance-preview-card">
+        <strong>场景标题</strong>
+        <span>示例面板与操作层级</span>
+        <div className="appearance-preview-actions">
+          <span className="appearance-preview-primary">主操作</span>
+          <span className="appearance-preview-secondary">次操作</span>
+        </div>
+      </div>
+    </div>
+    {display.colorway === "custom" && <div className="appearance-custom">
       <label>自定义主色
-        <input aria-label="自定义主色" aria-invalid={invalidPrimary} aria-describedby={invalidPrimary ? "appearance-primary-error" : undefined}
-          value={primaryInput} onChange={(event) => { setPrimaryInput(event.target.value); setInvalidPrimary(false); }} placeholder="#28536B" />
+        <input className="appearance-primary" aria-label="自定义主色" aria-invalid={invalidPrimary} aria-describedby={invalidPrimary ? "appearance-primary-error" : undefined}
+          value={primaryInput} onChange={(event) => { setPrimaryInput(event.target.value); setInvalidPrimary(false); }} placeholder="#1D4ED8" />
       </label>
       <button type="button" onClick={() => {
         const primary = normalizePrimary(primaryInput);

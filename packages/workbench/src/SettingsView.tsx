@@ -158,7 +158,7 @@ export function SettingsView({
             <header className="settings-header">
               <div className="settings-header-text">
                 <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
-                {scope && <p className="settings-scope">{scope}</p>}
+                {scope && <p className="settings-scope"><span className="scope-chip">{scope}</span></p>}
               </div>
               {onReturnToProject && (
                 <button type="button" className="settings-return-project" onClick={onReturnToProject}>返回项目</button>
@@ -167,14 +167,14 @@ export function SettingsView({
 
             {category === "account" ? (
               accountPage === "password" ? (
-                <form className="settings-password" onSubmit={onChangePassword}>
+                <form className="settings-password settings-section" onSubmit={onChangePassword}>
                   <label>当前密码<input name="current" type="password" required autoComplete="current-password" /></label>
                   <label>新密码（至少 12 位）<input name="new" type="password" required minLength={12} autoComplete="new-password" /></label>
                   <label>确认新密码<input name="confirm" type="password" required minLength={12} autoComplete="new-password" /></label>
                   <button type="submit">更新密码</button>
                 </form>
               ) : (
-                <div className="settings-account">
+                <div className="settings-account settings-section">
                   {user ? (
                     <>
                       <AccountProfile key={user.id} client={client} user={user} onUpdate={onUserUpdate} onMessage={onMessage} />
@@ -189,11 +189,11 @@ export function SettingsView({
                 </div>
               )
             ) : category === "notifications" ? (
-              user ? <NotificationPreferencesPanel key={user.id} client={client} user={user} /> : <p className="muted">正在加载账户信息…</p>
+              user ? <div className="settings-section"><NotificationPreferencesPanel key={user.id} client={client} user={user} /></div> : <p className="muted">正在加载账户信息…</p>
             ) : category === "appearance" ? (
-              <div className="settings-appearance"><ThemeControl {...appearance} onChange={onAppearanceChange} /></div>
+              <div className="settings-appearance settings-section"><ThemeControl {...appearance} onChange={onAppearanceChange} /></div>
             ) : selectedLegal ? (
-              <div className="legal">
+              <div className="legal settings-section">
                 <div className="legal-tabs" role="group" aria-label="协议与许可">
                   {legalDocuments.map((entry) => (
                     <button

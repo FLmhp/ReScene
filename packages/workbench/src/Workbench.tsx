@@ -7,6 +7,7 @@ import type {
   Artifact,
   Asset,
   AuditEntry,
+  EffectiveRole,
   Job,
   JobLog,
   JobStage,
@@ -149,6 +150,12 @@ const SHARE_PRESETS: { value: SharePreset; label: string; ms: number | null }[] 
   { value: "7d", label: "7 天", ms: 604_800_000 },
   { value: "30d", label: "30 天", ms: 2_592_000_000 },
 ];
+const ROLE_LABELS: Record<EffectiveRole, string> = {
+  owner: "所有者",
+  admin: "管理员",
+  member: "成员",
+  viewer: "只读",
+};
 
 export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
   const [token, setToken] = useState(client.getToken() ?? "");
@@ -1311,7 +1318,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     const emailField = <label>邮箱<input name="email" type="email" required autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} /></label>;
     const passwordToggle = <label className="password-toggle"><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />显示密码</label>;
     return (
-      <main className="login-shell solo">
+      <main className="login-shell">
         <section className="login-card">
           <div className="login-head">
             <div className="brand login-brand"><span className="mark"><BrandMark size={28} /></span><strong>ReScene</strong></div>
@@ -1363,6 +1370,9 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
               <button type="button" className="text-action auth-switch" onClick={() => switchAuthMode("login")}>返回登录</button>
             </>}
         </section>
+        <div className="login-visual" aria-hidden="true">
+          <span className="mark"><BrandMark size={48} /></span>
+        </div>
       </main>
     );
   }
@@ -1370,7 +1380,11 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   return (
     <main ref={shellRef} className={`shell${navOpen ? " nav-open" : ""}`} data-keyboard={keyboardOpen ? "open" : "closed"}>
       <header ref={mobileBarRef} className="mobile-bar" inert={narrow && navOpen}>
-        <button ref={navToggleRef} className="nav-toggle" type="button" aria-label="打开导航" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>☰</button>
+        <button ref={navToggleRef} className="nav-toggle" type="button" aria-label="打开导航" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
+            <path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+          </svg>
+        </button>
         <span className="mark"><BrandMark size={18} /></span>
         <strong>ReScene</strong>
         {unread > 0 && <span className="badge">{unread}</span>}
@@ -1386,6 +1400,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           <button type="button" aria-current={rootPage === "notifications" ? "page" : undefined} onClick={() => { goRoot("notifications"); }}>通知{unread > 0 ? `（${unread}）` : ""}</button>
           <button type="button" aria-current={rootPage === "settings" ? "page" : undefined} onClick={() => { goRoot("settings"); }}>设置</button>
         </nav>
+        {me && (
+          <div className="aside-account">
+            <div>
+              <strong title={me.email}>{me.username || "账户"}</strong>
+              <span>已登录</span>
+            </div>
+            <button type="button" className="signout" onClick={() => runAction(signOut)}>退出</button>
+          </div>
+        )}
       </aside>
       <section className="workspace" inert={narrow && navOpen}>
         {view === "admin" ? (
@@ -1427,6 +1450,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       const levelLabel = item.kind === "announcement" && item.announcement_level ? ANNOUNCEMENT_LEVEL_LABELS[item.announcement_level] : null;
                       return (
                         <li key={item.id} className={item.read_at === null ? "unread" : undefined}>
+                          <span className="notify-dot" aria-hidden="true" />
                           <button type="button" onClick={() => {
                             setNotifyItem(item);
                             if (!item.read_at) void markNotifications([item.id]);
@@ -1486,8 +1510,14 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 <div className="empty" role="alert"><h2>无法加载项目</h2><p>{libraryError}</p><button type="button" onClick={() => void refresh()}>重试</button></div>
               ) : (
                 <section className="project-library">
-                  <header><h1 tabIndex={-1}>项目列表</h1><div className="library-actions"><button type="button" className="text-action" onClick={() => setPage("claim-invite")}>领取邀请</button><button type="button" onClick={() => setPage("new-project")}>新建项目</button></div></header>
-                  <label>搜索项目<input value={search} onChange={(event) => { setSearch(event.target.value); setLibraryPage(0); }} /></label>
+                  <header className="library-toolbar">
+                    <div className="library-heading">
+                      <h1 tabIndex={-1}>项目列表</h1>
+                      <span className="library-count">{projects.length} 个项目</span>
+                    </div>
+                    <label className="library-search">搜索项目<input value={search} onChange={(event) => { setSearch(event.target.value); setLibraryPage(0); }} /></label>
+                    <div className="library-actions"><button type="button" className="text-action" onClick={() => setPage("claim-invite")}>领取邀请</button><button type="button" className="primary" onClick={() => setPage("new-project")}>新建项目</button></div>
+                  </header>
                   {projects.length === 0 ? <div className="empty"><p>还没有项目。使用「新建项目」开始。</p></div> : library.count === 0 ? <div className="empty"><p>没有匹配的项目。</p><button type="button" onClick={() => setSearch("")}>清除筛选</button></div> : null}
                   <div className="project-gallery">
                     {library.items.map((project) => <ProjectCard key={project.id} client={client} project={project} summary={project} onOpen={() => selectProject(project.id)} />)}
@@ -1503,7 +1533,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
               <>
                 {!page && <header className="project-header">
                   <button className="back-link" type="button" onClick={() => selectProject("")}>← 项目列表</button>
-                  <h1 ref={projectHeadingRef} tabIndex={-1}>{detail.name}</h1>
+                  <div className="project-heading">
+                    <h1 ref={projectHeadingRef} tabIndex={-1}>{detail.name}</h1>
+                    <span className="role-chip" data-role={detail.effective_role}>{ROLE_LABELS[detail.effective_role]}</span>
+                  </div>
                   <nav aria-label="项目操作">
                     <button type="button" onClick={() => void refresh()} disabled={detailLoading}>刷新</button>
                     <button type="button" onClick={() => setPage("project-management")}>项目管理</button>
@@ -1579,11 +1612,18 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 )}
                 {!canWrite && <p>只读访问：您可以查看素材、任务和结果。</p>}
                 {!page && <nav className="workspace-panes" aria-label="项目工作区">
-                  {PANES.map((item) => <button type="button" key={item.key} aria-pressed={pane === item.key} onClick={() => setPane(item.key)}>{item.label}</button>)}
+                  {PANES.map((item) => {
+                    const count = item.key === "materials"
+                      ? detail.assets.length
+                      : item.key === "tasks"
+                        ? detail.jobs.length
+                        : detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id).length;
+                    return <button type="button" key={item.key} aria-pressed={pane === item.key} onClick={() => setPane(item.key)}>{item.label}<span className="pane-count" aria-hidden="true">{count}</span></button>;
+                  })}
                 </nav>}
                 {pageRequest && <p role="status">正在加载第 {pageRequest.stack.length} 页…</p>}
                 {failedPage && <p role="alert">无法加载第 {failedPage.stack.length} 页 <button type="button" onClick={() => requestPage(failedPage)}>重试翻页</button></p>}
-                {page !== "project-management" && <div ref={workspaceGridRef} className={`grid workspace-grid pane-${pane}`} aria-busy={detailLoading}>
+                {page !== "project-management" && <div ref={workspaceGridRef} className={`workspace-grid pane-${pane}`} aria-busy={detailLoading}>
                   {pane === "materials" && <>
                   {page !== "configure" && <section className="panel upload-panel">
                     <div className="panel-title"><h2 ref={assetHeadingRef} tabIndex={-1}>素材</h2></div>
@@ -1611,12 +1651,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     {detail.assets.length === 0 ? <p className="muted">暂无素材</p> : null}
                     <div className="assets">
                       {detail.assets.map((assetRow) => (
-                        <div className="asset-row" key={assetRow.id}>
+                        <div className="asset-row" key={assetRow.id} data-status={assetRow.status}>
                           <AssetPreview client={client} id={assetRow.id} filename={assetRow.filename} ready={assetRow.status === "READY"} />
                           <label>
                             <input type="checkbox" disabled={!canWrite || assetRow.status !== "READY"} checked={selectedAssets.some((item) => item.id === assetRow.id)} onChange={() => chooseAssets([assetRow])} />
-                            <span title={assetRow.filename}>{assetRow.filename}</span>
-                            <small>{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
+                            <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
+                            <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
                           </label>
                           {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
                         </div>
@@ -1624,7 +1664,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     </div>
                     <PageControls label="素材" page={assetPages.length} next={detail.nextAssetCursor} busy={detailLoading} onChange={(cursor) => changePage("assets", cursor)} />
                   </section>}
-                  {canWrite && page !== "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个</span><button type="button" disabled={uploading} onClick={() => { setMaterialError(""); setPage("configure"); }}>配置重建</button></section>}
+                  {canWrite && page !== "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个 · {(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span><button type="button" disabled={uploading} onClick={() => { setMaterialError(""); setPage("configure"); }}>配置重建</button></section>}
                   {page === "configure" && <section className="panel route-panel">
                     <button type="button" onClick={() => setPage("")}>返回素材</button><h1 tabIndex={-1}>配置重建</h1>
                     <div className="panel-title"><h2>重建路线</h2><span>已选 {selectedAssets.length} 个 · {(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span></div>
@@ -1643,13 +1683,19 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     <p className="muted route-note">{online === true ? "计算节点在线" : online === false ? "计算节点离线，提交后排队" : "计算节点状态未知"}</p>
                     {materialError && <p className="error" role="alert">{materialError}</p>}
                   </section>}
-                  {page === "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个</span><button type="button" disabled={creating || uploading || !canWrite} onClick={() => { setMaterialError(""); void createJob().catch((error: unknown) => { if (error instanceof ResceneApiError && error.status === 401) expire(); else setMaterialError(explainError(error, "操作失败")); }); }}>{creating ? "正在创建…" : "开始重建"}</button></section>}
+                  {page === "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个 · {(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span><button type="button" disabled={creating || uploading || !canWrite} onClick={() => { setMaterialError(""); void createJob().catch((error: unknown) => { if (error instanceof ResceneApiError && error.status === 401) expire(); else setMaterialError(explainError(error, "操作失败")); }); }}>{creating ? "正在创建…" : "开始重建"}</button></section>}
                   </>}
                   {pane !== "materials" && <section className="panel status-panel">
                     {!page && <>
                       <div className="panel-title"><h2 ref={jobHeadingRef} tabIndex={-1}>{pane === "results" ? "结果" : "任务"}</h2></div>
                       {pane === "results" && <p>结果按任务页显示</p>}
-                      {(pane === "results" ? detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id) : detail.jobs).map((job) => <button type="button" key={job.id} onClick={() => { selectJob(job.id); setResultOrigin(pane === "results" ? "results" : "job"); setPage(pane === "results" ? "result" : "job"); }}>{RECONSTRUCTION_PROFILES[job.profile].title} · {JOB_STATUS_LABELS[job.status]} · {new Date(job.created_at).toLocaleString()}</button>)}
+                      {(pane === "results" ? detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id) : detail.jobs).map((job) => <button type="button" className="job-row" key={job.id} onClick={() => { selectJob(job.id); setResultOrigin(pane === "results" ? "results" : "job"); setPage(pane === "results" ? "result" : "job"); }}>
+                        <span className="status-chip" data-status={job.status}>{JOB_STATUS_LABELS[job.status]}</span>
+                        <span className="job-route">{RECONSTRUCTION_PROFILES[job.profile].title}</span>
+                        <span className="job-time">{new Date(job.created_at).toLocaleString()}</span>
+                        <span className="job-progress" aria-hidden="true">{Math.round(job.progress * 100)}%</span>
+                        {pane === "results" && <span className="job-link" aria-hidden="true">查看结果</span>}
+                      </button>)}
                       {pane === "results" && !detail.jobs.some((job) => job.status === "SUCCEEDED" && job.reconstruction_id) && <p>本页暂无重建结果 <button type="button" onClick={() => setPane("tasks")}>查看任务</button></p>}
                       {pane === "tasks" && detail.jobs.length === 0 && <p>还没有任务。</p>}
                       <PageControls label="任务" page={jobPages.length} next={detail.nextJobCursor} busy={detailLoading} onChange={(cursor) => changePage("jobs", cursor)} />
@@ -1657,7 +1703,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     {page && latest ? (
                       <>
                         <header className="page-header"><button type="button" onClick={backFromPage}>{pageBackLabel}</button><h1 tabIndex={-1}>{page === "job" ? "任务详情" : page === "job-logs" ? "运行日志" : page === "result" ? "成果详情" : page === "downloads" ? "下载与校验" : "分享管理"}</h1></header>
-                        {page === "job" && <div className="task-detail">
+                        {page === "job" && <div className="job-summary">
                         <div className="job-head"><strong className="job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</strong><small>{stageLabel(latest.current_stage)}</small></div>
                         <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>
                         <p>{Math.round(latest.progress * 100)}% · {RECONSTRUCTION_PROFILES[latest.profile].title}{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
@@ -1673,11 +1719,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                             </ol>
                           </details>
                         )}
-                        <button type="button" onClick={() => setPage("job-logs")}>查看运行日志</button>
-                        {canWrite && ACTIVE[latest.status] && <button className="task-action" disabled={latest.cancel_requested} onClick={() => runAction(async () => { setLiveJob(await client.cancelJob(latest.id)); await refresh(); })}>取消任务</button>}
-                        {canWrite && latest.error_code === "INVALID_INPUT" && <button className="task-action" onClick={() => setPane("materials")}>更换素材</button>}
-                        {canWrite && canRetryJob(latest) && <button className="task-action" onClick={() => runAction(async () => { setLiveJob(await client.retryJob(latest.id)); await refresh(); })}>重试任务</button>}
-                        {reconstructionId && <button className="task-action" onClick={() => { setResultOrigin("job"); setPage("result"); }}>查看结果</button>}
+                        <div className="job-actions">
+                          <button type="button" className="text-action" onClick={() => setPage("job-logs")}>查看运行日志</button>
+                          {canWrite && ACTIVE[latest.status] && <button className="task-action danger" disabled={latest.cancel_requested} onClick={() => runAction(async () => { setLiveJob(await client.cancelJob(latest.id)); await refresh(); })}>取消任务</button>}
+                          {canWrite && latest.error_code === "INVALID_INPUT" && <button className="task-action" onClick={() => setPane("materials")}>更换素材</button>}
+                          {canWrite && canRetryJob(latest) && <button className="task-action" onClick={() => runAction(async () => { setLiveJob(await client.retryJob(latest.id)); await refresh(); })}>重试任务</button>}
+                          {reconstructionId && <button className="primary" onClick={() => { setResultOrigin("job"); setPage("result"); }}>查看结果</button>}
+                        </div>
                         </div>}
                         {page === "job-logs" && <>
                           <label>级别<select value={logLevel} onChange={(event) => setLogLevel(event.target.value as LogLevel)}><option value="">全部</option><option value="debug">调试</option><option value="info">信息</option><option value="warning">警告</option><option value="error">错误</option></select></label>

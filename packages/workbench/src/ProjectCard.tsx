@@ -31,12 +31,20 @@ export function ProjectCard({ client, project, summary, onOpen }: {
   const detail = summary ?? fetched;
   const cover = detail?.cover;
   const job = detail?.latest_job;
-  return <article className={`project-card${cover ? " has-cover" : ""}`} ref={host}>
-    {cover ? <div className="project-cover"><AssetPreview client={client} id={cover.id} filename={cover.filename} ready /></div> : null}
+  return <article className="project-card" ref={host} data-status={job?.status}>
+    <div className="project-cover">
+      {cover
+        ? <AssetPreview client={client} id={cover.id} filename={cover.filename} ready />
+        : <span className="project-cover-fallback" aria-hidden="true">{project.name.slice(0, 1)}</span>}
+    </div>
     <div className="project-card-body">
       <h2><button type="button" onClick={onOpen}>{project.name}</button></h2>
-      <p>{ROLE_LABELS[project.effective_role]} · {detail ? `${detail.asset_count} 个素材 · ${detail.job_count} 个任务` : "查看素材"}</p>
-      {job ? <p className="project-last-job">{RECONSTRUCTION_PROFILES[job.profile].title} · {JOB_STATUS_LABELS[job.status]}</p> : null}
+      <p className="project-card-meta">
+        <span className="role-chip" data-role={project.effective_role}>{ROLE_LABELS[project.effective_role]}</span>
+        <span>{detail ? `${detail.asset_count} 个素材 · ${detail.job_count} 个任务` : "查看素材"}</span>
+      </p>
+      {job ? <p className="project-last-job"><span className="status-chip" data-status={job.status}>{JOB_STATUS_LABELS[job.status]}</span><span>{RECONSTRUCTION_PROFILES[job.profile].title}</span></p> : null}
     </div>
+    <span className="project-chevron" aria-hidden="true">›</span>
   </article>;
 }

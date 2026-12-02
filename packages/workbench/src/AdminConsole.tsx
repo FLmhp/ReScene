@@ -495,7 +495,7 @@ function UsersTab({ client, onMessage, self }: AdminConsoleProps & { self: User 
           搜索用户名或邮箱
           <input
             value={queryInput}
-            placeholder="user@example.com"
+            placeholder="搜索用户名或邮箱"
             onChange={(event) => {
               setQueryInput(event.target.value);
               setPage(0);
@@ -541,6 +541,7 @@ function UsersTab({ client, onMessage, self }: AdminConsoleProps & { self: User 
         </p>
       ) : null}
       <div className="user-list">
+        <div className="admin-list-head" aria-hidden="true"><span>账号</span><span>操作</span></div>
         {directory?.items.map((user) => {
           const disabled = stale || !canActOn(user);
           return (
@@ -820,6 +821,7 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
         </p>
       ) : null}
       <div className="user-list">
+        <div className="admin-list-head" aria-hidden="true"><span>公告</span><span>操作</span></div>
         {items.map((item) => (
           <div className="user-row announcement-row" key={item.id}>
             <div>
@@ -1067,6 +1069,7 @@ function LogsTab({ client, onMessage }: AdminConsoleProps) {
           ) : null}
           {pageData && pageData.items.length > 0 ? (
             <>
+              <div className="admin-list-head" aria-hidden="true"><span>时间 · 操作者 · 动作</span><span>详情</span></div>
               <ol className="log-list audit-list">
                 {pageData.items.map((entry) => (
                   <li key={entry.id} className={expandedId === entry.id ? "expanded" : undefined}>
