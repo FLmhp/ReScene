@@ -73,6 +73,8 @@ The step counts are per-scene Gaussian optimization steps, not retraining of VGG
 | Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 15; the 0.7.2 build was installed and verified on BKY-W10, the 0.7.5 build is not yet installed; not distributed through an app store |
 | WeChat mini program | Trial version available in WeChat |
 
+The Web workbench, Tauri desktop app, Android app, and WeChat mini program can show a single RS logo scan while starting. The screen gives way as soon as the app is ready and stays static with reduced motion. The separate website, standalone Viewer and share pages, and plain CLI do not use this opening animation.
+
 Project collaboration is by invitation: the inviter issues a one-time claim code bound to an invited email address and forwards the code to that person by hand. ReScene does not send invitation emails.
 
 On this branch, **Settings** separates account and security, notification preferences, device appearance, and legal texts. Existing accounts can keep signing in by email without choosing a username. A saved username also works with password sign-in; email-code flows still use an email address. Account changes and subscriptions apply across devices. Appearance is saved only on the device and applies after session verification; signed-out workbenches follow the system with the default ultramarine colorway.
@@ -126,6 +128,17 @@ pnpm --filter @rescene/site dev # static site at http://127.0.0.1:4320
 ```
 
 Real uploads need OSS/RAM configuration, and a real reconstruction needs a CUDA GPU Worker with model weights; queued tasks wait while the worker is offline. Development defaults are for local loopback only. Native desktop, Android, mini program and release commands are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+### Interactive terminal
+
+```bash
+python -m pip install -e ".[tui]"
+rescene-tui
+```
+
+Type `/` or press `Tab` to see available commands. `↑`/`↓` select a completion or browse history when the menu is closed. `Enter` accepts a completion without running it; press `Enter` again to run the command. `PgUp`/`PgDn` scroll output, and `Ctrl+End` returns to the latest output. `Esc` closes the menu or cancels the current command. Use `Ctrl+Q` or `/quit` to exit when idle.
+
+Use `rescene` as before for scripts, redirected output, and automation. Cancelling a command leaves existing outputs in place.
 
 ## Docs & license
 
