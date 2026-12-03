@@ -1,7 +1,7 @@
-import { COLORWAY_OPTIONS, COLORWAY_STORAGE_KEY, DEFAULT_COLORWAY, DISPLAY_STORAGE_KEY, FONT_SIZE_SCALES, colorwayPrimary, displayPreferences, normalizePrimary, paletteCssVariables, resolvePalette, THEME_OPTIONS, THEME_STORAGE_KEY, themePreference, type DisplayPreferences, type Palette, type ThemePreference } from "@rescene/design-tokens";
-import { Button, Input, Picker, Text, View } from "@tarojs/components";
+import { APPEARANCE_SECTIONS, COLORWAY_OPTIONS, COLORWAY_STORAGE_KEY, DEFAULT_COLORWAY, DENSITY_OPTIONS, DISPLAY_COPY, DISPLAY_STORAGE_KEY, FONT_SIZE_OPTIONS, FONT_SIZE_SCALES, LOG_FONT_OPTIONS, LOG_FONT_SIZE_OPTIONS, MOTION_OPTIONS, PANEL_OPTIONS, THEME_OPTIONS, THEME_STORAGE_KEY, colorDraft, colorwayPrimary, displayLogScale, displayPreferences, modeColorsForDisplay, normalizePrimary, paletteCssVariables, parseColorDraft, resolveDisplayPalette, resolveModePalette, resolvePalette, themePreference, type AppearanceMode, type AppearanceSectionId, type ColorDraft, type DisplayPreferences, type ModeColors, type Palette, type ThemePreference } from "@rescene/design-tokens";
+import { Button, Input, Picker, Switch, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { hasToken, hasVerifiedSession, onSessionChange, verifySession } from "./api";
 import { openHome } from "./navigation";
 import { StartupSplash, useLaunchStartup } from "./startup";
@@ -20,6 +20,7 @@ function systemTheme(): "light" | "dark" | undefined {
 type AppearanceState = {
   preference: ThemePreference;
   display: DisplayPreferences;
+  dark: boolean;
   setPreference: (value: ThemePreference) => void;
   setDisplay: (value: DisplayPreferences) => void;
   saveError: boolean;
@@ -79,7 +80,7 @@ function applyChrome(isDark: boolean, background: string): void {
   run(() => Taro.setBackgroundTextStyle({ textStyle: isDark ? "light" : "dark" }));
 }
 
-export function Screen({ children }: PropsWithChildren) {
+export function Screen({ children, fill = false }: PropsWithChildren<{ fill?: boolean }>) {
   const [appearance, setAppearance] = useState<Appearance>(effectiveAppearance);
   const [saveError, setSaveError] = useState(() => hasVerifiedSession() && (!!unsavedTheme || !!unsavedDisplay));
   const [system, setSystem] = useState(systemTheme);
@@ -99,7 +100,9 @@ export function Screen({ children }: PropsWithChildren) {
   }, []);
   const { preference, display } = appearance;
   const dark = preference === "dark" || (preference === "system" && system === "dark");
-  const palette = resolvePalette(display.colorway, dark, display.primary);
+  // Split light/dark selections and per-mode colours resolve once per appearance
+  // change; the same resolver feeds the page, native chrome, and log sizing.
+  const palette = useMemo(() => resolveDisplayPalette(display, dark), [display, dark]);
   // Re-derive every entry point from the same verified-session snapshot so the
   // initial render, useDidShow, and onThemeChange cannot disagree.
   const syncAppearance = useCallback((systemOverride?: "light" | "dark") => {
@@ -116,7 +119,7 @@ export function Screen({ children }: PropsWithChildren) {
     const nextSystem = systemOverride ?? systemTheme();
     setSystem(nextSystem);
     const nextDark = next.preference === "dark" || (next.preference === "system" && nextSystem === "dark");
-    applyChrome(nextDark, resolvePalette(next.display.colorway, nextDark, next.display.primary).bg);
+    applyChrome(nextDark, resolveDisplayPalette(next.display, nextDark).bg);
   }, []);
   const setPreference = (value: ThemePreference) => {
     if (!hasVerifiedSession()) return;
@@ -151,81 +154,279 @@ export function Screen({ children }: PropsWithChildren) {
   // do not magnify text without bound. Phones keep the exact rpx values.
   const fontUnit = viewportWidth > 750 ? "px" : "rpx";
   for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 48, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
+  // Log text is sized from its own scale, not by multiplying the interface
+  // scale again; the 750px freeze applies to both.
+  variables.push(`--mini-log-font:${Math.round(26 * displayLogScale(display))}${fontUnit}`);
   const panelChannels = [1, 3, 5].map(index => parseInt(palette.panel.slice(index, index + 2), 16));
   if (panelChannels.every(Number.isFinite)) variables.push(`--chrome-tint:rgba(${panelChannels.join(",")},${display.surface === "solid" ? 1 : 0.94})`);
-  return <View className={`screen theme-${dark ? "dark" : "light"} palette-${display.colorway} surface-${display.surface}`} style={variables.join(";")}>
+  const modeColors = modeColorsForDisplay(display, dark);
+  return <View className={`screen${fill ? " screen-fill" : ""} theme-${dark ? "dark" : "light"} palette-${modeColors.colorway} surface-${display.surface} density-${display.density} motion-${display.motion} log-font-${display.logFont} log-size-${display.logFontSize}`} style={variables.join(";")}>
     <ScreenPaletteContext.Provider value={palette}>
-      <AppearanceContext.Provider value={{ preference, display, setPreference, setDisplay, saveError }}>{children}</AppearanceContext.Provider>
+      <AppearanceContext.Provider value={{ preference, display, dark, setPreference, setDisplay, saveError }}>{children}</AppearanceContext.Provider>
     </ScreenPaletteContext.Provider>
   </View>;
 }
 
-export function AppearancePage() {
-  // Only the protected settings route renders this, inside a workspace Screen.
-  return <AppearanceForm />;
+const ADVANCED_APPEARANCE_SECTIONS: readonly AppearanceSectionId[] = ["logs", "motion", "reset"];
+
+function appearanceLabel(id: AppearanceSectionId): string {
+  return APPEARANCE_SECTIONS.find(section => section.id === id)?.label ?? id;
 }
 
-function AppearanceForm() {
+function modeColorsWith(
+  current: Record<AppearanceMode, ModeColors | null>,
+  mode: AppearanceMode,
+  slot: ModeColors | null,
+): Record<AppearanceMode, ModeColors | null> {
+  return mode === "light" ? { ...current, light: slot } : { ...current, dark: slot };
+}
+
+function AppearancePicker({ label, value, options, onChange }: {
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  const index = Math.max(0, options.findIndex(item => item.value === value));
+  return <View className="appearance-field">
+    <Text className="label">{label}</Text>
+    <Picker mode="selector" range={options.map(item => item.label)} value={index} onChange={event => {
+      const option = options[Number(event.detail.value)];
+      if (option) onChange(option.value);
+    }}>
+      <View className="appearance-picker" aria-label={`${label}：${options[index]?.label ?? ""}`}>{options[index]?.label ?? ""} ▾</View>
+    </Picker>
+  </View>;
+}
+
+function ModePreview({ palette }: { palette: Palette }) {
+  return <View className="appearance-mode-preview" style={`background:${palette.bg}`}>
+    <View className="appearance-mode-panel" style={`background:${palette.panel};border-color:${palette.borderSoft}`} />
+    <View className="appearance-mode-accent" style={`background:${palette.accent}`} />
+  </View>;
+}
+
+export function AppearancePage({ target }: { target?: AppearanceSectionId } = {}) {
+  // Only the protected settings route renders this, inside a workspace Screen.
+  return <AppearanceForm target={target} />;
+}
+
+function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
   const appearance = useContext(AppearanceContext);
   if (!appearance) throw new Error("AppearanceForm requires Screen");
-  const { preference, display, setPreference, setDisplay, saveError } = appearance;
-  const [primaryDraft, setPrimaryDraft] = useState(display.primary);
-  const [primaryError, setPrimaryError] = useState(false);
-  const themeIndex = THEME_OPTIONS.findIndex(item => item.value === preference);
-  const sizes: { value: DisplayPreferences["fontSize"]; label: string }[] = [
-    { value: "standard", label: "标准 100%" }, { value: "large", label: "较大 115%" }, { value: "extra-large", label: "特大 130%" },
-  ];
-  const surfaces: { value: DisplayPreferences["surface"]; label: string }[] = [
-    { value: "auto", label: "跟随设备" }, { value: "solid", label: "实色" },
-  ];
-  const applyPrimary = () => {
-    const primary = normalizePrimary(primaryDraft);
-    if (!primary) { setPrimaryError(true); return; }
-    setPrimaryDraft(primary);
-    setPrimaryError(false);
-    setDisplay({ ...display, primary });
+  const { preference, display, dark, setPreference, setDisplay, saveError } = appearance;
+  const palette = useScreenPalette();
+  // Use the Screen's resolved mode so enabling split editing defaults to what
+  // the user actually sees, including a system change received while mounted.
+  const currentMode: AppearanceMode = dark ? "dark" : "light";
+  const [editor, setEditor] = useState<AppearanceMode>(currentMode);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const activeEditor = display.splitColors ? editor : null;
+  const inherited: ModeColors = { colorway: display.colorway, primary: display.primary, background: null, foreground: null };
+  const selection = activeEditor ? display.modeColors[activeEditor] ?? inherited : inherited;
+  const selectionKey = `${activeEditor ?? "unified"}|${selection.colorway}|${selection.primary}|${selection.background ?? ""}|${selection.foreground ?? ""}`;
+  const [draft, setDraft] = useState<ColorDraft>(() => colorDraft(selection));
+  const [draftError, setDraftError] = useState("");
+  const selectionKeyRef = useRef(selectionKey);
+  useEffect(() => {
+    if (selectionKeyRef.current === selectionKey) return;
+    selectionKeyRef.current = selectionKey;
+    setDraft(colorDraft(selection));
+    setDraftError("");
+  }, [selectionKey]); // The key changes only when the committed selection changes.
+
+  const parsed = parseColorDraft(draft, selection, activeEditor);
+  const previewDisplay = "error" in parsed
+    ? display
+    : activeEditor
+      ? { ...display, splitColors: true, modeColors: modeColorsWith(display.modeColors, activeEditor, parsed.colors) }
+      : { ...display, colorway: parsed.colors.colorway, primary: parsed.colors.primary };
+  const previewLight = resolveDisplayPalette(previewDisplay, false);
+  const previewDark = resolveDisplayPalette(previewDisplay, true);
+  const draftSwatch = normalizePrimary(draft.primary) ?? colorwayPrimary(selection.colorway, selection.primary);
+  const committedDraft = colorDraft(selection);
+  const draftDirty = draft.primary !== committedDraft.primary
+    || draft.background !== committedDraft.background
+    || draft.foreground !== committedDraft.foreground;
+
+  const editDraft = (key: keyof ColorDraft, value: string) => {
+    setDraft(current => ({ ...current, [key]: value }));
+    setDraftError("");
   };
-  const lightPreview = resolvePalette("custom", false, display.primary);
-  const darkPreview = resolvePalette("custom", true, display.primary);
-  const draftColor = normalizePrimary(primaryDraft) ?? display.primary;
+  // Committed actions replace the draft even when the normalized values match
+  // the current selection, where a selection-key change alone would not fire.
+  const resetDraft = (next: ModeColors) => {
+    setDraft(colorDraft(next));
+    setDraftError("");
+  };
+  const chooseColorway = (value: (typeof COLORWAY_OPTIONS)[number]["value"]) => {
+    if (activeEditor) {
+      const next = { ...selection, colorway: value };
+      // A slot may carry an explicit background or text colour, so the new
+      // preset is only committed when that mode still passes contrast.
+      if (!resolveModePalette(next, activeEditor === "dark")) { setDraftError(DISPLAY_COPY.lowContrast); return; }
+      resetDraft(next);
+      setDisplay({ ...display, modeColors: modeColorsWith(display.modeColors, activeEditor, next) });
+      return;
+    }
+    resetDraft({ ...inherited, colorway: value });
+    setDisplay({ ...display, colorway: value });
+  };
+  const applyColors = () => {
+    if ("error" in parsed) { setDraftError(parsed.error); return; }
+    resetDraft(parsed.colors);
+    if (activeEditor) {
+      setDisplay({ ...display, modeColors: modeColorsWith(display.modeColors, activeEditor, parsed.colors) });
+      return;
+    }
+    // Unified mode only edits the shared preset and primary; saved per-mode
+    // overrides stay untouched so re-enabling split colours restores them.
+    setDisplay({ ...display, colorway: parsed.colors.colorway, primary: parsed.colors.primary });
+  };
+  const resetAppearance = async () => {
+    let confirmed = false;
+    try { confirmed = (await Taro.showModal({ title: "恢复默认外观", content: DISPLAY_COPY.reset, confirmText: "恢复", cancelText: "取消" })).confirm; }
+    catch { return; }
+    if (!confirmed) return;
+    const defaults = displayPreferences(null);
+    setPreference("system");
+    setDisplay(defaults);
+    resetDraft({ colorway: defaults.colorway, primary: defaults.primary, background: null, foreground: null });
+    setAdvancedOpen(false);
+  };
+
+  const openedTarget = useRef<AppearanceSectionId | null>(null);
+  const scrolledTarget = useRef<AppearanceSectionId | null>(null);
+  useEffect(() => {
+    if (!target || !ADVANCED_APPEARANCE_SECTIONS.includes(target) || openedTarget.current === target) return;
+    openedTarget.current = target;
+    setAdvancedOpen(true);
+  }, [target]);
+  useEffect(() => {
+    if (!target || (ADVANCED_APPEARANCE_SECTIONS.includes(target) && !advancedOpen)) return;
+    if (scrolledTarget.current === target) return;
+    scrolledTarget.current = target;
+    Taro.nextTick(() => {
+      void Taro.pageScrollTo({ selector: `#appearance-${target}`, offsetTop: -12, duration: 0 }).catch(() => undefined);
+    });
+  }, [target, advancedOpen]);
+
   return <View className="appearance-page">
-    <View className="appearance-field"><Text className="label">外观主题</Text>
-      <Picker mode="selector" range={THEME_OPTIONS.map(item => item.label)} value={themeIndex} onChange={event => {
-        const option = THEME_OPTIONS[Number(event.detail.value)]; if (option) setPreference(option.value);
-      }}><View className="appearance-picker" aria-label={`外观主题：${THEME_OPTIONS[themeIndex]?.label}`}>{THEME_OPTIONS[themeIndex]?.label} ▾</View></Picker>
-    </View>
-    <View className="appearance-field"><Text className="label">配色</Text>
-      <View className="colorway-grid" role="radiogroup" aria-label="配色">
-        {COLORWAY_OPTIONS.map(option => {
-          const selected = option.value === display.colorway;
-          return <View key={option.value} className={`colorway-option${selected ? " active" : ""}`} role="radio" aria-checked={selected}
-            aria-label={`配色：${option.label}`} onClick={() => setDisplay({ ...display, colorway: option.value })}>
-            <View className="colorway-chip" style={`background:${colorwayPrimary(option.value, display.primary)}`} />
+    <View id="appearance-mode" className="appearance-section">
+      <Text className="label">{appearanceLabel("mode")}</Text>
+      <View className="appearance-mode-options" role="radiogroup" aria-label="外观模式">
+        {THEME_OPTIONS.map(option => {
+          const selected = preference === option.value;
+          const sample = option.value === "light" ? previewLight : option.value === "dark" ? previewDark : null;
+          return <View key={option.value} className={`appearance-mode-option${selected ? " active" : ""}`} role="radio" aria-checked={selected} aria-label={`外观模式：${option.label}`} onClick={() => setPreference(option.value)}>
+            <View className="appearance-mode-swatch">
+              {sample ? <ModePreview palette={sample} /> : <>
+                <ModePreview palette={previewLight} />
+                <ModePreview palette={previewDark} />
+              </>}
+            </View>
             <Text>{option.label}</Text>
           </View>;
         })}
       </View>
     </View>
-    {display.colorway === "custom" && <View className="appearance-field">
-      <Text className="label">主色调</Text>
-      <View className="appearance-primary"><View className="appearance-swatch" style={`background:${draftColor}`} /><Input className="input" value={primaryDraft} maxlength={7} onInput={event => { setPrimaryDraft(event.detail.value); setPrimaryError(false); }} onConfirm={applyPrimary} aria-label="主色调 HEX" /></View>
-      {primaryError && <Text className="error">请输入 6 位十六进制颜色，例如 #28536B。</Text>}
-      <Button className="button ghost" onClick={applyPrimary}>应用主色</Button>
-      <View className="appearance-preview"><Text>浅色</Text><View className="appearance-preview-swatch" style={`background:${lightPreview.panel};border-color:${lightPreview.borderSoft}`} /><View className="appearance-preview-swatch" style={`background:${lightPreview.bg}`} /><View className="appearance-preview-swatch appearance-preview-accent" style={`background:${lightPreview.accent}`} /></View>
-      <View className="appearance-preview"><Text>深色</Text><View className="appearance-preview-swatch" style={`background:${darkPreview.panel};border-color:${darkPreview.borderSoft}`} /><View className="appearance-preview-swatch" style={`background:${darkPreview.bg}`} /><View className="appearance-preview-swatch appearance-preview-accent" style={`background:${darkPreview.accent}`} /></View>
-    </View>}
-    <View className="appearance-field"><Text className="label">字体大小</Text>
-      <Picker mode="selector" range={sizes.map(item => item.label)} value={sizes.findIndex(item => item.value === display.fontSize)} onChange={event => {
-        const option = sizes[Number(event.detail.value)]; if (option) setDisplay({ ...display, fontSize: option.value });
-      }}><View className="appearance-picker" aria-label={`字体大小：${sizes.find(item => item.value === display.fontSize)?.label}`}>{sizes.find(item => item.value === display.fontSize)?.label} ▾</View></Picker>
+
+    <View id="appearance-colors" className="appearance-section">
+      <Text className="label">{appearanceLabel("colors")}</Text>
+      <View className="appearance-row">
+        <Text className="muted">{DISPLAY_COPY.split}</Text>
+        <Switch checked={display.splitColors} color={palette.accent} onChange={event => {
+          if (event.detail.value) setEditor(currentMode);
+          setDisplay({ ...display, splitColors: event.detail.value });
+        }} />
+      </View>
+      {display.splitColors ? <View className="segmented appearance-target" role="radiogroup" aria-label="编辑浅色或深色">
+        {(["light", "dark"] as const).map(mode => <Button key={mode} className={`button tab${activeEditor === mode ? " active" : ""}`} aria-pressed={activeEditor === mode} onClick={() => setEditor(mode)}>{mode === "light" ? "浅色" : "深色"}</Button>)}
+      </View> : null}
+      <Text className="muted">{activeEditor ? "仅编辑当前模式的配色；切换目标不会改变整端主题。" : "统一配色同时用于浅色和深色。"}</Text>
+      <View className="colorway-grid" role="radiogroup" aria-label="配色预设">
+        {COLORWAY_OPTIONS.map(option => {
+          const selected = option.value === selection.colorway;
+          return <View key={option.value} className={`colorway-option${selected ? " active" : ""}`} role="radio" aria-checked={selected}
+            aria-label={`配色：${option.label}`} onClick={() => chooseColorway(option.value)}>
+            <View className="colorway-chip" style={`background:${colorwayPrimary(option.value, normalizePrimary(draft.primary) ?? selection.primary)}`} />
+            <Text>{option.label}</Text>
+          </View>;
+        })}
+      </View>
+      <Text className="label">主色</Text>
+      <View className="appearance-primary">
+        <View className="appearance-swatch" style={`background:${draftSwatch}`} />
+        <Input className="input" value={draft.primary} maxlength={7} placeholder="#28536B" aria-label="主色调 HEX"
+          onInput={event => editDraft("primary", event.detail.value)} />
+      </View>
+      {activeEditor ? <>
+        <Text className="label">背景色</Text>
+        <Input className="input" value={draft.background} maxlength={7} placeholder="留空跟随预设" aria-label="背景色 HEX"
+          onInput={event => editDraft("background", event.detail.value)} />
+        <Text className="label">文字色</Text>
+        <Input className="input" value={draft.foreground} maxlength={7} placeholder="留空跟随预设" aria-label="文字色 HEX"
+          onInput={event => editDraft("foreground", event.detail.value)} />
+      </> : null}
+      <Text className="muted">主色、背景和文字色一次提交；主色留空使用默认主色，背景或文字留空表示跟随预设。</Text>
+      {draftError ? <Text className="error">{draftError}</Text> : null}
+      <Button className="button" onClick={applyColors}>{DISPLAY_COPY.apply}</Button>
+      {draftDirty ? <Button className="button ghost compact" onClick={() => { setDraft(committedDraft); setDraftError(""); }}>取消修改</Button> : null}
+      {activeEditor && display.modeColors[activeEditor]
+        ? <Button className="button ghost compact" onClick={() => {
+          if (!activeEditor) return;
+          setDisplay({ ...display, modeColors: modeColorsWith(display.modeColors, activeEditor, null) });
+          resetDraft(inherited);
+        }}>{DISPLAY_COPY.inherit}</Button>
+        : null}
+      <View className="appearance-preview-grid" aria-label="配色预览">
+        {([{ label: "浅色", sample: previewLight }, { label: "深色", sample: previewDark }] as const).map(({ label, sample }) => <View key={label} className="appearance-preview-card" style={`background:${sample.bg};border-color:${sample.border}`}>
+          <View className="appearance-preview-head">
+            <Text style={`color:${sample.fg}`}>{label}预览</Text>
+            <View className="appearance-preview-dot" style={`background:${sample.accent}`} />
+          </View>
+          <Text style={`color:${sample.muted}`}>次级文字</Text>
+          <View className="appearance-preview-token">
+            <Text style={`color:${sample.muted}`}>主操作</Text>
+            <View className="appearance-preview-token-chip" style={`background:${sample.accent}`} />
+          </View>
+        </View>)}
+      </View>
     </View>
-    <View className="appearance-field"><Text className="label">面板效果</Text>
-      <Picker mode="selector" range={surfaces.map(item => item.label)} value={surfaces.findIndex(item => item.value === display.surface)} onChange={event => {
-        const option = surfaces[Number(event.detail.value)]; if (option) setDisplay({ ...display, surface: option.value });
-      }}><View className="appearance-picker" aria-label={`面板效果：${surfaces.find(item => item.value === display.surface)?.label}`}>{surfaces.find(item => item.value === display.surface)?.label} ▾</View></Picker>
+
+    <View id="appearance-layout" className="appearance-section">
+      <Text className="label">{appearanceLabel("layout")}</Text>
+      <AppearancePicker label="界面字号" value={display.fontSize} options={FONT_SIZE_OPTIONS}
+        onChange={value => setDisplay({ ...display, fontSize: value as DisplayPreferences["fontSize"] })} />
+      <AppearancePicker label="布局密度" value={display.density} options={DENSITY_OPTIONS}
+        onChange={value => setDisplay({ ...display, density: value as DisplayPreferences["density"] })} />
+      <AppearancePicker label="面板效果" value={display.surface} options={PANEL_OPTIONS}
+        onChange={value => setDisplay({ ...display, surface: value as DisplayPreferences["surface"] })} />
     </View>
+
+    <Button className="button ghost" onClick={() => setAdvancedOpen(open => !open)}>{advancedOpen ? "收起高级设置" : "高级设置：运行日志、动效与重置"}</Button>
+    {advancedOpen ? <View className="appearance-advanced">
+      <View id="appearance-logs" className="appearance-section">
+        <Text className="label">{appearanceLabel("logs")}</Text>
+        <AppearancePicker label="日志字号" value={display.logFontSize} options={LOG_FONT_SIZE_OPTIONS}
+          onChange={value => setDisplay({ ...display, logFontSize: value as DisplayPreferences["logFontSize"] })} />
+        <AppearancePicker label="日志字体" value={display.logFont} options={LOG_FONT_OPTIONS}
+          onChange={value => setDisplay({ ...display, logFont: value as DisplayPreferences["logFont"] })} />
+      </View>
+      <View id="appearance-motion" className="appearance-section">
+        <Text className="label">{appearanceLabel("motion")}</Text>
+        <AppearancePicker label="动效" value={display.motion} options={MOTION_OPTIONS}
+          onChange={value => setDisplay({ ...display, motion: value as DisplayPreferences["motion"] })} />
+        <Text className="muted">系统开启减少动态效果时始终优先；微信端仅在系统允许动态效果时播放短淡入，否则静态显示。</Text>
+      </View>
+      <View id="appearance-reset" className="appearance-section">
+        <Text className="label">{appearanceLabel("reset")}</Text>
+        <Text className="muted">{DISPLAY_COPY.reset}</Text>
+        <Button className="button ghost" onClick={() => void resetAppearance()}>{appearanceLabel("reset")}</Button>
+      </View>
+    </View> : null}
+
     {saveError && <View className="error" role="status"><Text>未能保存到此设备</Text></View>}
-    <Button className="button ghost" onClick={() => { setPreference("system"); const defaults = displayPreferences(null); setDisplay(defaults); setPrimaryDraft(defaults.primary); setPrimaryError(false); }}>恢复默认外观</Button>
   </View>;
 }
 

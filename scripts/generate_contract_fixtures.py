@@ -176,6 +176,7 @@ def _seed() -> None:
             created_by=OWNER_ID,
             created_at=FIXTURE_TIME + timedelta(minutes=5),
             updated_at=FIXTURE_TIME + timedelta(minutes=6),
+            started_at=FIXTURE_TIME + timedelta(minutes=5, seconds=30),
         )
         done_job = ReconstructionJob(
             id=DONE_JOB_ID,
@@ -188,6 +189,8 @@ def _seed() -> None:
             created_by=OWNER_ID,
             created_at=FIXTURE_TIME + timedelta(minutes=7),
             updated_at=FIXTURE_TIME + timedelta(minutes=8),
+            started_at=FIXTURE_TIME + timedelta(minutes=7, seconds=10),
+            finished_at=FIXTURE_TIME + timedelta(minutes=8),
         )
         reconstruction = Reconstruction(
             id=RECONSTRUCTION_ID,

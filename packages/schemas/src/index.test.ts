@@ -12,10 +12,14 @@ import {
   ProjectDetailSchema,
   canRetryJob,
   formatDateTime,
+  jobErrorHint,
   projectLibraryPage,
   queuedJobHint,
+  quickActionMatches,
   reconcileWorkspaceSelection,
   selectWorkspaceAssets,
+  stageMetricsSummary,
+  stageStatusLabel,
   UploadGrantSchema,
   UserSchema,
 } from "./index";
@@ -47,6 +51,16 @@ describe("project library pages", () => {
   });
 });
 
+it("quick actions search all loaded projects before capping and keep their order", () => {
+  const projects = Array.from({ length: 23 }, (_, id) => ({ id, name: id < 10 ? `Oak ${id}` : `Maple ${id}` }));
+  const initial = quickActionMatches(projects, "");
+  expect(initial.actions.map(item => item.id)).toEqual(["new-project", "claim-invite", "projects", "notifications", "settings"]);
+  expect(initial.projects.map(item => item.id)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  expect(quickActionMatches(projects, " MAple ").projects.map(item => item.id)).toEqual([10, 11, 12, 13, 14, 15, 16, 17]);
+  expect(quickActionMatches(projects, "邀请").actions).toEqual([{ id: "claim-invite", label: "领取邀请" }]);
+  expect(quickActionMatches(projects, "absent")).toEqual({ actions: [], projects: [] });
+});
+
 const job = {
   id: "job-1",
   project_id: "project-1",
@@ -72,6 +86,19 @@ it("distinguishes queue states and only offers retries for recoverable terminal 
   expect(canRetryJob({ status: "RUNNING" })).toBe(false);
 });
 
+it("maps engine failures to a readable hint", () => {
+  expect(jobErrorHint("ENGINE_FAILED")).toContain("运行日志");
+  expect(jobErrorHint("SOMETHING_NEW")).toContain("运行日志");
+  expect(jobErrorHint(null)).toBe("");
+});
+
+it("formats stage status and duration", () => {
+  expect(stageStatusLabel("success")).toBe("完成");
+  expect(stageStatusLabel("weird")).toBe("weird");
+  expect(stageMetricsSummary({ duration_seconds: 252.543 })).toBe("耗时 252.5 秒");
+  expect(stageMetricsSummary({})).toBe("");
+});
+
 describe("workspace selection", () => {
   const image = { id: "image", filename: "frame.jpg", status: "READY", size: 1024 } as const;
   const video = { ...image, id: "video", filename: "clip.mp4" };
@@ -92,6 +119,15 @@ describe("workspace selection", () => {
 describe("job contract", () => {
   it("accepts the server payload", () => {
     expect(JobSchema.parse(job).status).toBe("RUNNING");
+  });
+
+  it("keeps lifecycle times optional and nullable for old rows", () => {
+    const started = JobSchema.parse({ ...job, started_at: "2026-01-01T00:01:00+00:00", finished_at: null });
+    expect(started.started_at).toBe("2026-01-01T00:01:00+00:00");
+    expect(started.finished_at).toBeNull();
+    const legacy = JobSchema.parse(job);
+    expect(legacy.started_at).toBeUndefined();
+    expect(legacy.finished_at).toBeUndefined();
   });
 
   it("rejects an unknown status so a schedule change cannot pass silently", () => {

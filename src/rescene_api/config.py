@@ -25,6 +25,8 @@ class Settings:
     public_web_url: str = "https://app.rescene.xyz"
     auth_rate_limit: int = 10
     job_log_limit: int = 2000
+    job_event_stream_limit: int = 12
+    job_event_stream_per_user: int = 3
     environment: str = "development"
     smtp_host: str | None = None
     smtp_port: int = 587
@@ -46,6 +48,13 @@ def _secret(name: str, file_name: str, default: str | None = None) -> str | None
     return os.environ.get(name, default)
 
 
+def _positive_int(name: str, default: str) -> int:
+    value = int(os.environ.get(name, default))
+    if value <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+    return value
+
+
 @lru_cache
 def settings() -> Settings:
     password_file = os.environ.get("RESCENE_ADMIN_PASSWORD_FILE")
@@ -57,11 +66,19 @@ def settings() -> Settings:
             if db_password
             else "sqlite:///./rescene.db"
         )
+    jwt_secret = _secret("RESCENE_JWT_SECRET", "RESCENE_JWT_SECRET_FILE", "development-only-change-me") or ""
+    worker_token = _secret("RESCENE_WORKER_TOKEN", "RESCENE_WORKER_TOKEN_FILE", "development-worker-token") or ""
+    environment = os.environ.get("RESCENE_ENV", "development").strip().lower() or "development"
+    if environment == "production":
+        if jwt_secret in {"", "development-only-change-me"}:
+            raise RuntimeError("RESCENE_JWT_SECRET[_FILE] is required when RESCENE_ENV=production")
+        if worker_token in {"", "development-worker-token"}:
+            raise RuntimeError("RESCENE_WORKER_TOKEN[_FILE] is required when RESCENE_ENV=production")
     return Settings(
         database_url=database_url,
-        jwt_secret=_secret("RESCENE_JWT_SECRET", "RESCENE_JWT_SECRET_FILE", "development-only-change-me") or "",
+        jwt_secret=jwt_secret,
         jwt_ttl_minutes=int(os.environ.get("RESCENE_JWT_TTL_MINUTES", "60")),
-        worker_token=_secret("RESCENE_WORKER_TOKEN", "RESCENE_WORKER_TOKEN_FILE", "development-worker-token") or "",
+        worker_token=worker_token,
         cors_origins=tuple(
             item.strip()
             for item in os.environ.get(
@@ -91,7 +108,9 @@ def settings() -> Settings:
         public_web_url=os.environ.get("RESCENE_PUBLIC_WEB_URL", "https://app.rescene.xyz"),
         auth_rate_limit=int(os.environ.get("RESCENE_AUTH_RATE_LIMIT", "10")),
         job_log_limit=int(os.environ.get("RESCENE_JOB_LOG_LIMIT", "2000")),
-        environment=os.environ.get("RESCENE_ENV", "development").strip().lower() or "development",
+        job_event_stream_limit=_positive_int("RESCENE_JOB_EVENT_STREAM_LIMIT", "12"),
+        job_event_stream_per_user=_positive_int("RESCENE_JOB_EVENT_STREAM_PER_USER", "3"),
+        environment=environment,
         smtp_host=(os.environ.get("RESCENE_SMTP_HOST") or "").strip() or None,
         smtp_port=int(os.environ.get("RESCENE_SMTP_PORT", "587")),
         smtp_username=(os.environ.get("RESCENE_SMTP_USERNAME") or "").strip() or None,

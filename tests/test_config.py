@@ -1,6 +1,38 @@
 import pytest
 
 from rescene.config import profile_config
+from rescene_api.config import settings
+
+
+def test_job_event_stream_caps_default_and_override(monkeypatch) -> None:
+    settings.cache_clear()
+    try:
+        monkeypatch.delenv("RESCENE_JOB_EVENT_STREAM_LIMIT", raising=False)
+        monkeypatch.delenv("RESCENE_JOB_EVENT_STREAM_PER_USER", raising=False)
+        config = settings()
+        assert config.job_event_stream_limit == 12
+        assert config.job_event_stream_per_user == 3
+
+        monkeypatch.setenv("RESCENE_JOB_EVENT_STREAM_LIMIT", "5")
+        monkeypatch.setenv("RESCENE_JOB_EVENT_STREAM_PER_USER", "2")
+        settings.cache_clear()
+        config = settings()
+        assert config.job_event_stream_limit == 5
+        assert config.job_event_stream_per_user == 2
+    finally:
+        settings.cache_clear()
+
+
+@pytest.mark.parametrize("name", ["RESCENE_JOB_EVENT_STREAM_LIMIT", "RESCENE_JOB_EVENT_STREAM_PER_USER"])
+@pytest.mark.parametrize("value", ["0", "-3"])
+def test_job_event_stream_caps_reject_non_positive(monkeypatch, name: str, value: str) -> None:
+    monkeypatch.setenv(name, value)
+    settings.cache_clear()
+    try:
+        with pytest.raises(ValueError, match=name):
+            settings()
+    finally:
+        settings.cache_clear()
 
 
 def test_profiles_and_single_oom_degradation() -> None:
@@ -98,3 +130,26 @@ def test_dense_overrides_are_bounded() -> None:
     for invalid in (0, 15, True):
         with pytest.raises(ValueError, match="colmap_poisson_depth"):
             quality.with_overrides({"colmap_poisson_depth": invalid})
+
+
+def test_production_requires_explicit_secrets(monkeypatch) -> None:
+    from rescene_api import config
+
+    monkeypatch.setenv("RESCENE_ENV", "production")
+    monkeypatch.delenv("RESCENE_JWT_SECRET", raising=False)
+    monkeypatch.delenv("RESCENE_JWT_SECRET_FILE", raising=False)
+    monkeypatch.delenv("RESCENE_WORKER_TOKEN", raising=False)
+    monkeypatch.delenv("RESCENE_WORKER_TOKEN_FILE", raising=False)
+    config.settings.cache_clear()
+    try:
+        with pytest.raises(RuntimeError, match="RESCENE_JWT_SECRET"):
+            config.settings()
+        monkeypatch.setenv("RESCENE_JWT_SECRET", "x" * 32)
+        config.settings.cache_clear()
+        with pytest.raises(RuntimeError, match="RESCENE_WORKER_TOKEN"):
+            config.settings()
+        monkeypatch.setenv("RESCENE_WORKER_TOKEN", "worker-token-for-test")
+        config.settings.cache_clear()
+        assert config.settings().environment == "production"
+    finally:
+        config.settings.cache_clear()

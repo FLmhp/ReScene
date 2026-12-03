@@ -69,7 +69,7 @@ def test_legacy_adoption_preserves_data_and_ignores_unrelated_tables(migration_e
     db.init_db()
     with migration_engine.connect() as connection:
         assert connection.scalar(text("SELECT email FROM users WHERE id = 'legacy'")) == "legacy@example.com"
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         assert "external_table" in inspect(connection).get_table_names()
         assert "token_version" in {column["name"] for column in inspect(connection).get_columns("users")}
 
@@ -116,14 +116,14 @@ def test_versioned_legacy_database_upgrades(migration_engine):
     migrate(migration_engine, "0001")
     db.init_db()
     with migration_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
 
 
 def test_job_log_composite_index_upgrades_from_0009(migration_engine):
     migrate(migration_engine, "0009")
     migrate(migration_engine, "head")
     with migration_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         indexes = {index["name"]: index["column_names"] for index in inspect(connection).get_indexes("job_logs")}
     assert indexes["ix_job_logs_job_id_id"] == ["job_id", "id"]
     assert any(
@@ -136,7 +136,7 @@ def test_new_and_versioned_databases_upgrade(migration_engine):
     db.init_db()
     db.init_db()
     with migration_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0012"
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
         assert "email_auth_codes" in inspect(connection).get_table_names()
         assert "user_avatars" in inspect(connection).get_table_names()
         assert "notification_email_outbox" in inspect(connection).get_table_names()
@@ -234,3 +234,77 @@ def test_username_and_outbox_migration_from_0011(migration_engine):
         reserved = set(connection.execute(text("SELECT key FROM reserved_login_keys")).scalars().all())
         assert "legacyuser" in reserved
         assert "valid-legacy_山景" in reserved
+
+
+def test_keyset_and_audit_indexes_upgrade_from_0012(migration_engine):
+    migrate(migration_engine, "0012")
+    migrate(migration_engine, "head")
+    with migration_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+        expected = {
+            "assets": {"ix_assets_project_id_created_at_id": ["project_id", "created_at", "id"]},
+            "reconstruction_jobs": {
+                "ix_reconstruction_jobs_project_id_created_at_id": ["project_id", "created_at", "id"]
+            },
+            "audit_logs": {
+                "ix_audit_logs_created_at_id": ["created_at", "id"],
+                "ix_audit_logs_project_id_created_at_id": ["project_id", "created_at", "id"],
+            },
+            "notifications": {"ix_notifications_user_id_created_at_id": ["user_id", "created_at", "id"]},
+        }
+        for table, want in expected.items():
+            indexes = {index["name"]: index["column_names"] for index in inspect(connection).get_indexes(table)}
+            for name, columns in want.items():
+                assert indexes[name] == columns
+
+
+def test_job_lifecycle_times_upgrade_from_0013(migration_engine):
+    """0014 adds nullable observations and preserves an existing current attempt."""
+    migrate(migration_engine, "0013")
+    with migration_engine.begin() as connection:
+        connection.execute(
+            text(
+                "INSERT INTO users (id, email, password_hash, is_admin, active, created_at) VALUES "
+                "('lifecycle-owner', 'owner@example.com', 'hash', false, true, CURRENT_TIMESTAMP)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO projects (id, owner_id, name, created_at) VALUES "
+                "('lifecycle-project', 'lifecycle-owner', 'Legacy', CURRENT_TIMESTAMP)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO reconstruction_jobs "
+                "(id, project_id, profile, status, priority, progress, attempt, max_attempts, created_at, updated_at) "
+                "VALUES ('lifecycle-job', 'lifecycle-project', 'fast', 'RUNNING', 0, 0.5, 1, 3, "
+                "CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+            )
+        )
+
+    migrate(migration_engine, "head")
+    with migration_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0014"
+        columns = {column["name"]: column for column in inspect(connection).get_columns("reconstruction_jobs")}
+        assert columns["started_at"]["nullable"] is True
+        assert columns["finished_at"]["nullable"] is True
+        preserved = connection.execute(
+            text(
+                "SELECT profile, status, progress, started_at, finished_at "
+                "FROM reconstruction_jobs WHERE id = 'lifecycle-job'"
+            )
+        ).one()
+        assert preserved[:3] == ("fast", "RUNNING", 0.5)
+        assert preserved[3] is None and preserved[4] is None
+
+    with migration_engine.begin() as connection:
+        config = Config()
+        config.set_main_option("script_location", "rescene_api:migrations")
+        config.attributes["connection"] = connection
+        command.downgrade(config, "0013")
+    with migration_engine.connect() as connection:
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == "0013"
+        columns = {column["name"] for column in inspect(connection).get_columns("reconstruction_jobs")}
+        assert "started_at" not in columns and "finished_at" not in columns
+        assert connection.scalar(text("SELECT profile FROM reconstruction_jobs WHERE id = 'lifecycle-job'")) == "fast"

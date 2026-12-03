@@ -1,14 +1,14 @@
 import { explainError } from "@rescene/api-client";
 import type { Palette } from "@rescene/design-tokens";
-import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel } from "@rescene/schemas";
+import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel, stageMetricsSummary, stageStatusLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Image, Linking, Platform, Share, StyleSheet, View } from "react-native";
+import { Alert, AppState, Image, Linking, Share, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient, webBaseUrl } from "../api";
 import { useAppearance } from "../appearance";
 import { radii, spacing } from "../theme";
-import { Button, Card, ScaledText as Text, Screen, Segmented, StatusChip, useTextStyles } from "../ui";
+import { Button, Card, LogText, ScaledText as Text, Screen, Segmented, StatusChip, useTextStyles } from "../ui";
 
 const ACTIVE: Record<string, true> = { QUEUED: true, LEASED: true, RUNNING: true };
 const LOG_POLL_MS = 3000;
@@ -271,6 +271,8 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
     await Linking.openURL(artifact.url);
   }
   const progress = Math.round((job?.progress ?? 0) * 100);
+  const startedAt = page === "job" && job ? formatDateTime(job.started_at) : "";
+  const finishedAt = page === "job" && job ? formatDateTime(job.finished_at) : "";
   if (!page) return null;
   const title = { job: "任务详情", "job-logs": "运行日志", result: "成果详情", downloads: "下载与校验", shares: "分享管理" }[page];
   return (
@@ -287,9 +289,11 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
             <View style={{ width: `${progress}%`, height: 6, backgroundColor: theme.accent }} />
           </View>
           <Text selectable style={[textStyles.muted, textStyles.numeric]}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
+          {startedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>开始时间：{startedAt}</Text> : null}
+          {finishedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>结束时间：{finishedAt}</Text> : null}
         </> : null}
         {job?.status === "QUEUED" ? <Text style={textStyles.muted}>{queuedJobHint(online)}</Text> : null}
-        {job?.status === "FAILED" && (job.error_message || job.error_code) ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || job.error_message || job.error_code}</Text> : null}
+        {job?.status === "FAILED" && (job.error_code || job.error_message) ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text> : null}
         {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => Alert.alert("取消任务", "确定取消此任务？", [{ text: "返回", style: "cancel" }, { text: "取消任务", style: "destructive", onPress: () => void action(async () => setJob(await client.cancelJob(job.id))) }])} /> : null}
         {writer && job?.error_code === "INVALID_INPUT" ? <Button label="更换素材" disabled={busy} onPress={() => void action(async () => onReplaceAssets(await client.getProjectSummary(job.project_id)))} /> : null}
         {writer && job && canRetryJob(job) ? <Button label="重试任务" disabled={busy} onPress={() => void action(async () => {
@@ -345,8 +349,9 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         <Text accessibilityRole="header" style={textStyles.heading}>阶段记录</Text>
         {timeline.some((row) => Object.keys(row.metrics).length > 0) ? <Button tone="ghost" label={showMetrics ? "隐藏技术指标" : "查看技术指标"} onPress={() => setShowMetrics((value) => !value)} /> : null}
         {timeline.map((row) => <View key={row.key} style={styles.timelineRow}>
-          <Text style={[textStyles.body, textStyles.numeric]}>{stageLabel(row.stage)} · {row.status} · {Math.round(row.progress * 100)}%</Text>
-          {row.message ? <Text style={textStyles.muted}>{row.message}</Text> : null}
+          <Text style={[textStyles.body, textStyles.numeric]}>{stageLabel(row.stage)} · {stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%</Text>
+          {row.message && row.stage !== "queued" ? <Text style={textStyles.muted}>{row.message}</Text> : null}
+          {stageMetricsSummary(row.metrics) ? <Text style={textStyles.muted}>{stageMetricsSummary(row.metrics)}</Text> : null}
           {showMetrics && Object.keys(row.metrics).length > 0 ? <Text style={textStyles.muted}>{JSON.stringify(row.metrics)}</Text> : null}
         </View>)}
       </Card> : null}
@@ -360,7 +365,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         {!logError && logs.length === 0 ? <Text style={textStyles.muted}>{!logReady ? "正在加载运行日志…" : jobStatus && ACTIVE[jobStatus] ? "等待 Worker 输出…" : "暂无运行日志。"}</Text> : logs.map((row) => {
           const attemptText = row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`;
           return (
-            <Text key={row.id} selectable style={styles.logLine}>{formatDateTime(row.created_at)} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</Text>
+            <LogText key={row.id} selectable style={styles.logLine}>{formatDateTime(row.created_at)} · {attemptText} · {LOG_TAG[row.level]} · {row.message}</LogText>
           );
         })}
         {hasEarlier ? <Button disabled={earlierBusy} label="加载更早" tone="ghost" onPress={() => void loadEarlier()} /> : null}
@@ -402,7 +407,6 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     color: theme.muted,
     fontSize: 12,
     lineHeight: 18,
-    fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
     paddingVertical: 6,
     borderBottomWidth: 1,
     borderBottomColor: theme.divider,

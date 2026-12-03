@@ -1,7 +1,7 @@
 "use client";
 
 import { ResceneApiError, explainError, type JobEvent, type ResceneClient } from "@rescene/api-client";
-import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, jobErrorHint, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel } from "@rescene/schemas";
+import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, QUICK_ACTION_COPY, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel, type QuickActionDestination } from "@rescene/schemas";
 import type {
   AppNotification,
   Artifact,
@@ -23,15 +23,22 @@ import type {
   WorkerStatus,
 } from "@rescene/schemas";
 import { inspectMedia, newIdempotencyKey, SAMPLE_SIDE, summarizeMediaWarnings, type UploadAdapter } from "@rescene/uploader";
-import { type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { COLORWAY_STORAGE_KEY, DISPLAY_STORAGE_KEY, THEME_STORAGE_KEY, applyDisplayToRoot, displayPreferences, themePreference } from "@rescene/design-tokens";
+import {
+  ASSET_FILTERS, ASSET_PREFS_KEY, ASSET_SORTS, ASSET_VIEWS, PROJECT_FILTERS, PROJECT_PREFS_KEY, PROJECT_SORTS,
+  PROJECT_VIEWS, arrangeAssets, arrangeProjects, collectionSummary, defaultDirection, parseAssetPrefs, parseProjectPrefs,
+  type AssetFilter, type AssetSortKey, type AssetView, type ProjectFilter, type ProjectSortKey, type ProjectView,
+} from "@rescene/schemas";
+import { QuickActions, type QuickActionChoice } from "./QuickActions";
 
 import { AdminConsole } from "./AdminConsole";
 import { BrandMark } from "./BrandMark";
 import { SettingsView, type SettingsCategory } from "./SettingsView";
 import type { AppearanceSelection } from "./ThemeControl";
 import { AssetPreview } from "./AssetPreview";
-import { ProjectCard } from "./ProjectCard";
+import { CollectionToolbar } from "./CollectionToolbar";
+import { ProjectCard, ProjectTable } from "./ProjectCard";
 import { StartupSplash } from "./StartupSplash";
 
 export type KeyValueStore = { get(key: string): string | null; set(key: string, value: string): void; remove(key: string): void };
@@ -97,6 +104,30 @@ function storedAppearance(): AppearanceSelection {
   }
 }
 
+function storedProjectPrefs() {
+  try {
+    return parseProjectPrefs(typeof localStorage === "undefined" ? null : localStorage.getItem(PROJECT_PREFS_KEY));
+  } catch {
+    return parseProjectPrefs(null);
+  }
+}
+
+function storedAssetPrefs() {
+  try {
+    return parseAssetPrefs(typeof localStorage === "undefined" ? null : localStorage.getItem(ASSET_PREFS_KEY));
+  } catch {
+    return parseAssetPrefs(null);
+  }
+}
+
+function saveCollectionPrefs(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage can be unavailable; the chosen view still applies to this session.
+  }
+}
+
 function useSystemDark(): boolean {
   const [dark, setDark] = useState(() => typeof window !== "undefined"
     && typeof window.matchMedia === "function"
@@ -157,6 +188,12 @@ const ROLE_LABELS: Record<EffectiveRole, string> = {
   member: "成员",
   viewer: "只读",
 };
+const NO_PROJECTS: readonly ProjectSummary[] = [];
+const ASSET_COLUMNS: readonly { key: AssetSortKey; label: string; numeric?: boolean }[] = [
+  { key: "name", label: "文件名" },
+  { key: "size", label: "大小", numeric: true },
+  { key: "status", label: "状态" },
+];
 
 export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
   const [token, setToken] = useState(client.getToken() ?? "");
@@ -172,10 +209,17 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   // Runs before paint so a signed-out render never shows the previous session's palette.
   useBrowserLayoutEffect(() => {
     const root = document.documentElement;
+    root.dataset.appearanceOwner = "workbench";
+    return () => { delete root.dataset.appearanceOwner; };
+  }, []);
+  useBrowserLayoutEffect(() => {
+    const root = document.documentElement;
     root.dataset.themePreference = effectiveAppearance.preference;
     applyDisplayToRoot(root, effectiveDark, effectiveAppearance.display);
   }, [effectiveAppearance, effectiveDark]);
-  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projectLibrary, setProjectLibrary] = useState<{ owner: string; items: ProjectSummary[] } | null>(null);
+  const visibleLibrary = appearanceVerified && projectLibrary?.owner === me?.id ? projectLibrary : null;
+  const projects = visibleLibrary?.items ?? NO_PROJECTS;
   const [selected, setSelected] = useState("");
   const [selectedJob, setSelectedJob] = useState("");
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
@@ -197,8 +241,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [sharesState, setSharesState] = useState<{ reconstructionId: string; items: ShareSummary[] }>({ reconstructionId: "", items: [] });
   const shareRequest = useRef(0);
   const [search, setSearch] = useState("");
+  const [projectFilter, setProjectFilter] = useState<ProjectFilter>("all");
+  const [projectPrefs, setProjectPrefs] = useState(() => parseProjectPrefs(null));
   const [profile, setProfile] = useState<Profile>("balanced");
   const [selectedAssets, setSelectedAssets] = useState<Asset[]>([]);
+  const [assetQuery, setAssetQuery] = useState("");
+  const [assetFilter, setAssetFilter] = useState<AssetFilter>("all");
+  const [assetPrefs, setAssetPrefs] = useState(() => parseAssetPrefs(null));
   const [liveJob, setLiveJob] = useState<Job | null>(null);
   const [uploadBatches, setUploadBatches] = useState<Record<string, UploadBatch>>({});
   const uploadAbort = useRef<AbortController | null>(null);
@@ -224,7 +273,21 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [codePending, setCodePending] = useState(false);
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [libraryPage, setLibraryPage] = useState(0);
-  const library = projectLibraryPage(projects, search, libraryPage);
+  const selectedAssetIds = useMemo(() => new Set(selectedAssets.map((asset) => asset.id)), [selectedAssets]);
+  const arrangedProjects = useMemo(
+    () => arrangeProjects(projects, { query: search, filter: projectFilter, sort: projectPrefs.sort, direction: projectPrefs.direction }),
+    [projects, search, projectFilter, projectPrefs],
+  );
+  const arrangedAssets = useMemo(
+    () => detail
+      ? arrangeAssets(detail.assets, { query: assetQuery, filter: assetFilter, sort: assetPrefs.sort, direction: assetPrefs.direction, selected: selectedAssetIds })
+      : [],
+    [detail, assetQuery, assetFilter, assetPrefs, selectedAssetIds],
+  );
+  const library = projectLibraryPage(arrangedProjects, "", libraryPage);
+  const projectView = projectPrefs.view;
+  const projectSortLabel = PROJECT_SORTS.find((item) => item.id === projectPrefs.sort)?.label ?? "";
+  const assetSortLabel = ASSET_SORTS.find((item) => item.id === assetPrefs.sort)?.label ?? "";
   const [page, setPage] = useState<"" | "new-project" | "claim-invite" | "configure" | "job" | "job-logs" | "result" | "downloads" | "shares" | "project-management">("");
   const [rootPage, setRootPage] = useState<"projects" | "notifications" | "settings">("projects");
   const [settingsCategory, setSettingsCategory] = useState<SettingsCategory>("account");
@@ -246,17 +309,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [detailError, setDetailError] = useState("");
   const [staleRefresh, setStaleRefresh] = useState<RefreshFailure | null>(null);
   const [detailFetchedAt, setDetailFetchedAt] = useState<number | null>(null);
-  const [loaded, setLoaded] = useState(false);
   const [libraryError, setLibraryError] = useState("");
   const [authPending, setAuthPending] = useState(false);
   const [materialError, setMaterialError] = useState("");
-  const workspaceGridRef = useRef<HTMLDivElement>(null);
   const assetHeadingRef = useRef<HTMLHeadingElement>(null);
   const jobHeadingRef = useRef<HTMLHeadingElement>(null);
-  const materialActionsRef = useRef<HTMLElement>(null);
   const [view, setView] = useState<"project" | "admin">("project");
   const [navOpen, setNavOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches);
+  const [loginArt, setLoginArt] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const shellRef = useRef<HTMLElement>(null);
   const mobileBarRef = useRef<HTMLElement>(null);
@@ -264,6 +325,26 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const navToggleRef = useRef<HTMLButtonElement>(null);
   const projectHeadingRef = useRef<HTMLHeadingElement>(null);
   const navReturnFocus = useRef<"toggle" | "content" | null>(null);
+  const [quickRequest, setQuickRequest] = useState<{ token: string; owner: string; trigger: HTMLElement | null } | null>(null);
+  const quickPageFocus = useRef(false);
+  const quickAvailable = appearanceVerified && view !== "admin" && !navOpen && !scene;
+  const quickOpen = Boolean(quickAvailable && quickRequest?.owner === me?.id && quickRequest?.token === token);
+  const sidebarProjects = useMemo(() => {
+    if (narrow) return NO_PROJECTS;
+    const active = projects.find(project => project.id === selected);
+    if (!active || active === projects[0]) return projects.length <= 6 ? projects : projects.slice(0, 6);
+    const shortcuts = [active];
+    for (const project of projects) {
+      if (project !== active) shortcuts.push(project);
+      if (shortcuts.length === 6) break;
+    }
+    return shortcuts;
+  }, [narrow, projects, selected]);
+  const openQuickActions = useCallback((trigger: HTMLElement | null) => {
+    if (!quickAvailable || quickOpen || !me || document.fullscreenElement || document.querySelector("dialog[open]")) return false;
+    setQuickRequest({ token, owner: me.id, trigger });
+    return true;
+  }, [me, quickAvailable, quickOpen, token]);
   const [notifyFilter, setNotifyFilter] = useState<NotifyFilter>("all");
   const [notifyKind, setNotifyKind] = useState<NotifyKindFilter>("all");
   const [notifyOffset, setNotifyOffset] = useState(0);
@@ -329,11 +410,23 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     return () => clearTimeout(timer);
   }, [message]);
   useEffect(() => {
+    setProjectPrefs(storedProjectPrefs());
+    setAssetPrefs(storedAssetPrefs());
+  }, []);
+  useEffect(() => {
     const query = window.matchMedia("(max-width: 1024px)");
     const sync = () => {
       setNarrow(query.matches);
       if (!query.matches) setNavOpen(false);
     };
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(min-width: 960px)");
+    const sync = () => setLoginArt(query.matches);
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
@@ -368,6 +461,24 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     navReturnFocus.current = null;
     target.focus();
   }, [detail?.name, narrow, navOpen, view]);
+  useEffect(() => {
+    if (!quickAvailable) return;
+    const onShortcut = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229
+        || event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k") return;
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && (active.isContentEditable || active.closest(
+        "textarea, select, input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=submit]), [contenteditable]:not([contenteditable=false]), [role=textbox]",
+      ))) return;
+      if (openQuickActions(active instanceof HTMLElement && active !== document.body ? active : null)) event.preventDefault();
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [openQuickActions, quickAvailable]);
+  useEffect(() => {
+    if (quickRequest && !quickOpen) setQuickRequest(null);
+    if (!appearanceVerified) quickPageFocus.current = false;
+  }, [appearanceVerified, quickOpen, quickRequest]);
 
   useEffect(() => {
     const shell = shellRef.current, bar = mobileBarRef.current;
@@ -378,27 +489,24 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     return () => { observer.disconnect(); shell.style.removeProperty("--mobile-bar-height"); };
   }, [token, sessionReady]);
 
-  useEffect(() => {
-    const grid = workspaceGridRef.current;
-    const actions = materialActionsRef.current;
-    if (!grid || !actions || pane !== "materials" || view !== "project" || typeof ResizeObserver === "undefined") return;
+  const materialActionsRef = useCallback((actions: HTMLElement | null) => {
+    const grid = actions?.parentElement;
+    if (!actions || !grid || typeof ResizeObserver === "undefined") return;
     const query = window.matchMedia("(max-width: 768px)");
     const measure = () => {
       if (query.matches) grid.style.setProperty("--material-actions-height", `${actions.getBoundingClientRect().height}px`);
       else grid.style.removeProperty("--material-actions-height");
     };
     measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(actions);
+    const observer = new ResizeObserver(measure);
+    observer.observe(actions);
     query.addEventListener("change", measure);
-    window.addEventListener("resize", measure);
     return () => {
-      observer?.disconnect();
+      observer.disconnect();
       query.removeEventListener("change", measure);
-      window.removeEventListener("resize", measure);
       grid.style.removeProperty("--material-actions-height");
     };
-  }, [pane, view, detail?.id, detail?.effective_role, selectedAssets.length > 0]);
+  }, []);
 
   useEffect(() => {
     let savedToken: string | null;
@@ -523,7 +631,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         }),
       ]);
       if (!current()) return;
-      setProjects(list); setWorkerStatus(worker); setLoaded(true); setLibraryError("");
+      setProjectLibrary({ owner: user.id, items: list }); setWorkerStatus(worker); setLibraryError("");
       if (!notifyLoaded.current) void loadNotifications().catch((error: unknown) => { if (error instanceof ResceneApiError && error.status === 401) expire(); });
       void loadUnread();
       if (selected && selectedRef.current === selected && current()) {
@@ -573,7 +681,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     } catch (error) {
       if (!current()) return;
       setWorkerStatus(null);
-      setLoaded(true);
+      setDetailLoading(false);
       if (error instanceof ResceneApiError && error.status === 401) expire();
       else {
         const text = error instanceof Error ? error.message : "请求失败，请重试";
@@ -622,6 +730,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     setNotifyFilter("all"); setNotifyKind("all");
     setNotifyError(null); setNotifyItem(null); setNotifyMarking(false);
     setUploadBatches({});
+    setProjectLibrary(null); setLibraryError(""); setDetail(null); setDetailLoading(false); setDetailError("");
+    setSearch(""); setLibraryPage(0); setProjectFilter("all"); setAssetQuery(""); setAssetFilter("all");
   }, [token]);
   useEffect(() => {
     notifyOpen.current = token !== "" && rootPage === "notifications";
@@ -645,11 +755,14 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     if (previousSelection.current === selected) return;
     previousSelection.current = selected;
     setSelectedAssets([]); setDetail(null); setLiveJob(null); setScene(null); setArtifacts([]); setMembers([]); setSharesState({ reconstructionId: "", items: [] }); setCreatedShare(null); setTimeline([]); setInvitations([]); setAudit([]); setStaleRefresh(null); setDetailFetchedAt(null);
+    setAssetQuery(""); setAssetFilter("all");
   }, [selected]);
   const listedJob = detail?.jobs.find((job) => job.id === selectedJob);
   const currentJob = listedJob;
   const liveSelected = liveJob && liveJob.id === (selectedJob || currentJob?.id) ? liveJob : undefined;
   const latest = preferredJob(liveSelected, currentJob);
+  const startedAt = page === "job" && latest ? formatDateTime(latest.started_at) : "";
+  const finishedAt = page === "job" && latest ? formatDateTime(latest.finished_at) : "";
   const latestRef = useRef<Job | null>(null);
   latestRef.current = latest ?? null;
   const loadedProjectId = detail?.id;
@@ -691,7 +804,18 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       }
       else {
         if (event.id !== id || event.project_id !== detailRef.current?.id) return;
-        setLiveJob(event);
+        setLiveJob((current) => {
+          if (!current || current.id !== event.id) return event;
+          const resolved = preferredJob(event, current) ?? event;
+          // The tail snapshot carries authoritative progress at the same timestamp
+          // as a just-returned cancel; keep the local cancel intent in that tie.
+          const delayedCancel = resolved === event
+            && current.cancel_requested && !event.cancel_requested
+            && !TERMINAL_JOB.has(event.status) && event.status !== "QUEUED"
+            && event.attempt === current.attempt
+            && Date.parse(event.updated_at) === Date.parse(current.updated_at);
+          return delayedCancel ? { ...event, cancel_requested: true } : resolved;
+        });
         if (!ACTIVE[event.status]) void refreshRef.current();
       }
     }, (error) => {
@@ -890,6 +1014,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     setPane("materials");
     setMaterialError("");
     setDetail(null);
+    setDetailLoading(Boolean(id));
     setDetailError("");
     setStaleRefresh(null);
     setDetailFetchedAt(null);
@@ -897,11 +1022,41 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     if (id) tokenStore.set(PROJECT_KEY, id);
     else tokenStore.remove(PROJECT_KEY);
   }
-  function goRoot(next: "projects" | "notifications" | "settings") {
+  function goRoot(next: QuickActionDestination) {
     if (next === "settings") setSettingsVisit((value) => value + 1);
-    setView("project"); setPage(""); setRootPage(next); setNavOpen(false);
+    if (next === "new-project" || next === "claim-invite") {
+      setRootPage("projects");
+      setPage(next);
+    } else {
+      setRootPage(next);
+      setPage("");
+    }
+    setView("project"); setNavOpen(false);
     setNotifyItem(null);
     navReturnFocus.current = null;
+  }
+  function dismissQuickActions() {
+    const trigger = quickRequest?.trigger;
+    setQuickRequest(null);
+    if (trigger?.isConnected && !trigger.closest("[inert], [hidden]")) trigger.focus();
+    else if (narrow) navToggleRef.current?.focus();
+    else asideRef.current?.querySelector<HTMLElement>('nav[aria-label="主导航"] button[aria-current="page"]')?.focus();
+  }
+  function selectQuickAction(choice: QuickActionChoice) {
+    if (!quickOpen || client.getToken() !== token ||
+      ("projectId" in choice && !projects.some(project => project.id === choice.projectId))) {
+      dismissQuickActions();
+      return;
+    }
+    setQuickRequest(null);
+    quickPageFocus.current = true;
+    if ("projectId" in choice) {
+      goRoot("projects");
+      selectProject(choice.projectId);
+    } else {
+      if (choice.destination === "projects") selectProject("");
+      goRoot(choice.destination);
+    }
   }
   function filterNotifications(filter: NotifyFilter, kind: NotifyKindFilter) {
     if (filter === notifyFilterRef.current && kind === notifyKindRef.current) return;
@@ -954,6 +1109,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     if (!heading) return;
     heading.focus();
   }, [detail?.id, notifyItem?.id, page, rootPage, view]);
+  useEffect(() => {
+    if (!quickPageFocus.current || quickRequest) return;
+    const heading = document.querySelector<HTMLElement>(".workspace h1, .workspace .empty h2[tabindex='-1']");
+    if (!heading) return;
+    quickPageFocus.current = false;
+    heading.focus();
+  }, [quickRequest, detail?.id, detailError, libraryError, visibleLibrary, page, rootPage]);
   const previousView = useRef(view);
   useEffect(() => {
     const returning = previousView.current === "admin" && view === "project";
@@ -992,6 +1154,38 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       persistSelection(selected, next);
       setMaterialError("");
     } catch (error) { setMaterialError(explainError(error, "无法选择素材")); }
+  }
+  function updateProjectPreferences(next: typeof projectPrefs) {
+    setProjectPrefs(next);
+    saveCollectionPrefs(PROJECT_PREFS_KEY, next);
+    setLibraryPage(0);
+  }
+  function updateAssetPreferences(next: typeof assetPrefs) {
+    setAssetPrefs(next);
+    saveCollectionPrefs(ASSET_PREFS_KEY, next);
+  }
+  function sortProjectsBy(key: ProjectSortKey) {
+    updateProjectPreferences({
+      ...projectPrefs,
+      sort: key,
+      direction: projectPrefs.sort === key ? (projectPrefs.direction === "asc" ? "desc" : "asc") : defaultDirection(PROJECT_SORTS, key),
+    });
+  }
+  function sortAssetsBy(key: AssetSortKey) {
+    updateAssetPreferences({
+      ...assetPrefs,
+      sort: key,
+      direction: assetPrefs.sort === key ? (assetPrefs.direction === "asc" ? "desc" : "asc") : defaultDirection(ASSET_SORTS, key),
+    });
+  }
+  function clearProjectFilters() {
+    setSearch("");
+    setProjectFilter("all");
+    setLibraryPage(0);
+  }
+  function clearAssetFilters() {
+    setAssetQuery("");
+    setAssetFilter("all");
   }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1384,7 +1578,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             </>}
         </section>
         <div className="login-visual" aria-hidden="true">
-          <span className="mark"><BrandMark size={48} /></span>
+          {loginArt && <img className="login-visual-image" src="/login-visual.jpg" alt="" width={1600} height={1000} loading="lazy" decoding="async" />}
         </div>
       </main>
     );
@@ -1401,6 +1595,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         <span className="mark"><BrandMark size={18} /></span>
         <strong>ReScene</strong>
         {unread > 0 && <span className="badge">{unread}</span>}
+        {narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
+          onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
       </header>
       <button className="nav-backdrop" type="button" tabIndex={-1} aria-label="关闭导航" onClick={() => { navReturnFocus.current = "toggle"; setNavOpen(false); }} />
       <aside ref={asideRef} tabIndex={-1} inert={narrow && !navOpen} onKeyDown={trapDrawerFocus}>
@@ -1408,11 +1604,21 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           <span className="mark"><BrandMark size={22} /></span>
           <strong>ReScene</strong>
         </div>
+        {!narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
+          onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
         <nav aria-label="主导航">
           <button type="button" aria-current={rootPage === "projects" && view !== "admin" ? "page" : undefined} onClick={() => { selectProject(""); goRoot("projects"); }}>项目列表</button>
           <button type="button" aria-current={rootPage === "notifications" ? "page" : undefined} onClick={() => { goRoot("notifications"); }}>通知{unread > 0 ? `（${unread}）` : ""}</button>
           <button type="button" aria-current={rootPage === "settings" ? "page" : undefined} onClick={() => { goRoot("settings"); }}>设置</button>
         </nav>
+        {sidebarProjects.length > 0 && <nav className="sidebar-projects" aria-label="项目快捷列表">
+          <h2>项目</h2>
+          <ul>
+            {sidebarProjects.map(project => <li key={project.id}><button type="button" aria-label={`打开项目：${project.name}`}
+              aria-current={selected === project.id && rootPage === "projects" ? "page" : undefined}
+              title={project.name} onClick={() => { goRoot("projects"); selectProject(project.id); }}>{project.name}</button></li>)}
+          </ul>
+        </nav>}
         {me && (
           <div className="aside-account">
             <div>
@@ -1457,7 +1663,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 </div>
                 {notifyError && <p role="alert">{notifyError.message} <button type="button" onClick={() => void loadNotifications(notifyFilter, notifyError.offset)}>重试</button></p>}
                 {notifications.length === 0 ? (notifyError ? null : <p className="muted" role="status">{notifyLoading || !notifyLoaded.current ? "正在加载通知…" : "暂无通知"}</p>) : (
-                  <ul>
+                  <ul aria-label="通知列表">
                     {notifications.map((item) => {
                       const kindLabel = NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind;
                       const levelLabel = item.kind === "announcement" && item.announcement_level ? ANNOUNCEMENT_LEVEL_LABELS[item.announcement_level] : null;
@@ -1485,8 +1691,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 key={settingsVisit}
                 client={client}
                 user={me}
-                platform={platform}
-                narrow={narrow}
                 category={settingsCategory}
                 onCategoryChange={setSettingsCategory}
                 onUserUpdate={setMe}
@@ -1497,12 +1701,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 isAdmin={Boolean(me?.is_admin)}
                 onOpenAdmin={() => setView("admin")}
                 appearance={effectiveAppearance}
+                dark={effectiveDark}
                 onAppearanceChange={changeAppearance}
                 appVersion={appVersion}
               />
             ) : page === "new-project" || page === "claim-invite" ? (
               <section className="panel">
-                <button type="button" onClick={() => setPage("")}>← 返回项目列表</button>
+                <button type="button" onClick={() => { selectProject(""); goRoot("projects"); }}>← 返回项目列表</button>
                 <h1 tabIndex={-1}>{page === "new-project" ? "新建项目" : "领取邀请"}</h1>
                 {page === "new-project" ? <form onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; runAction(async () => { await createProject(form); setPage(""); }); }}>
                   <label>项目名称<input name="name" required autoFocus /></label>
@@ -1516,11 +1721,21 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
               detailLoading ? (
                 <div className="empty"><span>…</span><h2>正在加载项目…</h2></div>
               ) : detailError ? (
-                <div className="empty" role="alert"><h2>无法打开项目</h2><p>{detailError}</p><button onClick={() => void refresh()}>重试加载</button><button onClick={() => selectProject("")}>返回项目列表</button></div>
-              ) : !loaded ? (
-                <div className="empty" role="status"><h2>正在加载项目…</h2></div>
+                <div className="empty" role="alert"><h2 tabIndex={-1}>无法打开项目</h2><p>{detailError}</p><button onClick={() => void refresh()}>重试加载</button><button onClick={() => selectProject("")}>返回项目列表</button></div>
               ) : libraryError ? (
-                <div className="empty" role="alert"><h2>无法加载项目</h2><p>{libraryError}</p><button type="button" onClick={() => void refresh()}>重试</button></div>
+                <div className="empty" role="alert"><h2 tabIndex={-1}>无法加载项目</h2><p>{libraryError}</p><button type="button" onClick={() => void refresh()}>重试</button></div>
+              ) : !visibleLibrary ? (
+                <div className="empty" role="status"><h2>正在加载项目…</h2></div>
+              ) : projects.length === 0 ? (
+                <section className="project-welcome">
+                  <div className="brand"><span className="mark"><BrandMark size={24} /></span><strong>ReScene</strong></div>
+                  <h1 tabIndex={-1}>还没有项目</h1>
+                  <p>创建项目后即可上传照片或视频。</p>
+                  <div className="library-actions">
+                    <button type="button" className="primary" onClick={() => goRoot("new-project")}>新建项目</button>
+                    <button type="button" onClick={() => goRoot("claim-invite")}>领取邀请</button>
+                  </div>
+                </section>
               ) : (
                 <section className="project-library">
                   <header className="library-toolbar">
@@ -1528,13 +1743,44 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       <h1 tabIndex={-1}>项目列表</h1>
                       <span className="library-count">{projects.length} 个项目</span>
                     </div>
-                    <label className="library-search">搜索项目<input value={search} onChange={(event) => { setSearch(event.target.value); setLibraryPage(0); }} /></label>
-                    <div className="library-actions"><button type="button" className="text-action" onClick={() => setPage("claim-invite")}>领取邀请</button><button type="button" className="primary" onClick={() => setPage("new-project")}>新建项目</button></div>
+                    <div className="library-actions"><button type="button" className="text-action" onClick={() => goRoot("claim-invite")}>领取邀请</button><button type="button" className="primary" onClick={() => goRoot("new-project")}>新建项目</button></div>
                   </header>
-                  {projects.length === 0 ? <div className="empty"><p>还没有项目。使用「新建项目」开始。</p></div> : library.count === 0 ? <div className="empty"><p>没有匹配的项目。</p><button type="button" onClick={() => setSearch("")}>清除筛选</button></div> : null}
-                  <div className="project-gallery">
-                    {library.items.map((project) => <ProjectCard key={project.id} client={client} project={project} summary={project} onOpen={() => selectProject(project.id)} />)}
-                  </div>
+                  <CollectionToolbar
+                    searchLabel="搜索项目"
+                    search={search}
+                    onSearch={(value) => { setSearch(value); setLibraryPage(0); }}
+                    filterLabel="筛选"
+                    filters={PROJECT_FILTERS}
+                    filter={projectFilter}
+                    onFilter={(value) => { setProjectFilter(value as ProjectFilter); setLibraryPage(0); }}
+                    sortLabel="排序方式"
+                    sorts={PROJECT_SORTS}
+                    sort={projectPrefs.sort}
+                    onSort={(value) => updateProjectPreferences({ ...projectPrefs, sort: value as ProjectSortKey, direction: defaultDirection(PROJECT_SORTS, value) })}
+                    direction={projectPrefs.direction}
+                    onDirection={() => updateProjectPreferences({ ...projectPrefs, direction: projectPrefs.direction === "asc" ? "desc" : "asc" })}
+                    viewLabel="显示方式"
+                    views={PROJECT_VIEWS}
+                    view={projectPrefs.view}
+                    onView={(value) => updateProjectPreferences({ ...projectPrefs, view: value as ProjectView })}
+                  />
+                  {library.count === 0 ? (
+                    <div className="collection-empty">
+                      <span>{search.trim() || projectFilter !== "all" ? "没有符合条件的内容。" : "还没有内容。"}</span>
+                      {(search.trim() || projectFilter !== "all") && <button type="button" onClick={clearProjectFilters}>清除筛选</button>}
+                    </div>
+                  ) : projectView === "detail" ? (
+                    <ProjectTable client={client} projects={library.items} sort={projectPrefs.sort} direction={projectPrefs.direction}
+                      onSort={sortProjectsBy} onOpen={(id) => selectProject(id)} />
+                  ) : (
+                    <div className="project-gallery" data-view={projectView}>
+                      {library.items.map((project) => <ProjectCard key={project.id} client={client} project={project} summary={project}
+                        view={projectView} onOpen={() => selectProject(project.id)} />)}
+                    </div>
+                  )}
+                  <p className="collection-footer" aria-live="polite">
+                    {collectionSummary(library.count, projects.length, "个项目", projectSortLabel, projectPrefs.direction)}
+                  </p>
                   {library.pages > 1 && <nav className="page-controls" aria-label="项目分页">
                     <button type="button" disabled={library.index === 0} onClick={() => setLibraryPage(library.index - 1)}>上一页</button>
                     <span>第 {library.index + 1} / {library.pages} 页</span>
@@ -1568,7 +1814,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       title={detail.has_active_jobs ? "存在进行中的任务，需先取消" : undefined}
                       onClick={() => {
                         if (!window.confirm(`确定删除项目“${detail.name}”？此操作不可撤销。`)) return;
-                        runAction(async () => { await client.deleteProject(selected); selectProject(""); setDetail(null); setProjects(await client.listProjectSummaries()); setMessage("项目已删除"); });
+                        runAction(async () => {
+                          const credential = client.getToken();
+                          await client.deleteProject(selected);
+                          if (client.getToken() !== credential) return;
+                          setProjectLibrary(current => current && current.owner === me?.id
+                            ? { ...current, items: current.items.filter(project => project.id !== selected) } : current);
+                          selectProject("");
+                          setMessage("项目已删除");
+                        });
                       }}
                     >删除项目</button>
                   </>}
@@ -1636,7 +1890,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 </nav>}
                 {pageRequest && <p role="status">正在加载第 {pageRequest.stack.length} 页…</p>}
                 {failedPage && <p role="alert">无法加载第 {failedPage.stack.length} 页 <button type="button" onClick={() => requestPage(failedPage)}>重试翻页</button></p>}
-                {page !== "project-management" && <div ref={workspaceGridRef} className={`workspace-grid pane-${pane}`} aria-busy={detailLoading}>
+                {page !== "project-management" && <div className={`workspace-grid pane-${pane}`} aria-busy={detailLoading}>
                   {pane === "materials" && <>
                   {page !== "configure" && <section className="panel upload-panel">
                     <div className="panel-title"><h2 ref={assetHeadingRef} tabIndex={-1}>素材</h2></div>
@@ -1661,20 +1915,106 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       </p>
                     ))}
                     {materialError && <p className="error" role="alert">{materialError}</p>}
-                    {detail.assets.length === 0 ? <p className="muted">暂无素材</p> : null}
-                    <div className="assets">
-                      {detail.assets.map((assetRow) => (
-                        <div className="asset-row" key={assetRow.id} data-status={assetRow.status}>
-                          <AssetPreview client={client} id={assetRow.id} filename={assetRow.filename} ready={assetRow.status === "READY"} />
-                          <label>
-                            <input type="checkbox" disabled={!canWrite || assetRow.status !== "READY"} checked={selectedAssets.some((item) => item.id === assetRow.id)} onChange={() => chooseAssets([assetRow])} />
-                            <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
-                            <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
-                          </label>
-                          {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
-                        </div>
-                      ))}
-                    </div>
+                    {detail.assets.length > 0 && (
+                      <CollectionToolbar
+                        searchLabel="搜索文件名"
+                        search={assetQuery}
+                        onSearch={setAssetQuery}
+                        filterLabel="筛选"
+                        filters={ASSET_FILTERS}
+                        filter={assetFilter}
+                        onFilter={(value) => setAssetFilter(value as AssetFilter)}
+                        sortLabel="排序方式"
+                        sorts={ASSET_SORTS}
+                        sort={assetPrefs.sort}
+                        onSort={(value) => updateAssetPreferences({ ...assetPrefs, sort: value as AssetSortKey, direction: defaultDirection(ASSET_SORTS, value) })}
+                        direction={assetPrefs.direction}
+                        onDirection={() => updateAssetPreferences({ ...assetPrefs, direction: assetPrefs.direction === "asc" ? "desc" : "asc" })}
+                        viewLabel="显示方式"
+                        views={ASSET_VIEWS}
+                        view={assetPrefs.view}
+                        onView={(value) => updateAssetPreferences({ ...assetPrefs, view: value as AssetView })}
+                      />
+                    )}
+                    {detail.assets.length === 0 ? <p className="muted">暂无素材</p> : arrangedAssets.length === 0 ? (
+                      <div className="collection-empty">
+                        <span>没有符合条件的内容。</span>
+                        <button type="button" onClick={clearAssetFilters}>清除筛选</button>
+                      </div>
+                    ) : assetPrefs.view === "detail" ? (
+                      <div className="collection-table-wrap">
+                        <table className="collection-table asset-table">
+                          <thead>
+                            <tr>
+                              <th scope="col" className="check"><span className="visually-hidden">选择</span></th>
+                              {ASSET_COLUMNS.map((column) => (
+                                <th key={column.key} scope="col" className={column.numeric ? "num" : undefined}
+                                  aria-sort={assetPrefs.sort === column.key ? (assetPrefs.direction === "asc" ? "ascending" : "descending") : undefined}>
+                                  <button type="button" onClick={() => sortAssetsBy(column.key)}>
+                                    {column.label}
+                                    {assetPrefs.sort === column.key ? <span aria-hidden="true">{assetPrefs.direction === "asc" ? "↑" : "↓"}</span> : null}
+                                  </button>
+                                </th>
+                              ))}
+                              <th scope="col"><span className="visually-hidden">操作</span></th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {arrangedAssets.map((assetRow) => (
+                              <tr key={assetRow.id} data-status={assetRow.status} aria-selected={selectedAssetIds.has(assetRow.id)}>
+                                <td className="check">
+                                  <input type="checkbox" aria-label={`选择 ${assetRow.filename}`} disabled={!canWrite || assetRow.status !== "READY"} checked={selectedAssetIds.has(assetRow.id)} onChange={() => chooseAssets([assetRow])} />
+                                </td>
+                                <td>
+                                  <span className="collection-name">
+                                    <span className="collection-thumb"><AssetPreview client={client} id={assetRow.id} filename={assetRow.filename} ready={assetRow.status === "READY"} /></span>
+                                    <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
+                                  </span>
+                                </td>
+                                <td className="num">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB</td>
+                                <td>{ASSET_STATUS_LABELS[assetRow.status]}</td>
+                                <td>{canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : assetPrefs.view === "list" ? (
+                      <div className="asset-list" role="list">
+                        {arrangedAssets.map((assetRow) => (
+                          <div className="asset-row asset-row-list" role="listitem" key={assetRow.id} data-status={assetRow.status} data-selected={selectedAssetIds.has(assetRow.id) ? "true" : undefined}>
+                            <span className="asset-select">
+                              <input type="checkbox" aria-label={`选择 ${assetRow.filename}`} disabled={!canWrite || assetRow.status !== "READY"} checked={selectedAssetIds.has(assetRow.id)} onChange={() => chooseAssets([assetRow])} />
+                            </span>
+                            <AssetPreview client={client} id={assetRow.id} filename={assetRow.filename} ready={assetRow.status === "READY"} />
+                            <span className="asset-list-text">
+                              <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
+                              <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
+                            </span>
+                            {canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className={`assets asset-grid asset-grid-${assetPrefs.view}`}>
+                        {arrangedAssets.map((assetRow) => (
+                          <div className="asset-row" key={assetRow.id} data-status={assetRow.status}>
+                            <AssetPreview client={client} id={assetRow.id} filename={assetRow.filename} ready={assetRow.status === "READY"} />
+                            <label>
+                              <input type="checkbox" aria-label={`选择 ${assetRow.filename}`} disabled={!canWrite || assetRow.status !== "READY"} checked={selectedAssetIds.has(assetRow.id)} onChange={() => chooseAssets([assetRow])} />
+                              <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
+                              <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
+                            </label>
+                            {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {detail.assets.length > 0 && (
+                      <p className="collection-footer" aria-live="polite">
+                        {collectionSummary(arrangedAssets.length, detail.assets.length, "张素材", assetSortLabel, assetPrefs.direction)}
+                      </p>
+                    )}
                     <PageControls label="素材" page={assetPages.length} next={detail.nextAssetCursor} busy={detailLoading} onChange={(cursor) => changePage("assets", cursor)} />
                   </section>}
                   {canWrite && page !== "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个 · {(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span><button type="button" disabled={uploading} onClick={() => { setMaterialError(""); setPage("configure"); }}>配置重建</button></section>}
@@ -1720,14 +2060,16 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                         <div className="job-head"><strong className="job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</strong><small>{stageLabel(latest.current_stage)}</small></div>
                         <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>
                         <p>{Math.round(latest.progress * 100)}% · {RECONSTRUCTION_PROFILES[latest.profile].title}{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
+                        {startedAt && <p className="muted">开始时间：{startedAt}</p>}
+                        {finishedAt && <p className="muted">结束时间：{finishedAt}</p>}
                         {latest.status === "QUEUED" ? <p className="muted">{queuedJobHint(online)}</p> : null}
-                        {latest.status === "FAILED" && (latest.error_code || latest.error_message) && <p className="error" role="status">{jobErrorHint(latest.error_code) || latest.error_message || latest.error_code}</p>}
+                        {latest.status === "FAILED" && (latest.error_code || latest.error_message) && <p className="error" role="status">{jobErrorHint(latest.error_code) || "任务失败。请打开运行日志查看详情。"}</p>}
                         {timeline.length > 0 && (
                           <details>
                             <summary>阶段记录</summary>
                             <ol className="timeline">
                               {timeline.map((row) => (
-                                <li key={row.key}><strong>{stageLabel(row.stage)}</strong><small>{row.status} · {Math.round(row.progress * 100)}%{row.message ? ` · ${row.message}` : ""}</small>{Object.keys(row.metrics).length > 0 && <code>{JSON.stringify(row.metrics)}</code>}</li>
+                                <li key={row.key}><strong>{stageLabel(row.stage)}</strong><small>{stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%{row.stage !== "queued" && row.message ? ` · ${row.message}` : ""}{stageMetricsSummary(row.metrics) ? ` · ${stageMetricsSummary(row.metrics)}` : ""}</small></li>
                               ))}
                             </ol>
                           </details>
@@ -1855,6 +2197,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         )}
         {message && <div className="toast" role="status">{message} <button aria-label="关闭通知" onClick={() => setMessage("")}>×</button></div>}
       </section>
+      {quickOpen && <QuickActions projects={projects} onDismiss={dismissQuickActions} onSelect={selectQuickAction} />}
     </main>
   );
 }

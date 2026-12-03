@@ -48,6 +48,14 @@ export RESCENE_PUBLIC_WEB_URL=http://localhost:3000
 
 在另一个终端执行 `pnpm --filter rescene-web dev`，访问 `http://localhost:3000` 并自行注册账号。开发默认密钥只适合本机回环环境，不能用于公开部署。上传和 STS 依赖 OSS 配置，重建任务依赖 GPU Worker；启动 API 和 Web 不等于验证了完整链路。
 
+### 任务事件流并发预算
+
+`GET /v1/jobs/{job_id}/events` 的并发流由两个正整数环境变量限制：`RESCENE_JOB_EVENT_STREAM_LIMIT`（每个 API 进程默认 12）和 `RESCENE_JOB_EVENT_STREAM_PER_USER`（每个登录账号默认 3）。两者同时生效，较小的一边先触发；零或负数会让 API 启动失败。它们限制同时打开的连接数，不是请求频率。
+
+预算按进程计算，不是集群范围。`infra/api/Dockerfile` 默认 `--workers 1`，此时上限就是整个 API 实例的预算；用 CLI 启动多个 worker 时每个进程独立计数，总预算按进程数放大，调高前先核对数据库连接池容量。默认值只是保守起点，不是按生产容量测量出的最优值。
+
+达到上限时 API 立即返回 `429`、`X-Error-Code: job.events_capacity` 和 `Cache-Control: no-store`，不排队，也不让请求占位等待。客户端应改用 `GET /v1/jobs/{job_id}` 轮询任务快照，不要再重试事件流；共享 API 客户端会自动按正常轮询间隔切换。
+
 ### 邮箱验证码联调
 
 登录页的「使用邮箱验证码登录」和「忘记密码」依赖 SMTP 投递。未配置 SMTP 时，开发环境（默认 `RESCENE_ENV=development`）把验证码写入 API 的 `WARNING` 日志，便于本机联调：
@@ -156,17 +164,21 @@ CI 对 PR 的 head 分支名执行同一 `--branch` 校验。
 pnpm quality
 ```
 
-它依次执行版本一致性检查、Ruff 格式与 lint、API 请求 schema 的 mypy、pytest、所有 workspace 的 typecheck 和 test，以及 `pnpm check:theme-init` 和 `pnpm test:tokens`；不包含原生 Rust 检查、各端构建或镜像构建。也可分别运行：
+它依次执行版本一致性检查、Ruff 格式与 lint、API 请求 schema 的 mypy、pytest、契约 fixture 与 Zod 契约检查、所有 workspace 的 typecheck 和 test，以及 `pnpm check:theme-init` 和 `pnpm test:tokens`；不包含原生 Rust 检查、各端构建或镜像构建。也可分别运行：
 
 ```bash
 pnpm check:versions
 python -m ruff format --check src tests scripts
 python -m ruff check src tests scripts
 python -m mypy --follow-imports=skip src/rescene_api/schemas.py
+python scripts/generate_contract_fixtures.py --check
+node scripts/check-api-contracts.mjs
 python -m pytest -q
 pnpm -r typecheck
 pnpm -r test
 ```
+
+需要 Worker、TUI 与 scipy 评测依赖的完整本地环境时，运行 `python -m pip install -e ".[api,worker,dev,tui,eval]"`。
 
 Python/API 改动至少运行相关测试和 Python 检查；共享契约改动还需覆盖各调用端的类型和测试；桌面壳改动需运行 Rust 检查。按受影响的平台运行构建，配置要求以工作流为准。`pnpm quality` 不启动 CI 的 PostgreSQL 服务，本地 SQLite 结果不能替代 PostgreSQL 测试。
 

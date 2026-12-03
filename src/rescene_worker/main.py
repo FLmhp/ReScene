@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tarfile
 import time
+import traceback
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator
@@ -189,6 +190,14 @@ class UnsafeCheckpoint(RuntimeError):
 
 class CheckpointTransferError(RuntimeError):
     """A checkpoint download failed without proving the archive is corrupt."""
+
+
+class AssetTransferError(RuntimeError):
+    """Downloaded bytes do not match the declared size/hash; retry the transfer."""
+
+
+class AssetProbeError(RuntimeError):
+    """The probe itself timed out or could not run; the media may still be valid."""
 
 
 # Disk, permission, and quota failures are local infrastructure problems; retrying
@@ -426,17 +435,29 @@ def monitor_job(
                     bucket, job_dir, job["output_prefix"], stage, include_outputs=False, key_name=f"{stage}-degraded"
                 )
             check_lease(events)
-            api.post(
-                f"{endpoint}/stage",
-                {
-                    "stage": stage,
-                    "status": state.get("status", "running"),
-                    "progress": stage_progress(stage, str(state.get("status"))),
-                    "message": state.get("error"),
-                    "metrics": {"duration_seconds": state.get("duration_seconds")},
-                    "resume_artifact_key": resume_key,
-                },
-            )
+            message = state.get("error")
+            if message is not None:
+                message = str(message)[:2000]
+            try:
+                api.post(
+                    f"{endpoint}/stage",
+                    {
+                        "stage": stage,
+                        "status": state.get("status", "running"),
+                        "progress": stage_progress(stage, str(state.get("status"))),
+                        "message": message,
+                        "metrics": {"duration_seconds": state.get("duration_seconds")},
+                        "resume_artifact_key": resume_key,
+                    },
+                )
+            except (urllib.error.HTTPError, OSError, RuntimeError) as error:
+                print(
+                    f"{job['job_id']} stage report failed: {type(error).__name__}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                events[0].wait(2)
+                continue
             sent[stage] = modified
         if finished:
             return
@@ -498,7 +519,7 @@ def safe_cleanup(job_dir: Path, work_root: Path) -> None:
 def validate_asset(path: Path, size: int, sha256: str | None) -> Path:
     """Verify the downloaded bytes and check that the input can be decoded."""
     if path.stat().st_size != size or (sha256 and sha256_file(path) != sha256):
-        raise InvalidInput(f"Asset integrity check failed: {path.name}")
+        raise AssetTransferError(f"Asset integrity check failed: {path.name}")
     try:
         if path.suffix in IMAGE_SUFFIXES:
             with Image.open(path) as image:
@@ -513,26 +534,29 @@ def validate_asset(path: Path, size: int, sha256: str | None) -> Path:
             if actual != expected:
                 path = path.rename(path.with_suffix(".png" if actual == "PNG" else ".jpg"))
         else:
-            result = subprocess.run(
-                [
-                    imageio_ffmpeg.get_ffmpeg_exe(),
-                    "-nostdin",
-                    "-v",
-                    "error",
-                    "-xerror",
-                    *video_input_args(path),
-                    "-map",
-                    "0:v:0",
-                    "-frames:v",
-                    "1",
-                    "-f",
-                    "framehash",
-                    "-",
-                ],
-                capture_output=True,
-                check=True,
-                timeout=45,
-            )
+            try:
+                result = subprocess.run(
+                    [
+                        imageio_ffmpeg.get_ffmpeg_exe(),
+                        "-nostdin",
+                        "-v",
+                        "error",
+                        "-xerror",
+                        *video_input_args(path),
+                        "-map",
+                        "0:v:0",
+                        "-frames:v",
+                        "1",
+                        "-f",
+                        "framehash",
+                        "-",
+                    ],
+                    capture_output=True,
+                    check=True,
+                    timeout=45,
+                )
+            except (subprocess.TimeoutExpired, OSError) as error:
+                raise AssetProbeError(f"Cannot probe asset: {path.name}") from error
             if not any(line and not line.startswith(b"#") for line in result.stdout.splitlines()):
                 raise InvalidInput(f"No decodable video frame: {path.name}")
     except (OSError, ValueError, Image.DecompressionBombError, subprocess.SubprocessError) as error:
@@ -644,10 +668,9 @@ def execute_attempt(
                 {"error_code": "INVALID_INPUT", "error_message": invalid, "retryable": False},
             )
             return
-        tail = log_path.read_text(encoding="utf-8", errors="replace")[-4000:]
         api.post(
             f"{endpoint}/fail",
-            {"error_code": "ENGINE_FAILED", "error_message": tail[-4000:] or "Engine failed", "retryable": False},
+            {"error_code": "ENGINE_FAILED", "error_message": "Engine failed", "retryable": False},
         )
         return
     metrics_path = output_dir / "metrics.json"
@@ -673,14 +696,25 @@ def execute(config: WorkerConfig, job: dict, lock_fd: int) -> None:
                 execute_attempt(api, endpoint, job, job_dir, events, lock_fd)
             except LeaseLost:
                 raise
-            except (InvalidInput, OSError, RuntimeError, oss2.exceptions.OssError, tarfile.TarError) as error:
-                code = (
-                    "CANCELLED"
-                    if events[0].is_set()
-                    else "INVALID_INPUT"
-                    if isinstance(error, InvalidInput)
-                    else "INFRASTRUCTURE_ERROR"
-                )
+            except Exception as error:
+                if events[0].is_set():
+                    code = "CANCELLED"
+                elif isinstance(error, InvalidInput):
+                    code = "INVALID_INPUT"
+                elif isinstance(
+                    error,
+                    (
+                        AssetTransferError,
+                        AssetProbeError,
+                        OSError,
+                        RuntimeError,
+                        oss2.exceptions.OssError,
+                        tarfile.TarError,
+                    ),
+                ):
+                    code = "INFRASTRUCTURE_ERROR"
+                else:
+                    code = "ENGINE_FAILED"
                 print(f"{job_id} attempt {attempt}: {code} ({type(error).__name__})", flush=True)
                 if not events[1].is_set():
                     api.post(
@@ -700,19 +734,36 @@ def run_forever() -> None:
     config.work_root.mkdir(parents=True, exist_ok=True)
     drain_file = Path(os.environ.get("RESCENE_DRAIN_FILE", "/root/autodl-tmp/rescene/state/drain"))
     api = Api(config)
+    idle_note = ""
     while True:
         try:
             if drain_file.exists():
+                if idle_note != "drain":
+                    print("worker idle: drain file present", file=sys.stderr, flush=True)
+                    idle_note = "drain"
                 time.sleep(config.poll_seconds)
                 continue
             with gpu_slot() as lock_fd:
-                if lock_fd is not None and not gpu_has_compute_process():
-                    job = api.post("/v1/worker/lease").get("job")
-                    if job:
-                        execute(config, job, lock_fd)
-                        continue
+                if lock_fd is None:
+                    if idle_note != "lock":
+                        print("worker idle: GPU lock is held by another process", file=sys.stderr, flush=True)
+                        idle_note = "lock"
+                    time.sleep(config.poll_seconds)
+                    continue
+                if gpu_has_compute_process():
+                    if idle_note != "compute":
+                        print("worker idle: GPU compute process detected", file=sys.stderr, flush=True)
+                        idle_note = "compute"
+                    time.sleep(config.poll_seconds)
+                    continue
+                idle_note = ""
+                job = api.post("/v1/worker/lease").get("job")
+                if job:
+                    execute(config, job, lock_fd)
+                    continue
             time.sleep(config.poll_seconds)
-        except (OSError, RuntimeError, urllib.error.URLError, oss2.exceptions.OssError) as error:
+        except Exception as error:  # noqa: BLE001 - the only worker must never die
+            traceback.print_exc()
             print(f"worker error: {type(error).__name__}", file=sys.stderr, flush=True)
             time.sleep(max(10, config.poll_seconds))
 

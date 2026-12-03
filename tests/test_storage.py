@@ -69,3 +69,46 @@ def test_preview_scopes_read_and_signs_fixed_small_image() -> None:
     bucket.return_value.sign_url.assert_called_once_with(
         "GET", key, 300, params={"x-oss-process": "image/resize,m_lfit,w_320,h_320/auto-orient,1"}
     )
+
+
+def test_preview_batch_scopes_project_prefixes_and_signs_each_unique_key() -> None:
+    storage = object.__new__(OssStorage)
+    storage.config = SimpleNamespace(oss_bucket="bucket", oss_endpoint="https://oss-cn-beijing.aliyuncs.com")
+    storage.assume = Mock(return_value=TemporaryCredentials("id", "secret", "token", "later"))
+    keys = [
+        "projects/p/assets/a/original/a.jpg",
+        "projects/q/assets/b/original/b.jpg",
+        "projects/p/assets/a/original/a.jpg",
+    ]
+    with patch("rescene_api.storage.oss2.StsAuth") as auth, patch("rescene_api.storage.oss2.Bucket") as bucket:
+        urls = storage.signed_previews(keys, ["p", "q", "p"])
+
+    auth.assert_called_once_with("id", "secret", "token")
+    storage.assume.assert_called_once()
+    assert storage.assume.call_args.args == (
+        "asset-preview",
+        [
+            {
+                "Effect": "Allow",
+                "Action": ["oss:GetObject"],
+                "Resource": [
+                    "acs:oss:*:*:bucket/projects/p/assets/*",
+                    "acs:oss:*:*:bucket/projects/q/assets/*",
+                ],
+            }
+        ],
+    )
+    assert bucket.return_value.sign_url.call_count == 2
+    for call, key in zip(bucket.return_value.sign_url.call_args_list, keys[:2], strict=True):
+        assert call.args == ("GET", key, 300)
+        assert call.kwargs == {"params": {"x-oss-process": "image/resize,m_lfit,w_320,h_320/auto-orient,1"}}
+    assert set(urls) == set(keys)
+
+
+def test_preview_batch_without_keys_skips_sts() -> None:
+    storage = object.__new__(OssStorage)
+    storage.config = SimpleNamespace(oss_bucket="bucket", oss_endpoint="https://oss-cn-beijing.aliyuncs.com")
+    storage.assume = Mock()
+
+    assert storage.signed_previews([], []) == {}
+    storage.assume.assert_not_called()

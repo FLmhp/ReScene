@@ -10,15 +10,19 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import selectors
+import signal
+import subprocess
 import sys
 import textwrap
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
 
-from rescene.tui.process import CliResult, run_cli
+from rescene.tui.process import CliResult, run_cli, sanitize_display_text
 
 _PROCESS_TIMEOUT = 60
 
@@ -107,6 +111,50 @@ def test_real_cli_rejects_bad_arguments(tmp_path: Path, monkeypatch: pytest.Monk
     stderr = sink.text("stderr")
     assert "not-a-real-flag" in stderr
     assert "usage" in stderr.casefold()
+
+
+def test_display_text_strips_controls_but_keeps_text() -> None:
+    assert sanitize_display_text("a\x1b[31mb\x07c") == "a [31mb c"
+    assert sanitize_display_text("重建") == "重建"
+
+
+def test_unterminated_osc_resumes_later_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_fake_cli(
+        tmp_path,
+        monkeypatch,
+        """
+        import sys
+
+        sys.stdout.buffer.write(b"\\x1b]0;" + b"A" * 5000 + b"\\nerror\\n")
+        sys.stdout.buffer.flush()
+        """,
+    )
+
+    result, sink = asyncio.run(_collect(["anything"]))
+
+    assert result == CliResult(returncode=0, cancelled=False)
+    stdout = sink.text("stdout")
+    assert "error" in stdout
+    assert "\x1b" not in stdout
+
+
+def test_cli_ignores_working_directory_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    shadow = tmp_path / "shadow"
+    package = shadow / "rescene"
+    package.mkdir(parents=True)
+    sentinel = tmp_path / "shadow-ran.txt"
+    (package / "__init__.py").write_text(
+        f"from pathlib import Path\n\nPath({str(sentinel)!r}).write_text('ran', encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    (package / "cli.py").write_text("raise SystemExit(99)\n", encoding="utf-8")
+
+    monkeypatch.chdir(shadow)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    result, _ = asyncio.run(_collect(["--help"]))
+
+    assert result.returncode == 0
+    assert not sentinel.exists()
 
 
 def test_split_utf8_crlf_eof_and_long_rows(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -280,6 +328,54 @@ def test_cancel_terminates_descendant_process(tmp_path: Path, monkeypatch: pytes
     _wait_until_dead(pid)
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX process-group escape")
+def test_cancel_with_escaped_pipe_holder_returns(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _write_fake_cli(
+        tmp_path,
+        monkeypatch,
+        """
+        import subprocess
+        import sys
+        import time
+
+        grandchild = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(300)"],
+            start_new_session=True,
+        )
+        sys.stderr.write(str(grandchild.pid) + "\\n")
+        sys.stderr.write("READY\\n")
+        sys.stderr.flush()
+        time.sleep(300)
+        """,
+    )
+
+    async def scenario() -> tuple[CliResult, int, float]:
+        sink = Sink()
+        cancel = asyncio.Event()
+        task = asyncio.create_task(run_cli(["anything"], sink.write, cancel))
+        pid = 0
+        try:
+            await asyncio.wait_for(sink.ready.wait(), 20)
+            pid = int(next(row for source, row in sink.rows if source == "stderr"))
+            started = time.monotonic()
+            cancel.set()
+            result = await asyncio.wait_for(task, 15)
+            return result, pid, time.monotonic() - started
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+            if pid:
+                with suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)
+
+    result, pid, elapsed = asyncio.run(scenario())
+
+    assert result.cancelled is True
+    assert elapsed < 10
+    _wait_until_dead(pid)
+
+
 def test_cancel_before_start_returns_without_spawning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     sentinel = tmp_path / "launched.txt"
     _write_fake_cli(
@@ -321,3 +417,108 @@ def test_natural_completion_reports_actual_exit_code(
         assert [row for _, row in sink.rows] == ["done"]
     else:
         assert sink.rows == []
+
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="PR_SET_PDEATHSIG is Linux-only")
+def test_parent_death_kills_cli_and_engine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake_root = _write_fake_cli(
+        tmp_path,
+        monkeypatch,
+        """
+        import os
+        import subprocess
+        import sys
+        import time
+
+        engine = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
+        print(f"cli:{os.getpid()}", flush=True)
+        print(f"engine:{engine.pid}", flush=True)
+        print("READY", file=sys.stderr, flush=True)
+        time.sleep(300)
+        """,
+    )
+    real_src = Path(__file__).resolve().parents[1] / "src"
+    helper = tmp_path / "helper.py"
+    helper.write_text(
+        textwrap.dedent(
+            f"""
+            import asyncio
+            import os
+            import sys
+
+            sys.path.insert(0, {str(real_src)!r})
+            from rescene.tui.process import run_cli
+
+            os.environ["PYTHONPATH"] = {str(fake_root)!r}
+
+            def write(source, row):
+                print(f"{{source}}:{{row}}", flush=True)
+
+            async def main():
+                print(f"parent:{{os.getpid()}}", flush=True)
+                await run_cli(["anything"], write, asyncio.Event())
+
+            asyncio.run(main())
+            """
+        ),
+        encoding="utf-8",
+    )
+    process = subprocess.Popen(
+        [sys.executable, str(helper)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=os.environ | {"PYTHONPATH": str(real_src)},
+    )
+    selector = selectors.DefaultSelector()
+    buffers = {process.stdout: bytearray(), process.stderr: bytearray()}
+    seen: dict[str, int] = {}
+    ready = False
+    try:
+        for stream in buffers:
+            selector.register(stream, selectors.EVENT_READ)
+        deadline = time.monotonic() + 30
+        while not ready or not {"cli", "engine"} <= seen.keys():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise AssertionError(f"helper did not start the CLI: pids={seen}")
+            for key, _ in selector.select(remaining):
+                chunk = os.read(key.fd, 65536)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                    continue
+                buffer = buffers[key.fileobj]
+                buffer.extend(chunk)
+                while (index := buffer.find(b"\n")) >= 0:
+                    line = buffer[:index].decode("utf-8", "replace")
+                    del buffer[: index + 1]
+                    source, _, row = line.partition(":")
+                    if source == "stdout":
+                        name, _, value = row.partition(":")
+                        if value.isdigit():
+                            seen[name] = int(value)
+                    elif source == "parent" and row.isdigit():
+                        seen["parent"] = int(row)
+                    elif row == "READY":
+                        ready = True
+
+        assert seen["parent"] == process.pid
+        cli_pid = seen["cli"]
+        engine_pid = seen["engine"]
+
+        os.kill(process.pid, signal.SIGKILL)
+        process.wait(timeout=10)
+
+        _wait_until_dead(cli_pid, timeout=30)
+        _wait_until_dead(engine_pid, timeout=30)
+    finally:
+        selector.close()
+        if process.poll() is None:
+            with suppress(ProcessLookupError):
+                os.kill(process.pid, signal.SIGKILL)
+        process.wait(timeout=10)
+        for stream in buffers:
+            stream.close()
+        for pid in seen.values():
+            if pid != process.pid and _process_running(pid):
+                with suppress(ProcessLookupError):
+                    os.kill(pid, signal.SIGKILL)

@@ -1,6 +1,6 @@
 import { ResceneApiError, ResceneClient, type JobEvent } from "@rescene/api-client";
-import type { AdminUserPage, AppNotification, JobLog, User } from "@rescene/schemas";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { AdminUserPage, AppNotification, JobLog, ProjectSummary, User } from "@rescene/schemas";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UploadAdapter } from "@rescene/uploader";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
@@ -982,6 +982,7 @@ describe("management console", () => {
     await openAdminConsole();
     await userEvent.click(screen.getByRole("tab", { name: "公告管理" }));
     await userEvent.click(screen.getByRole("button", { name: "发布公告" }));
+    expect(await screen.findByRole("heading", { name: "发布公告" })).toBeTruthy();
     await userEvent.type(screen.getByLabelText("标题"), "维护公告");
     await userEvent.type(screen.getByLabelText("正文"), "今晚 23:00 起维护一小时。");
     await userEvent.selectOptions(screen.getByLabelText("级别"), "warning");
@@ -994,6 +995,143 @@ describe("management console", () => {
     expect(call).toBeTruthy();
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ title: "维护公告", body: "今晚 23:00 起维护一小时。", level: "warning" });
     expect((call?.[1]?.headers as Record<string, string> | undefined)?.["Idempotency-Key"]).toBeTruthy();
+  });
+
+  it("copies an announcement into a new draft without mutating the published one", async () => {
+    const original = {
+      id: "an1",
+      title: "维护公告",
+      body: "今晚停机维护。",
+      level: "critical",
+      created_by: "u1",
+      created_at: "2026-01-01T00:00:00Z",
+      recipient_count: 3,
+      read_count: 1,
+      mail_pending: 0,
+      mail_accepted: 2,
+      mail_failed: 0,
+      mail_unknown: 0,
+    };
+    const rows: unknown[] = [original];
+    stubFetch(
+      adminRoutes({
+        "/v1/announcements": () => rows,
+        "POST /v1/announcements": () => {
+          const created = {
+            id: "an2",
+            title: "维护公告（二）",
+            body: "今晚停机维护。",
+            level: "critical",
+            created_by: "u1",
+            created_at: "2026-01-02T00:00:00Z",
+            recipient_count: 3,
+            read_count: 0,
+            mail_pending: 2,
+            mail_accepted: 0,
+            mail_failed: 0,
+            mail_unknown: 0,
+          };
+          rows.unshift(created);
+          return created;
+        },
+      }),
+    );
+    const announcementWrites = () =>
+      vi.mocked(fetch).mock.calls.filter(
+        ([input, init]) =>
+          (init?.method ?? "GET").toUpperCase() !== "GET" && String(input).includes("/v1/announcements"),
+      );
+
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openAdminConsole();
+    await userEvent.click(screen.getByRole("tab", { name: "公告管理" }));
+    await waitFor(() => expect(screen.getByText("维护公告")).toBeTruthy());
+    await userEvent.click(screen.getByRole("button", { name: "复制为新公告" }));
+
+    expect(await screen.findByRole("heading", { name: "复制为新公告" })).toBeTruthy();
+    expect(screen.getByLabelText<HTMLInputElement>("标题").value).toBe("维护公告");
+    expect(screen.getByLabelText<HTMLTextAreaElement>("正文").value).toBe("今晚停机维护。");
+    expect(screen.getByLabelText<HTMLSelectElement>("级别").value).toBe("critical");
+    expect(screen.getByText("将作为新公告发布，原公告不会更改。")).toBeTruthy();
+    expect(announcementWrites()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: /返回公告列表/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "复制为新公告" })).toBeTruthy());
+    expect(announcementWrites()).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "复制为新公告" }));
+
+    await userEvent.clear(screen.getByLabelText("标题"));
+    await userEvent.type(screen.getByLabelText("标题"), "维护公告（二）");
+    await userEvent.click(screen.getByRole("button", { name: "预览并发布" }));
+    expect(await screen.findByRole("heading", { name: "发布预览" })).toBeTruthy();
+    expect(screen.getByText("将作为新公告发布，原公告不会更改。")).toBeTruthy();
+    expect(screen.getByText("重要公告还将邮件通知已订阅且已验证邮箱的用户。")).toBeTruthy();
+    expect(announcementWrites()).toHaveLength(0);
+
+    await userEvent.click(screen.getByRole("button", { name: "确认发布" }));
+    await waitFor(() => expect(screen.getAllByText("维护公告（二）").length).toBeGreaterThan(0));
+    expect(screen.getAllByText("维护公告").length).toBeGreaterThan(0);
+    expect(screen.getByText(/站内 3 \/ 已读 0/)).toBeTruthy();
+    expect(screen.getByText(/邮件 待发送 2 \/ 已接受 0/)).toBeTruthy();
+    const writes = announcementWrites();
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.[1]?.method).toBe("POST");
+    expect(String(writes[0]?.[0])).toMatch(/\/v1\/announcements$/);
+    expect((writes[0]?.[1]?.headers as Record<string, string> | undefined)?.["Idempotency-Key"]).toBeTruthy();
+    expect(JSON.parse(String(writes[0]?.[1]?.body))).toEqual({ title: "维护公告（二）", body: "今晚停机维护。", level: "critical" });
+  });
+
+  it("reuses the announcement key across retries and rotates it after an edit", async () => {
+    let attempts = 0;
+    const created = {
+      id: "an2",
+      title: "维护公告",
+      body: "今晚停机维护。",
+      level: "warning",
+      created_by: "u1",
+      created_at: "2026-01-02T00:00:00Z",
+    };
+    stubFetch(
+      adminRoutes({
+        "/v1/announcements": [],
+        "POST /v1/announcements": () => (++attempts < 3 ? { status: 503 } : created),
+      }),
+    );
+    const postKeys = () =>
+      vi.mocked(fetch).mock.calls
+        .filter(([input, init]) => String(input).endsWith("/v1/announcements") && init?.method === "POST")
+        .map(([, init]) => (init?.headers as Record<string, string> | undefined)?.["Idempotency-Key"]);
+
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openAdminConsole();
+    await userEvent.click(screen.getByRole("tab", { name: "公告管理" }));
+    await userEvent.click(screen.getByRole("button", { name: "发布公告" }));
+    await userEvent.type(screen.getByLabelText("标题"), "维护公告");
+    await userEvent.type(screen.getByLabelText("正文"), "今晚停机维护。");
+    await userEvent.selectOptions(screen.getByLabelText("级别"), "warning");
+    await userEvent.click(screen.getByRole("button", { name: "预览并发布" }));
+    await userEvent.click(screen.getByRole("button", { name: "确认发布" }));
+    await waitFor(() => expect(attempts).toBe(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "确认发布" }).hasAttribute("disabled")).toBe(false));
+    expect(postKeys()).toHaveLength(1);
+    const firstKey = postKeys()[0];
+    expect(firstKey).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /返回编辑/ }));
+    expect(screen.getByRole("heading", { name: "发布公告" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "预览并发布" }));
+    await userEvent.click(screen.getByRole("button", { name: "确认发布" }));
+    await waitFor(() => expect(attempts).toBe(2));
+    await waitFor(() => expect(screen.getByRole("button", { name: "确认发布" }).hasAttribute("disabled")).toBe(false));
+    expect(postKeys()[1]).toBe(firstKey);
+
+    await userEvent.click(screen.getByRole("button", { name: /返回编辑/ }));
+    await userEvent.type(screen.getByLabelText("标题"), "（二）");
+    await userEvent.click(screen.getByRole("button", { name: "预览并发布" }));
+    await userEvent.click(screen.getByRole("button", { name: "确认发布" }));
+    await waitFor(() => expect(attempts).toBe(3));
+    expect(postKeys()[2]).not.toBe(firstKey);
+    expect(new Set(postKeys()).size).toBe(2);
   });
 
   it("retracts an announcement after warning that mail cannot be recalled", async () => {
@@ -1221,15 +1359,115 @@ describe("appearance", () => {
     await userEvent.click(screen.getByRole("button", { name: "外观" }));
     expect(screen.getByRole("heading", { name: "外观" })).toBeTruthy();
 
-    await userEvent.selectOptions(screen.getByLabelText("外观主题"), "dark");
+    await userEvent.click(screen.getByRole("radio", { name: "深色" }));
     await waitFor(() => expect(document.documentElement.dataset.theme).toBe("dark"));
     expect(localStorage.getItem("rescene-theme")).toBe("dark");
-    await userEvent.selectOptions(screen.getByLabelText("字体大小"), "large");
+    await userEvent.selectOptions(screen.getByLabelText("界面字号"), "large");
     await waitFor(() => expect(document.documentElement.dataset.fontSize).toBe("large"));
     const stored = JSON.parse(localStorage.getItem("rescene-display") ?? "{}") as { fontSize?: string };
     expect(stored.fontSize).toBe("large");
-    await userEvent.selectOptions(screen.getByLabelText("外观主题"), "light");
+    await userEvent.click(screen.getByRole("radio", { name: "浅色" }));
     expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("locates an advanced settings result, keeps the query while in settings, and clears it on leaving", async () => {
+    vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+      matches: query.includes("1024px"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    })));
+    stubFetch(routeTable());
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await screen.findByRole("heading", { name: "项目列表" });
+    async function navigate(name: string) {
+      await userEvent.click(screen.getByRole("button", { name: "打开导航" }));
+      await userEvent.click(screen.getByRole("button", { name }));
+    }
+    await navigate("设置");
+    const search = screen.getByRole("searchbox", { name: "搜索设置" });
+    expect(screen.getByRole("button", { name: "账户与安全" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("button", { name: "← 返回设置" })).toBeNull();
+    fireEvent.change(search, { target: { value: " 管理控制台 " } });
+    expect(screen.getByRole("status").textContent).toBe("没有匹配的设置");
+    await userEvent.click(screen.getByRole("button", { name: "清除" }));
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: " 日志字号 " } });
+    await userEvent.click(screen.getByRole("button", { name: "外观 › 运行日志" }));
+    const target = screen.getByRole("heading", { name: "运行日志" });
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    await userEvent.selectOptions(screen.getByLabelText("日志字号"), "extra-large");
+    expect(document.documentElement.dataset.logFontSize).toBe("extra-large");
+    expect((screen.getByRole("searchbox", { name: "搜索设置" }) as HTMLInputElement).value).toBe(" 日志字号 ");
+    const result = screen.getByRole("button", { name: "外观 › 运行日志" });
+    expect(result.getAttribute("aria-current")).toBe("page");
+    await userEvent.click(result);
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    await navigate("项目列表");
+    await navigate("设置");
+    expect((screen.getByRole("searchbox", { name: "搜索设置" }) as HTMLInputElement).value).toBe("");
+    await userEvent.click(screen.getByRole("button", { name: "外观" }));
+    expect(screen.queryByLabelText("日志字号")).toBeNull();
+  });
+
+  it("previews and commits valid split colors without losing either mode or resetting other device choices", async () => {
+    stubFetch(routeTable());
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await screen.findByRole("heading", { name: "项目列表" });
+    fireEvent.click(screen.getByRole("button", { name: "设置" }));
+    fireEvent.click(screen.getByRole("button", { name: "外观" }));
+    fireEvent.click(screen.getByRole("radio", { name: "浅色" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "分别设置浅色和深色" }));
+    const root = document.documentElement;
+    const background = screen.getByLabelText("背景色");
+    const fill = () => root.style.getPropertyValue("--bg");
+    const saved = () => localStorage.getItem("rescene-display");
+    const apply = () => fireEvent.click(screen.getByRole("button", { name: "应用配色" }));
+    const initial = saved();
+
+    fireEvent.change(background, { target: { value: "blue" } });
+    apply();
+    expect(screen.getByRole("alert").textContent).toBe("请输入 6 位十六进制颜色");
+    expect(saved()).toBe(initial);
+    fireEvent.change(background, { target: { value: "#101010" } });
+    apply();
+    expect(screen.getByRole("alert").textContent).toContain("此配色对比度不足");
+    expect(saved()).toBe(initial);
+    fireEvent.change(background, { target: { value: "#FAF8F4" } });
+    expect(fill()).not.toBe("#FAF8F4");
+    apply();
+    expect(fill()).toBe("#FAF8F4");
+    fireEvent.click(screen.getByRole("button", { name: "深色" }));
+    fireEvent.change(background, { target: { value: "#182023" } });
+    apply();
+    expect(root.dataset.theme).toBe("light");
+    expect(fill()).toBe("#FAF8F4");
+    fireEvent.click(screen.getByRole("radio", { name: "深色" }));
+    expect(fill()).toBe("#182023");
+    fireEvent.click(screen.getByRole("checkbox", { name: "分别设置浅色和深色" }));
+    expect(fill()).not.toBe("#182023");
+    fireEvent.click(screen.getByRole("checkbox", { name: "分别设置浅色和深色" }));
+    expect(fill()).toBe("#182023");
+    expect(screen.getByRole("button", { name: "深色" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.change(screen.getByLabelText("背景色"), { target: { value: "#243344" } });
+    fireEvent.click(screen.getByRole("button", { name: "取消编辑" }));
+    expect((screen.getByLabelText("背景色") as HTMLInputElement).value).toBe("#182023");
+    const currentBackground = screen.getByLabelText("背景色") as HTMLInputElement;
+    fireEvent.change(currentBackground, { target: { value: "#243344" } });
+    expect(currentBackground.value).toBe("#243344");
+    fireEvent.pointerDown(screen.getByRole("heading", { name: "字号与布局" }));
+    expect(currentBackground.value).toBe("#182023");
+    expect(fill()).toBe("#182023");
+
+    fireEvent.change(screen.getByLabelText("布局密度"), { target: { value: "compact" } });
+    expect(root.dataset.density).toBe("compact");
+    fireEvent.click(screen.getByRole("button", { name: "高级设置" }));
+    const stored = saved();
+    fireEvent.click(screen.getByRole("button", { name: "恢复默认外观" }));
+    fireEvent.click(screen.getByRole("button", { name: "取消" }));
+    expect(saved()).toBe(stored);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "恢复默认外观" }));
+    fireEvent.click(screen.getByRole("button", { name: "恢复默认外观" }));
+    fireEvent.click(screen.getByRole("button", { name: "确认重置" }));
+    expect(root.dataset.density).toBe("comfortable");
+    expect(root.dataset.themePreference).toBe("system");
   });
 });
 
@@ -1249,8 +1487,11 @@ describe("job status reconciliation", () => {
     };
   }
 
-  async function openQueuedJob() {
-    stubFetch(routeTable({ "/v1/projects/p1": { ...projectDetail("owner"), jobs: [jobFixture("QUEUED", 0, "2026-01-01T00:00:00Z")] } }));
+  async function openQueuedJob(overrides: Record<string, unknown> = {}) {
+    stubFetch(routeTable({
+      "/v1/projects/p1": { ...projectDetail("owner"), jobs: [jobFixture("QUEUED", 0, "2026-01-01T00:00:00Z")] },
+      ...overrides,
+    }));
     const client = new ResceneClient("https://api.example", "token-1");
     let handler!: (event: JobEvent) => void;
     vi.spyOn(client, "subscribeJob").mockImplementation((_id, onEvent) => { handler = onEvent; return vi.fn(); });
@@ -1284,6 +1525,89 @@ describe("job status reconciliation", () => {
     const projectCalls = () => vi.mocked(fetch).mock.calls.filter(([input]) => String(input).includes("/v1/projects/p1") && !String(input).includes("/assets") && !String(input).includes("/jobs")).length;
     await waitFor(() => expect(projectCalls()).toBeGreaterThan(1));
     expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("SUCCEEDED");
+  });
+
+  it("renders a readable engine failure without the stored traceback", async () => {
+    stubFetch(routeTable({
+      "/v1/projects/p1": {
+        ...projectDetail("viewer"),
+        jobs: [{
+          ...jobFixture("FAILED", 0.6, "2026-01-01T00:10:00Z"),
+          error_code: "ENGINE_FAILED",
+          error_message: "Traceback (most recent call last): secret internal path",
+        }],
+      },
+    }));
+    const client = new ResceneClient("https://api.example", "token-1");
+    renderWorkbench(client);
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await userEvent.click(await screen.findByRole("button", { name: "任务" }));
+    await userEvent.click(await screen.findByRole("button", { name: /均衡重建/ }));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("FAILED"));
+    expect(screen.queryByText(/secret internal path/)).toBeNull();
+    expect(screen.getAllByRole("status").map((node) => node.textContent)).toContain("重建过程中出现内部错误。请打开运行日志查看详情，或重试任务。");
+  });
+
+  it("renders lifecycle times only when a snapshot records them", async () => {
+    const handler = await openQueuedJob();
+
+    act(() => handler()({
+      ...jobFixture("RUNNING", 0.5, "2026-01-01T00:05:00Z"),
+      started_at: "2026-01-01T00:01:00Z",
+    } as JobEvent));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("RUNNING"));
+    expect(screen.getByText(/^开始时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeTruthy();
+    expect(screen.queryByText(/^结束时间：/)).toBeNull();
+
+    act(() => handler()({
+      ...jobFixture("FAILED", 0.6, "2026-01-01T00:10:00Z"),
+      started_at: "2026-01-01T00:01:00Z",
+      finished_at: "2026-01-01T00:10:00Z",
+    } as JobEvent));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("FAILED"));
+    expect(screen.getByText(/^开始时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeTruthy();
+    expect(screen.getByText(/^结束时间：\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/)).toBeTruthy();
+  });
+
+  it("omits lifecycle rows for old or invalid timestamps", async () => {
+    const handler = await openQueuedJob();
+    act(() => handler()({
+      ...jobFixture("RUNNING", 0.5, "2026-01-01T00:05:00Z"),
+      started_at: null,
+      finished_at: "not-a-date",
+    } as JobEvent));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("RUNNING"));
+    expect(screen.queryByText(/^开始时间：/)).toBeNull();
+    expect(screen.queryByText(/^结束时间：/)).toBeNull();
+  });
+
+  it("keeps a newer cancel response over a delayed pre-cancel snapshot", async () => {
+    const running = {
+      ...jobFixture("RUNNING", 0.4, "2026-01-01T00:05:00Z"),
+      started_at: "2026-01-01T00:01:00Z",
+    };
+    const cancelled = {
+      ...jobFixture("RUNNING", 0.4, "2026-01-01T00:10:00Z"),
+      cancel_requested: true,
+      started_at: "2026-01-01T00:01:00Z",
+    };
+    const handler = await openQueuedJob({ "POST /v1/jobs/j1/cancel": cancelled });
+    act(() => handler()(running as JobEvent));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("RUNNING"));
+
+    await userEvent.click(screen.getByRole("button", { name: "取消任务" }));
+    await waitFor(() => expect(screen.getByText(/已请求取消/)).toBeTruthy());
+    const cancelButton = () => screen.getByRole("button", { name: "取消任务" }) as HTMLButtonElement;
+    expect(cancelButton().disabled).toBe(true);
+
+    act(() => handler()(running as JobEvent));
+    expect(screen.getByText(/已请求取消/)).toBeTruthy();
+    expect(cancelButton().disabled).toBe(true);
+
+    const canonical = { ...jobFixture("RUNNING", 0.7, cancelled.updated_at), started_at: "2026-01-01T00:01:00Z" };
+    act(() => handler()(canonical as JobEvent));
+    await waitFor(() => expect(screen.getByRole("progressbar", { name: "任务进度" }).getAttribute("aria-valuenow")).toBe("70"));
+    expect(cancelButton().disabled).toBe(true);
   });
 
   it("advances progress from stage events without letting them rewind a terminal status", async () => {
@@ -1584,6 +1908,10 @@ describe("notification pagination", () => {
     };
   }
 
+  function notificationItems() {
+    return within(screen.getByRole("list", { name: "通知列表" })).getAllByRole("listitem");
+  }
+
   it("keeps expanded notification pages across the timed refresh", async () => {
     vi.useFakeTimers();
     try {
@@ -1605,19 +1933,19 @@ describe("notification pagination", () => {
       expect(screen.getByRole("button", { name: "通知（44）" })).toBeTruthy();
       fireEvent.click(screen.getByRole("button", { name: "通知（44）" }));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getAllByRole("listitem")).toHaveLength(20);
+      expect(notificationItems()).toHaveLength(20);
       fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getAllByRole("listitem")).toHaveLength(40);
+      expect(notificationItems()).toHaveLength(40);
       fireEvent.click(screen.getByRole("button", { name: "加载更多" }));
       await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-      expect(screen.getAllByRole("listitem")).toHaveLength(44);
+      expect(notificationItems()).toHaveLength(44);
       expect(screen.queryByRole("button", { name: "加载更多" })).toBeNull();
 
       const loaded = pageRequests;
       await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
       expect(pageRequests).toBe(loaded);
-      expect(screen.getAllByRole("listitem")).toHaveLength(44);
+      expect(notificationItems()).toHaveLength(44);
     } finally {
       vi.useRealTimers();
     }
@@ -1899,5 +2227,133 @@ describe("narrow navigation drawer", () => {
 
     const heading = await screen.findByRole("heading", { name: "项目列表" });
     await waitFor(() => expect(document.activeElement).toBe(heading));
+  });
+});
+
+describe("quick actions", () => {
+  const showModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "showModal");
+  const close = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, "close");
+  beforeEach(() => {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+    });
+    Object.defineProperty(HTMLDialogElement.prototype, "close", {
+      configurable: true, value(this: HTMLDialogElement) { this.open = false; },
+    });
+  });
+  afterEach(() => {
+    cleanup();
+    for (const [name, original] of [["showModal", showModal], ["close", close]] as const) {
+      if (original) Object.defineProperty(HTMLDialogElement.prototype, name, original);
+      else Reflect.deleteProperty(HTMLDialogElement.prototype, name);
+    }
+  });
+
+  it("does not consume editing shortcuts and uses keyboard selections only to navigate", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example", "token-1");
+    const list = vi.spyOn(client, "listProjectSummaries");
+    const create = vi.spyOn(client, "createProject");
+    renderWorkbench(client);
+    await screen.findByRole("heading", { name: "项目列表" });
+    const librarySearch = screen.getByLabelText("搜索项目");
+    librarySearch.focus();
+    fireEvent.change(librarySearch, { target: { value: "absent" } });
+    expect(fireEvent.keyDown(librarySearch, { key: "k", ctrlKey: true })).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "还没有项目" })).toBeNull();
+
+    const trigger = screen.getByRole("button", { name: "快速操作" });
+    trigger.focus();
+    expect(fireEvent.keyDown(trigger, { key: "k", ctrlKey: true, repeat: true })).toBe(true);
+    expect(fireEvent.keyDown(trigger, { key: "k", ctrlKey: true, isComposing: true })).toBe(true);
+    expect(fireEvent.keyDown(trigger, { key: "k", ctrlKey: true })).toBe(false);
+    const dialog = screen.getByRole("dialog", { name: "快速操作" });
+    const input = within(dialog).getByRole("combobox");
+    expect(document.activeElement).toBe(input);
+    fireEvent.change(input, { target: { value: "nothing" } });
+    expect(within(dialog).getByRole("status").textContent).toBe("没有匹配的操作或项目");
+    await userEvent.keyboard("{Enter}");
+    expect(within(dialog).queryByRole("option")).toBeNull();
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect((librarySearch as HTMLInputElement).value).toBe("absent");
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await userEvent.click(trigger);
+    const reopened = screen.getByRole("dialog", { name: "快速操作" });
+    const query = within(reopened).getByRole("combobox");
+    const close = within(reopened).getByRole("button", { name: "关闭" });
+    await userEvent.tab();
+    expect(document.activeElement).toBe(close);
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(query);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(within(reopened).getByRole("option", { selected: true }).textContent).toBe("Kitchen");
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    const formHeading = await screen.findByRole("heading", { name: "新建项目" });
+    await waitFor(() => expect(document.activeElement).toBe(formHeading));
+    expect(create).not.toHaveBeenCalled();
+    const projectName = screen.getByLabelText("项目名称") as HTMLInputElement;
+    fireEvent.change(projectName, { target: { value: "unfinished draft" } });
+    await userEvent.click(trigger);
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "关闭" }));
+    expect(projectName.value).toBe("unfinished draft");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("opens a matching project beyond the current page and pins it in the wide shortcut list", async () => {
+    const projects = Array.from({ length: 10 }, (_, index) => ({ ...project, id: `p${index + 1}`, name: `Project ${index + 1}` }));
+    stubFetch(routeTable({ "/v1/projects": projects, "/v1/projects/p10": { ...projectDetail("owner"), ...projects[9] } }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await screen.findByRole("heading", { name: "项目列表" });
+    const shortcuts = screen.getByRole("navigation", { name: "项目快捷列表" });
+    expect(within(shortcuts).getAllByRole("button")).toHaveLength(6);
+    await userEvent.click(screen.getByRole("button", { name: "快速操作" }));
+    const dialog = screen.getByRole("dialog", { name: "快速操作" });
+    expect(within(dialog).getAllByRole("option")).toHaveLength(13);
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: " PROJECT 10 " } });
+    await userEvent.keyboard("{Enter}");
+    const heading = await screen.findByRole("heading", { name: "Project 10" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(within(shortcuts).getAllByRole("button")[0].textContent).toBe("Project 10");
+    expect(within(shortcuts).getAllByRole("button")[1].textContent).toBe("Project 1");
+  });
+
+  it("closes on expiry and never offers the previous account's projects to a verified new account", async () => {
+    stubFetch(routeTable({ "/v1/auth/login": { access_token: "token-2", token_type: "bearer" } }));
+    const client = new ResceneClient("https://api.example", "token-1");
+    const newProjects = Promise.withResolvers<ProjectSummary[]>();
+    const loadProjects = client.listProjectSummaries.bind(client);
+    vi.spyOn(client, "listProjectSummaries").mockImplementationOnce(loadProjects)
+      .mockReturnValue(newProjects.promise);
+    const getMe = vi.spyOn(client, "getMe");
+    renderWorkbench(client);
+    await screen.findByRole("heading", { name: "项目列表" });
+    await userEvent.click(screen.getByRole("button", { name: "快速操作" }));
+    const dialog = screen.getByRole("dialog", { name: "快速操作" });
+    fireEvent.change(within(dialog).getByRole("combobox"), { target: { value: "Kitchen" } });
+    expect(within(dialog).getByRole("option", { name: "Kitchen" })).toBeTruthy();
+    getMe.mockRejectedValueOnce(new ResceneApiError(401, "Expired"));
+    fireEvent(document, new Event("visibilitychange"));
+    await screen.findByRole("heading", { name: "登录" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "快速操作" })).toBeNull();
+
+    getMe.mockResolvedValue({ id: "u2", email: "new@example.com", is_admin: false } as User);
+    await userEvent.type(screen.getByLabelText("邮箱或用户名"), "new@example.com");
+    await userEvent.type(screen.getByLabelText("密码"), "new-password");
+    await userEvent.click(screen.getByRole("button", { name: "登录" }));
+    await userEvent.click(await screen.findByRole("button", { name: "快速操作" }));
+    const fresh = screen.getByRole("dialog", { name: "快速操作" });
+    expect((within(fresh).getByRole("combobox") as HTMLInputElement).value).toBe("");
+    expect(within(fresh).queryByRole("option", { name: "Kitchen" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "还没有项目" })).toBeNull();
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "关闭" }));
+    await act(async () => { newProjects.resolve([]); await newProjects.promise; });
+    expect(await screen.findByRole("heading", { name: "还没有项目" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "新建项目" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "领取邀请" })).toBeTruthy();
   });
 });

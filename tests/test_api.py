@@ -37,6 +37,7 @@ from rescene_api.models import (
     Reconstruction,
     ReconstructionJob,
     ReservedLoginKey,
+    Share,
     User,
     now,
 )
@@ -1989,6 +1990,40 @@ def test_share_qr_and_audit() -> None:
         assert client.get(f"/v1/projects/{project_id}/audit", headers=reader_headers).status_code == 403
 
 
+def test_share_expiry_rejects_the_past_and_reads_naive_values_as_utc() -> None:
+    with TestClient(app) as client:
+        owner = client.post("/v1/auth/register", json={"email": "expiry@example.com", "password": "correct-horse"})
+        headers = {"Authorization": f"Bearer {owner.json()['access_token']}"}
+        project_id = client.post("/v1/projects", headers=headers, json={"name": "Expiring"}).json()["id"]
+        with SessionLocal() as db:
+            job = ReconstructionJob(project_id=project_id, profile="balanced", status="SUCCEEDED")
+            db.add(job)
+            db.flush()
+            reconstruction = Reconstruction(project_id=project_id, job_id=job.id, version=1)
+            db.add(reconstruction)
+            db.commit()
+            reconstruction_id = reconstruction.id
+
+        past = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+        rejected = client.post(
+            f"/v1/reconstructions/{reconstruction_id}/shares", headers=headers, json={"expires_at": past}
+        )
+        assert rejected.status_code == 422
+        assert client.get(f"/v1/reconstructions/{reconstruction_id}/shares", headers=headers).json() == []
+
+        token = "naive-expiry-token"
+        with SessionLocal() as db:
+            db.add(
+                Share(
+                    reconstruction_id=reconstruction_id,
+                    token_hash=hashlib.sha256(token.encode()).hexdigest(),
+                    expires_at=datetime.now(UTC).replace(tzinfo=None) + timedelta(minutes=5),
+                )
+            )
+            db.commit()
+        assert client.get(f"/v1/public/shares/{token}/qr.png").status_code == 200
+
+
 def test_user_directory_pagination_and_detail() -> None:
     with TestClient(app) as client:
         with SessionLocal() as db:
@@ -3101,3 +3136,32 @@ def test_expired_and_exhausted_codes_are_refused(monkeypatch) -> None:
         exhausted = client.post("/v1/auth/email-code/login", json={"email": "expire@example.com", "code": code})
         assert exhausted.status_code == 429
         assert exhausted.headers["x-error-code"] == "auth.rate_limited"
+
+
+def test_validation_errors_do_not_echo_submitted_secrets() -> None:
+    with TestClient(app) as client:
+        register = client.post(
+            "/v1/auth/register",
+            json={"email": "leak-check@example.com", "password": "leaky-pass"},
+        )
+        assert register.status_code == 422
+        assert "leaky-pass" not in register.text
+
+        ambiguous = client.post(
+            "/v1/auth/login",
+            json={
+                "email": "leak-check@example.com",
+                "identifier": "leak-check@example.com",
+                "password": "correct-horse-battery",
+            },
+        )
+        assert ambiguous.status_code == 422
+        assert "correct-horse-battery" not in ambiguous.text
+        assert "leak-check@example.com" not in ambiguous.text
+
+        code = client.post(
+            "/v1/auth/email-code/login",
+            json={"email": "leak-check@example.com", "code": "12ab56"},
+        )
+        assert code.status_code == 422
+        assert "12ab56" not in code.text

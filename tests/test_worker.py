@@ -16,6 +16,8 @@ from PIL import Image
 
 from rescene_worker.main import (
     Api,
+    AssetProbeError,
+    AssetTransferError,
     CheckpointTransferError,
     IncompleteCheckpoint,
     InvalidInput,
@@ -255,7 +257,7 @@ def test_download_checks_bytes_and_preserves_duplicate_basenames(tmp_path, monke
     assert len(list(inputs.glob("*.png"))) == 2
     assert not list(inputs.glob("*.jpg"))
     assets[0]["sha256"] = hashlib.sha256(bytes(len(content))).hexdigest()
-    with pytest.raises(InvalidInput, match="integrity"):
+    with pytest.raises(AssetTransferError, match="integrity"):
         download_inputs(bucket, assets, inputs, (Event(), Event()))
 
 
@@ -283,6 +285,22 @@ def test_malformed_mpo_is_reported_as_invalid_input(tmp_path, monkeypatch):
     monkeypatch.setattr("rescene_worker.main.Image.open", malformed)
     with pytest.raises(InvalidInput, match="Cannot decode asset"):
         validate_asset(path, path.stat().st_size, None)
+
+
+def test_probe_timeout_is_retryable_not_invalid_input(tmp_path, monkeypatch):
+    import subprocess
+
+    import rescene_worker.main as worker
+
+    def timeout(*_args, **_kwargs):
+        raise subprocess.TimeoutExpired("ffmpeg", 45)
+
+    monkeypatch.setattr(worker.subprocess, "run", timeout)
+    path = tmp_path / "clip.mp4"
+    path.write_bytes(b"not-really-a-video")
+
+    with pytest.raises(AssetProbeError, match="Cannot probe asset"):
+        worker.validate_asset(path, path.stat().st_size, None)
 
 
 def test_safe_cleanup_rejects_work_root(tmp_path):
@@ -619,6 +637,39 @@ def test_failed_oss_archive_does_not_publish_a_resume_key(tmp_path, monkeypatch)
     api.post.assert_not_called()
     assert not (tmp_path / "output-preprocess.tar.gz").exists()
     assert (run / "stages" / "preprocess.json").is_file()
+
+
+def test_stage_report_failure_is_retried_without_killing_the_engine(tmp_path, monkeypatch):
+    import urllib.error
+
+    run = tmp_path / "output"
+    (run / "stages").mkdir(parents=True)
+    (run / "stages" / "preprocess.json").write_text('{"status":"success"}', encoding="utf-8")
+    monkeypatch.setattr("rescene_worker.main.archive_stage", Mock(return_value="job/checkpoints/preprocess.tar.gz"))
+    error = urllib.error.HTTPError("https://api.example/attempt/stage", 422, "Unprocessable Entity", {}, None)
+    posted = []
+
+    def post(path, payload=None):
+        posted.append(path)
+        if len(posted) == 1:
+            raise error
+        return {}
+
+    class Idle:
+        def is_set(self):
+            return False
+
+        def wait(self, _timeout):
+            return False
+
+    api = Mock()
+    api.post.side_effect = post
+    process = Mock()
+    process.poll.side_effect = [None, 0]
+
+    monitor_job(api, "/attempt", {"job_id": "j1", "output_prefix": "job/"}, process, run, Mock(), (Idle(), Idle()))
+
+    assert posted == ["/attempt/stage", "/attempt/stage"]
 
 
 def _checkpoint_run(tmp_path):
@@ -1019,3 +1070,32 @@ def test_engine_failure_uses_the_invalid_input_marker(tmp_path, monkeypatch, mar
     assert failures[-1].args[1]["error_code"] == expected_code
     assert failures[-1].args[1]["retryable"] is False
     assert failures[-1].args[1]["error_message"] == (marker if expected_message is None else expected_message)
+
+
+def test_unexpected_attempt_error_is_reported_without_killing_the_worker(tmp_path, monkeypatch):
+    monkeypatch.setattr("rescene_worker.main.execute_attempt", Mock(side_effect=ValueError("malformed metrics")))
+    api = Mock()
+    monkeypatch.setattr("rescene_worker.main.Api", Mock(return_value=api))
+
+    @contextmanager
+    def lease(_api, _endpoint):
+        yield (Event(), Event())
+
+    monkeypatch.setattr("rescene_worker.main.lease_watch", lease)
+    config = SimpleNamespace(work_root=tmp_path.resolve())
+    job = {
+        "job_id": "unexpected",
+        "profile": "fast",
+        "attempt": 1,
+        "assets": [],
+        "output_prefix": "job/",
+        "oss": {"endpoint": "oss.example", "bucket": "fixture"},
+    }
+
+    execute(config, job, lock_fd=7)
+
+    api.post.assert_called_once_with(
+        "/v1/worker/jobs/unexpected/fail",
+        {"error_code": "ENGINE_FAILED", "error_message": "ENGINE_FAILED", "retryable": False},
+    )
+    assert not (tmp_path / "unexpected" / "attempt-1").exists()

@@ -1,27 +1,26 @@
 "use client";
 
 import type { ResceneClient } from "@rescene/api-client";
+import { APPEARANCE_SECTIONS, DISPLAY_COPY, matchesSetting, type AppearanceSectionId } from "@rescene/design-tokens";
 import { legalDocuments, type LegalDocumentId, type User } from "@rescene/schemas";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { AccountProfile } from "./AccountProfile";
 import { NotificationPreferencesPanel } from "./NotificationPreferences";
-import { ThemeControl, type AppearanceSelection } from "./ThemeControl";
+import { ThemeControl, type AppearanceSelection, type AppearanceTarget } from "./ThemeControl";
 
 export type SettingsCategory = "account" | "notifications" | "appearance" | "legal";
 
-const CATEGORIES: { key: SettingsCategory; label: string; scope: string }[] = [
-  { key: "account", label: "账户与安全", scope: "所有设备" },
-  { key: "notifications", label: "通知偏好", scope: "所有设备" },
-  { key: "appearance", label: "外观", scope: "仅此设备" },
-  { key: "legal", label: "协议与许可", scope: "" },
-];
+const CATEGORIES = [
+  { key: "account", label: "账户与安全", scope: "所有设备", keywords: ["账户", "账号", "密码", "头像", "登录"] },
+  { key: "notifications", label: "通知偏好", scope: "所有设备", keywords: ["邮件", "订阅", "收件邮箱"] },
+  { key: "appearance", label: "外观", scope: "仅此设备", keywords: ["显示"] },
+  { key: "legal", label: "协议与许可", scope: "", keywords: ["隐私", "条款", "开源"] },
+] as const satisfies readonly { key: SettingsCategory; label: string; scope: string; keywords: readonly string[] }[];
 
 export type SettingsViewProps = {
   client: ResceneClient;
   user: User | null;
-  platform: "web" | "desktop";
-  narrow: boolean;
   category: SettingsCategory;
   onCategoryChange: (category: SettingsCategory) => void;
   onUserUpdate: (user: User) => void;
@@ -32,6 +31,7 @@ export type SettingsViewProps = {
   isAdmin: boolean;
   onOpenAdmin: () => void;
   appearance: AppearanceSelection;
+  dark: boolean;
   onAppearanceChange: (next: AppearanceSelection) => void;
   appVersion: string;
 };
@@ -40,8 +40,6 @@ export type SettingsViewProps = {
 export function SettingsView({
   client,
   user,
-  platform,
-  narrow,
   category,
   onCategoryChange,
   onUserUpdate,
@@ -52,32 +50,28 @@ export function SettingsView({
   isAdmin,
   onOpenAdmin,
   appearance,
+  dark,
   onAppearanceChange,
   appVersion,
 }: SettingsViewProps) {
-  // Narrow windows stack both platforms: the desktop shell can now shrink to 640px,
-  // so a fixed two-column directory would squeeze the form.
-  const stacked = narrow;
-  const [mobileSection, setMobileSection] = useState(false);
   const [accountPage, setAccountPage] = useState<"account" | "password">("account");
   const [legalDocument, setLegalDocument] = useState<LegalDocumentId>(legalDocuments[0]?.id ?? "terms");
+  const [query, setQuery] = useState("");
+  const [appearanceTarget, setAppearanceTarget] = useState<AppearanceTarget | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const pendingFocus = useRef<SettingsCategory | null>(null);
   const previousAccountPage = useRef(accountPage);
 
   useEffect(() => {
-    const content = contentRef.current;
-    if (!content) return;
-    content.scrollTop = 0;
-    if (typeof content.scrollIntoView === "function") content.scrollIntoView({ block: "start" });
+    if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [accountPage, category, legalDocument]);
 
   useEffect(() => {
-    setMobileSection(false);
     setAccountPage("account");
-    pendingFocus.current = null;
+    setQuery("");
+    setAppearanceTarget(null);
   }, [user?.id]);
 
   useEffect(() => {
@@ -88,48 +82,44 @@ export function SettingsView({
   }, [accountPage]);
 
   useEffect(() => {
-    if (!stacked || !mobileSection) return;
-    const frame = requestAnimationFrame(() => headingRef.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [category, stacked, mobileSection]);
+    const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+  }, [category, query, appearanceTarget]);
 
-  useEffect(() => {
-    if (!stacked || mobileSection || !pendingFocus.current) return;
-    const target = pendingFocus.current;
-    pendingFocus.current = null;
-    const frame = requestAnimationFrame(() => {
-      navRef.current?.querySelector<HTMLButtonElement>(`[data-category="${target}"]`)?.focus();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [stacked, mobileSection]);
-
-  function selectCategory(next: SettingsCategory) {
+  function selectCategory(next: SettingsCategory, section?: AppearanceSectionId) {
     setAccountPage("account");
+    setAppearanceTarget(section ? { id: section } : null);
     onCategoryChange(next);
-    if (stacked) setMobileSection(true);
-  }
-
-  function backToDirectory() {
-    pendingFocus.current = category;
-    setMobileSection(false);
   }
 
   const current = CATEGORIES.find((item) => item.key === category) ?? CATEGORIES[0];
   const title = accountPage === "password" ? "修改密码" : current.label;
   const scope = accountPage === "password" ? "所有设备" : current.scope;
-  const showDirectory = !stacked || !mobileSection;
-  const showSection = !stacked || mobileSection;
   const selectedLegal = legalDocuments.find((document) => document.id === legalDocument) ?? legalDocuments[0];
+  const filtering = query.trim().length > 0;
+  const matchingSections = filtering ? APPEARANCE_SECTIONS.filter(item => matchesSetting(query, item.label, ...item.keywords)) : [];
+  const matchingCategories = filtering ? CATEGORIES.filter(item => matchesSetting(query, item.label, ...item.keywords)) : CATEGORIES;
+  const showAdmin = isAdmin && (!filtering || matchesSetting(query, "管理控制台", "管理员", "系统管理"));
 
   return (
     <section className="panel settings-panel" aria-label="设置">
-      <div className="settings-layout" data-platform={platform} data-stacked={stacked ? "true" : "false"}>
-        {showDirectory && (
-          <nav ref={navRef} className="settings-nav" aria-label="设置分类">
-            {stacked && onReturnToProject && (
-              <button type="button" className="settings-nav-return" onClick={onReturnToProject}>← 返回项目</button>
-            )}
-            {CATEGORIES.map((item) => (
+      <div className="settings-layout">
+        <nav ref={navRef} className="settings-nav" aria-label="设置分类">
+          <input ref={searchRef} type="search" className="settings-search" aria-label={DISPLAY_COPY.search}
+            placeholder={DISPLAY_COPY.search} value={query} onChange={(event) => setQuery(event.target.value)} />
+          <div className="settings-nav-tabs">
+            {matchingSections.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                data-setting-target={item.id}
+                aria-current={category === "appearance" && appearanceTarget?.id === item.id ? "page" : undefined}
+                onClick={() => selectCategory("appearance", item.id)}
+              >
+                外观 › {item.label}
+              </button>
+            ))}
+            {matchingCategories.map((item) => (
               <button
                 key={item.key}
                 type="button"
@@ -140,30 +130,31 @@ export function SettingsView({
                 {item.label}
               </button>
             ))}
-            {isAdmin && (
+            {showAdmin && (
               <div className="settings-admin-group">
                 <button type="button" data-category="admin" onClick={onOpenAdmin}>管理控制台</button>
               </div>
             )}
-          </nav>
-        )}
+          </div>
+          {filtering && !matchingSections.length && !matchingCategories.length && !showAdmin && <div className="settings-search-empty">
+            <p className="muted" role="status">{DISPLAY_COPY.noResults}</p>
+            <button type="button" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>清除</button>
+          </div>}
+        </nav>
 
-        {showSection && (
-          <div className="settings-content" ref={contentRef}>
-            {accountPage === "password" ? (
-              <button type="button" className="settings-back" onClick={() => setAccountPage("account")}>← 返回账户</button>
-            ) : stacked ? (
-              <button type="button" className="settings-back" onClick={backToDirectory}>← 返回设置</button>
-            ) : null}
-            <header className="settings-header">
-              <div className="settings-header-text">
-                <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
-                {scope && <p className="settings-scope"><span className="scope-chip">{scope}</span></p>}
-              </div>
-              {onReturnToProject && (
-                <button type="button" className="settings-return-project" onClick={onReturnToProject}>返回项目</button>
-              )}
-            </header>
+        <div className="settings-content" ref={contentRef}>
+          {accountPage === "password" && (
+            <button type="button" className="settings-back" onClick={() => setAccountPage("account")}>← 返回账户</button>
+          )}
+          <header className="settings-header">
+            <div className="settings-header-text">
+              <h1 ref={headingRef} tabIndex={-1}>{title}</h1>
+              {scope && <p className="settings-scope"><span className="scope-chip">{scope}</span></p>}
+            </div>
+            {onReturnToProject && (
+              <button type="button" className="settings-return-project" onClick={onReturnToProject}>返回项目</button>
+            )}
+          </header>
 
             {category === "account" ? (
               accountPage === "password" ? (
@@ -191,7 +182,8 @@ export function SettingsView({
             ) : category === "notifications" ? (
               user ? <div className="settings-section"><NotificationPreferencesPanel key={user.id} client={client} user={user} /></div> : <p className="muted">正在加载账户信息…</p>
             ) : category === "appearance" ? (
-              <div className="settings-appearance settings-section"><ThemeControl {...appearance} onChange={onAppearanceChange} /></div>
+              <div className="settings-appearance settings-section"><ThemeControl {...appearance} dark={dark}
+                target={appearanceTarget} onChange={onAppearanceChange} /></div>
             ) : selectedLegal ? (
               <div className="legal settings-section">
                 <div className="legal-tabs" role="group" aria-label="协议与许可">
@@ -214,8 +206,7 @@ export function SettingsView({
                 <p className="settings-version muted">ReScene {appVersion}</p>
               </div>
             ) : null}
-          </div>
-        )}
+        </div>
       </div>
     </section>
   );

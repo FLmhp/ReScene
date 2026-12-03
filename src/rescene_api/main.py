@@ -25,8 +25,9 @@ import uvicorn
 from aliyunsdkcore.acs_exception.exceptions import ClientException, ServerException
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request, status
 from fastapi.encoders import jsonable_encoder
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import and_, case, delete, func, or_, select, text, tuple_, update
 from sqlalchemy.exc import IntegrityError
@@ -48,6 +49,7 @@ from rescene_api.bodylimit import RequestBodyLimitMiddleware
 from rescene_api.config import settings
 from rescene_api.db import SessionLocal, init_db
 from rescene_api.email import deliver_email_code, smtp_configured
+from rescene_api.job_event_stream import JobEventAdmission, JobEventStreamingResponse
 from rescene_api.models import (
     Announcement,
     Artifact,
@@ -339,6 +341,15 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="ReScene API", version=package_version("rescene"), lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Never echo the submitted body: it can contain passwords and email codes.
+    detail = [{key: error[key] for key in ("type", "loc", "msg") if key in error} for error in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 app.add_middleware(RequestBodyLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -347,6 +358,10 @@ app.add_middleware(
     allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "Last-Event-ID"],
     expose_headers=["X-Error-Code", "Retry-After"],
+)
+job_event_admission = JobEventAdmission(
+    limit=settings().job_event_stream_limit,
+    per_user=settings().job_event_stream_per_user,
 )
 
 
@@ -1756,6 +1771,66 @@ def asset_preview(asset_id: str, db: Db, user: UserDep) -> dict[str, str]:
     return {"url": url, "expires_at": (now() + timedelta(seconds=300)).isoformat()}
 
 
+@app.get("/v1/asset-previews")
+def asset_previews(
+    ids: Annotated[list[str], Query()],
+    response: Response,
+    db: Db,
+    user: UserDep,
+) -> dict[str, list[dict[str, str]]]:
+    response.headers["Cache-Control"] = "private, no-store"
+    if len(ids) > 50:
+        fail(status.HTTP_422_UNPROCESSABLE_ENTITY, "Too many previews requested", "asset.preview_batch_too_large")
+    unique = list(dict.fromkeys(ids))
+    if not unique:
+        return {"items": []}
+    assets = db.scalars(select(Asset).where(Asset.id.in_(unique))).all()
+    by_id = {asset.id: asset for asset in assets}
+    project_ids = sorted({asset.project_id for asset in assets})
+    accessible: list[str] = []
+    denied: HTTPException | None = None
+    for project_id in project_ids:
+        try:
+            project_for_user(db, project_id, user)
+        except HTTPException as error:
+            if error.status_code not in (status.HTTP_403_FORBIDDEN, status.HTTP_404_NOT_FOUND):
+                raise
+            denied = denied or error
+        else:
+            accessible.append(project_id)
+    if not accessible:
+        if denied is not None:
+            raise denied
+        return {"items": []}
+    if len(accessible) > 10:
+        fail(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Too many projects requested",
+            "asset.preview_batch_too_many_projects",
+        )
+    accessible_ids = set(accessible)
+    eligible = [
+        by_id[asset_id]
+        for asset_id in unique
+        if (asset := by_id.get(asset_id)) is not None
+        and asset.status == "READY"
+        and asset.project_id in accessible_ids
+        and PurePosixPath(asset.filename).suffix.lower() in IMAGE_SUFFIXES
+    ]
+    if not eligible:
+        return {"items": []}
+    try:
+        urls = storage().signed_previews(
+            [asset.object_key for asset in eligible], sorted({asset.project_id for asset in eligible})
+        )
+    except (oss2.exceptions.OssError, ClientException) as error:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Image preview storage is unavailable") from error
+    expires_at = (now() + timedelta(seconds=300)).isoformat()
+    return {
+        "items": [{"asset_id": asset.id, "url": urls[asset.object_key], "expires_at": expires_at} for asset in eligible]
+    }
+
+
 @app.post("/v1/projects/{project_id}/jobs", status_code=201)
 def create_job(
     project_id: str,
@@ -1804,6 +1879,15 @@ def create_job(
     )
 
 
+def _job_timestamp(value: datetime | None) -> str | None:
+    """Use one ISO 8601 form; SQLite returns the stored UTC values naive."""
+    if value is None:
+        return None
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(UTC).isoformat()
+
+
 def job_view(job: ReconstructionJob, reconstruction_id: str | None = None) -> dict[str, object]:
     return {
         "id": job.id,
@@ -1818,6 +1902,8 @@ def job_view(job: ReconstructionJob, reconstruction_id: str | None = None) -> di
         "error_message": job.error_message if job.status != "SUCCEEDED" else None,
         "created_at": job.created_at,
         "updated_at": job.updated_at,
+        "started_at": _job_timestamp(job.started_at),
+        "finished_at": _job_timestamp(job.finished_at),
         "reconstruction_id": reconstruction_id,
     }
 
@@ -2076,9 +2162,11 @@ def cancel_job(job_id: str, db: Db, user: UserDep) -> dict[str, object]:
     project_for_user(db, job.project_id, user, write=True)
     if job.status in {"SUCCEEDED", "FAILED", "CANCELLED"}:
         return job_view(job)
-    job.cancel_requested_at = now()
+    current_time = now()
+    job.cancel_requested_at = current_time
     if job.status == "QUEUED":
         job.status = "CANCELLED"
+        job.finished_at = current_time
     audit(db, user.id, "job.cancel", "job", job.id)
     db.commit()
     return job_view(job)
@@ -2096,6 +2184,8 @@ def requeue_job(job: ReconstructionJob, *, at: datetime | None = None) -> None:
     job.leased_by = None
     job.lease_expires_at = None
     job.heartbeat_at = None
+    job.started_at = None
+    job.finished_at = None
     job.error_code = None
     job.error_message = None
     if at is not None:
@@ -2128,6 +2218,72 @@ def retry_job(job_id: str, db: Db, user: UserDep) -> dict[str, object]:
     return job_view(job)
 
 
+SnapshotState = tuple[str, int, datetime | None, datetime | None]
+
+
+def _event_batch(
+    job_id: str,
+    cursor: tuple[datetime, str] | None,
+    batch_size: int,
+    snapshot_state: SnapshotState | None = None,
+) -> tuple[list[str], tuple[datetime, str] | None, bool, int, SnapshotState | None]:
+    """Read one page of job events. Runs in a worker thread via asyncio.to_thread."""
+    events: list[str] = []
+    terminal = False
+    with SessionLocal() as session:
+        current = session.get(ReconstructionJob, job_id)
+        query = select(JobStage).where(JobStage.job_id == job_id)
+        if cursor is not None:
+            query = query.where(
+                or_(
+                    JobStage.created_at > cursor[0],
+                    (JobStage.created_at == cursor[0]) & (JobStage.id > cursor[1]),
+                )
+            )
+        rows = session.scalars(query.order_by(JobStage.created_at, JobStage.id).limit(batch_size)).all()
+        for row in rows:
+            cursor = (row.created_at, row.id)
+            data = {
+                "stage": row.stage,
+                "status": row.status,
+                "progress": row.progress,
+                "message": row.message,
+                "metrics": row.metrics,
+            }
+            events.append(f"id: {row.id}\nevent: stage\ndata: {json.dumps(data, ensure_ascii=False)}\n\n")
+        if len(rows) < batch_size and current:
+            if current.status in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+                reconstruction_id = session.scalar(select(Reconstruction.id).where(Reconstruction.job_id == job_id))
+                events.append(
+                    f"event: final\ndata: {json.dumps(job_view(current, reconstruction_id), default=str)}\n\n"
+                )
+                terminal = True
+            else:
+                # Only authoritative once the replayed stage history is exhausted: a
+                # snapshot before it would let an older attempt's rows overwrite the
+                # current progress on the client.
+                state = (current.status, current.attempt, current.started_at, current.finished_at)
+                if state != snapshot_state:
+                    # The stage page above may have observed rows committed after
+                    # this batch's job read. Refresh before snapshotting so the
+                    # payload cannot report the pre-stage progress; if the job
+                    # turned terminal (or vanished), the next batch rescans from
+                    # the preserved cursor and replays the missed stage before
+                    # emitting its final event.
+                    refreshed = session.get(ReconstructionJob, job_id, populate_existing=True)
+                    if refreshed is not None and refreshed.status not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+                        refreshed_state = (
+                            refreshed.status,
+                            refreshed.attempt,
+                            refreshed.started_at,
+                            refreshed.finished_at,
+                        )
+                        if refreshed_state != snapshot_state:
+                            events.append(f"event: snapshot\ndata: {json.dumps(job_view(refreshed), default=str)}\n\n")
+                            snapshot_state = refreshed_state
+    return events, cursor, terminal, len(rows), snapshot_state
+
+
 @app.get("/v1/jobs/{job_id}/events")
 async def job_events(job_id: str, db: Db, user: UserDep, last_event_id: str = Query(default="", alias="lastEventId")):
     job = db.get(ReconstructionJob, job_id)
@@ -2142,51 +2298,32 @@ async def job_events(job_id: str, db: Db, user: UserDep, last_event_id: str = Qu
         cursor = (cursor_row.created_at, cursor_row.id)
     db.close()
 
+    snapshot_state: SnapshotState | None = None
+
     async def stream():
-        nonlocal cursor
+        nonlocal cursor, snapshot_state
         batch_size = 100
         while True:
-            events = []
-            terminal = False
-            with SessionLocal() as session:
-                current = session.get(ReconstructionJob, job_id)
-                query = select(JobStage).where(JobStage.job_id == job_id)
-                if cursor is not None:
-                    query = query.where(
-                        or_(
-                            JobStage.created_at > cursor[0],
-                            (JobStage.created_at == cursor[0]) & (JobStage.id > cursor[1]),
-                        )
-                    )
-                rows = session.scalars(query.order_by(JobStage.created_at, JobStage.id).limit(batch_size)).all()
-                for row in rows:
-                    cursor = (row.created_at, row.id)
-                    data = {
-                        "stage": row.stage,
-                        "status": row.status,
-                        "progress": row.progress,
-                        "message": row.message,
-                        "metrics": row.metrics,
-                    }
-                    events.append(f"id: {row.id}\nevent: stage\ndata: {json.dumps(data, ensure_ascii=False)}\n\n")
-                if len(rows) < batch_size and current and current.status in {"SUCCEEDED", "FAILED", "CANCELLED"}:
-                    reconstruction_id = session.scalar(select(Reconstruction.id).where(Reconstruction.job_id == job_id))
-                    events.append(
-                        f"event: final\ndata: {json.dumps(job_view(current, reconstruction_id), default=str)}\n\n"
-                    )
-                    terminal = True
+            events, cursor, terminal, row_count, snapshot_state = await response.read_batch(
+                _event_batch, job_id, cursor, batch_size, snapshot_state
+            )
             for event in events:
                 yield event
             if terminal:
                 return
-            if len(rows) == batch_size:
+            if row_count == batch_size:
                 continue
             yield ": heartbeat\n\n"
             await asyncio.sleep(2)
 
-    return StreamingResponse(
-        stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    response = JobEventStreamingResponse(
+        stream(),
+        admission=job_event_admission,
+        user_id=user.id,
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+    return response
 
 
 def queued_asset_ids(db: Session, job_id: str) -> list[str]:
@@ -2264,19 +2401,24 @@ def recover_expired_leases(db: Session, current_time: datetime) -> None:
         )
         .with_for_update()
     ).all()
+    if not expired:
+        return
+    transition_time = now()
     for job in expired:
         if job.cancel_requested_at:
             job.status = "CANCELLED"
+            job.finished_at = transition_time
         elif job.attempt < job.max_attempts:
-            requeue_job(job, at=current_time)
+            requeue_job(job, at=transition_time)
         else:
             job.status = "FAILED"
+            job.finished_at = transition_time
         if job.status != "QUEUED":
             job.error_code = "WORKER_LEASE_EXPIRED"
             job.error_message = "Worker heartbeat expired"
         job.leased_by = None
         job.lease_expires_at = None
-        job.updated_at = current_time
+        job.updated_at = transition_time
         if job.status == "FAILED":
             notify_job_result(db, job)
 
@@ -2383,6 +2525,7 @@ def lease_job(db: Db, worker_id: WorkerDep, gpu_name: Annotated[str | None, Head
     assets_by_id = {item.id: item for item in assets}
     if set(assets_by_id) != set(asset_ids) or not assets_by_id:
         job.status = "FAILED"
+        job.finished_at = now()
         job.error_code = "INVALID_INPUT"
         job.error_message = "Job assets are no longer available"
         job.leased_by = None
@@ -2448,6 +2591,8 @@ def heartbeat(
 ) -> dict[str, object]:
     job = leased_job(db, job_id, worker_id, attempt)
     current_time = now()
+    if job.status == "LEASED":
+        job.started_at = current_time
     job.status = "RUNNING"
     if payload.stage is not None:
         job.progress = payload.progress
@@ -2558,6 +2703,7 @@ def complete_job(
     for item in payload.artifacts:
         db.add(Artifact(reconstruction_id=reconstruction.id, **item.model_dump()))
     job.status = "SUCCEEDED"
+    job.finished_at = now()
     job.error_code = None
     job.error_message = None
     job.progress = 1.0
@@ -2584,6 +2730,7 @@ def fail_job(
     if job.status != "QUEUED":
         job.error_code = payload.error_code
         job.error_message = payload.error_message
+        job.finished_at = now()
     job.leased_by = None
     job.lease_expires_at = None
     audit(db, None, "job.fail", "job", job.id, project_id=job.project_id, code=payload.error_code)
@@ -2673,7 +2820,7 @@ def revoke_share(share_id: str, db: Db, user: UserDep) -> None:
 @app.get("/v1/public/shares/{token}")
 def public_share(token: str, db: Db) -> dict[str, object]:
     share = db.scalar(select(Share).where(Share.token_hash == hashlib.sha256(token.encode()).hexdigest()))
-    if not share or share.revoked_at or (share.expires_at and share.expires_at.replace(tzinfo=UTC) < now()):
+    if not share or share.revoked_at or (share.expires_at and utc(share.expires_at) < now()):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Share not found")
     project = db.scalar(
         select(Project)
@@ -2702,7 +2849,7 @@ def public_share(token: str, db: Db) -> dict[str, object]:
 def share_qr(token: str, db: Db) -> Response:
     """PNG QR code for a share link; PNG because no client runtime renders SVG images."""
     share = db.scalar(select(Share).where(Share.token_hash == hashlib.sha256(token.encode()).hexdigest()))
-    if not share or share.revoked_at or (share.expires_at and share.expires_at.replace(tzinfo=UTC) < now()):
+    if not share or share.revoked_at or (share.expires_at and utc(share.expires_at) < now()):
         fail(status.HTTP_404_NOT_FOUND, "Share not found", "share.not_found")
     project = db.scalar(
         select(Project)

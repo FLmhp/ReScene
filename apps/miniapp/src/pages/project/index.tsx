@@ -1,14 +1,20 @@
 import { Screen, WorkspaceEntry } from "../../screen";
 import { AssetThumbnail } from "../../asset-thumbnail";
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
-import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, formatDateTime, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
-import type { Asset, Job, Profile, ProjectSection, ProjectWorkspace, WorkerStatus } from "@rescene/schemas";
+import {
+  ASSET_FILTERS, ASSET_PREFS_KEY, ASSET_SORTS, ASSET_STATUS_LABELS, ASSET_VIEWS,
+  JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES,
+  arrangeAssets, collectionSummary, defaultDirection, formatDateTime, parseAssetPrefs,
+  reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes,
+} from "@rescene/schemas";
+import type { Asset, AssetFilter, AssetView, Job, Profile, ProjectSection, ProjectWorkspace, WorkerStatus } from "@rescene/schemas";
 import { isQueuedMediaMissing, MediaPreflightError, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, type QueueOwner } from "@rescene/uploader";
-import { Button, Text, View } from "@tarojs/components";
+import { Button, Input, Picker, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, useReady, useRouter } from "@tarojs/taro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent, onSessionExpired } from "../../api";
 import { consumeMaterialsReturn } from "../../navigation";
+import { useCollectionPrefs } from "../../collection-prefs";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../../queue";
 import { ConfigureForm, type ConfigureState } from "../focus/configure";
 import { chooseMedia, inspectChosenFiles, persistChosenFile, removeManagedMedia, UploadError, UploadSelectionError, MINIAPP_FILE_COUNT, MINIAPP_FILE_LIMIT, type ChosenFile } from "../../upload";
@@ -33,6 +39,55 @@ const message = (reason: unknown, fallback: string) => {
   return reason instanceof Error ? reason.message : fallback;
 };
 
+function fileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 MiB";
+  return `${(bytes / 1024 / 1024).toFixed(1)} MiB`;
+}
+
+function AssetItem({ asset, view, chosen, canWrite, onChoose, onRemove }: {
+  asset: Asset;
+  view: AssetView;
+  chosen: boolean;
+  canWrite: boolean;
+  onChoose: () => void;
+  onRemove: () => void;
+}) {
+  const selectable = canWrite && asset.status === "READY";
+  const toggle = () => { if (selectable) onChoose(); };
+  const checkbox = canWrite ? <Text className={`asset-tick${chosen ? " checked" : ""}`} aria-hidden>{chosen ? "✓" : ""}</Text> : null;
+  if (view === "small" || view === "large") {
+    return <View className={`asset-photo asset-photo-${view}${chosen ? " selected" : ""}`}>
+      <View className="asset-photo-frame" role={canWrite ? "checkbox" : undefined}
+        aria-checked={canWrite ? chosen : undefined} aria-disabled={!selectable} aria-label={asset.filename}
+        onClick={toggle}>
+        <AssetThumbnail asset={asset} />
+        {checkbox}
+        {asset.status === "FAILED" ? <Text className="asset-failed">上传失败</Text> : null}
+      </View>
+      {view === "large" ? <View className="asset-photo-caption" onClick={toggle}>
+        <Text className="asset-name">{asset.filename}</Text>
+        <Text className="muted">{fileSize(asset.size)} · {ASSET_STATUS_LABELS[asset.status]}</Text>
+      </View> : null}
+      {canWrite ? <Button className="button ghost compact danger-action asset-delete" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
+    </View>;
+  }
+  return <View className={`asset-row-view${chosen ? " selected" : ""}`}>
+    <View className="asset-row-main" role={canWrite ? "checkbox" : undefined}
+      aria-checked={canWrite ? chosen : undefined} aria-disabled={!selectable} aria-label={asset.filename}
+      onClick={toggle}>
+      {checkbox ?? <Text className="asset-tick asset-tick-placeholder" aria-hidden />}
+      <View className="asset-row-thumb"><AssetThumbnail asset={asset} /></View>
+      <View className="asset-row-body">
+        <Text className="asset-name">{asset.filename}</Text>
+        <Text className="muted">{fileSize(asset.size)} · {ASSET_STATUS_LABELS[asset.status]}</Text>
+        {view === "detail" ? <Text className="muted">状态：{ASSET_STATUS_LABELS[asset.status]} · 文件大小：{fileSize(asset.size)}</Text> : null}
+      </View>
+    </View>
+    {asset.status === "FAILED" ? <Text className="status-chip status-failed">上传失败</Text> : null}
+    {canWrite ? <Button className="button ghost compact danger-action" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
+  </View>;
+}
+
 export default function ProjectPage() {
   const params = useRouter()?.params ?? {};
   return <WorkspaceEntry hasTarget={Boolean(params.id)}><ProjectWorkspace params={params} /></WorkspaceEntry>;
@@ -54,6 +109,9 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
   const [selected, setSelected] = useState<Asset[]>([]);
   const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
+  const [assetPrefs, updateAssetPrefs] = useCollectionPrefs(ASSET_PREFS_KEY, parseAssetPrefs);
+  const [assetQuery, setAssetQuery] = useState("");
+  const [assetFilter, setAssetFilter] = useState<AssetFilter>("all");
   const [profile, setProfile] = useState<Profile>("balanced");
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
@@ -381,13 +439,14 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   }
   const jobs = detail?.jobs ?? [];
   const displayedJobs = section === "results" ? jobs.filter((item) => item.status === "SUCCEEDED" && item.reconstruction_id) : jobs;
+  const assetSortLabel = ASSET_SORTS.find(item => item.id === assetPrefs.sort)?.label ?? "";
+  const assetFilterLabel = ASSET_FILTERS.find(item => item.id === assetFilter)?.label ?? "";
+  const arrangedAssets = arrangeAssets(detail?.assets ?? [], {
+    query: assetQuery, filter: assetFilter, sort: assetPrefs.sort, direction: assetPrefs.direction, selected: selectedIds,
+  });
   return <Screen>
     <View className="project-heading">
       <Text className="title">{detail?.name ?? "项目"}</Text>
-      <View className="project-nav">
-        <Button className="button ghost compact" onClick={() => void openFocus("notifications")}>通知</Button>
-        <Button className="button ghost compact" onClick={openSettings}>设置</Button>
-      </View>
     </View>
     {detail ? <>
       <View className="project-heading">
@@ -402,6 +461,10 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
         return <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}<Text className="pane-count">{count}</Text></Button>;
       })}</View>
     </> : null}
+    <View className="library-top project-utilities">
+      <Button className="button ghost compact" onClick={() => void openFocus("notifications")}>通知</Button>
+      <Button className="button ghost compact" onClick={openSettings}>设置</Button>
+    </View>
     {!projectId ? <Text className="error">缺少项目参数，请返回项目列表重新打开。</Text> : null}
     {projectId && !detail && !error ? <Text className="muted">加载中…</Text> : null}
     {error ? <View>
@@ -415,14 +478,58 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       <View className="project-heading"><Text className="section-heading">素材</Text></View>
       {canWrite ? <><Button className="button" disabled={uploading} onClick={upload}>选择图片或视频</Button><Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text></> : null}
       {uploads.map((item, index) => <View className="row" key={item.id}><Text>{item.file.name} · {item.status === "failed" ? item.error : item.progress + "%"}</Text>{item.status === "failed" ? <><Button className="button ghost" disabled={uploading} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button><Button className="button ghost" disabled={uploading} onClick={() => void abandonUpload(item)}>移除此项</Button></> : null}</View>)}
+      <View className="collection-toolbar">
+        <View className="field">
+          <Text className="label">搜索文件名</Text>
+          <Input className="input" value={assetQuery} placeholder="搜索文件名"
+            onInput={(event) => setAssetQuery(event.detail.value)} />
+        </View>
+        <View className="collection-selects">
+          <Picker mode="selector" range={ASSET_FILTERS.map(item => item.label)}
+            value={Math.max(0, ASSET_FILTERS.findIndex(item => item.id === assetFilter))}
+            onChange={(event) => {
+              const option = ASSET_FILTERS[Number(event.detail.value)];
+              if (option) setAssetFilter(option.id);
+            }}>
+            <View className="collection-select" aria-label={`筛选：${assetFilterLabel}`}>筛选：{assetFilterLabel} ▾</View>
+          </Picker>
+          <Picker mode="selector" range={ASSET_SORTS.map(item => item.label)}
+            value={Math.max(0, ASSET_SORTS.findIndex(item => item.id === assetPrefs.sort))}
+            onChange={(event) => {
+              const option = ASSET_SORTS[Number(event.detail.value)];
+              if (option) updateAssetPrefs({ sort: option.id, direction: defaultDirection(ASSET_SORTS, option.id) });
+            }}>
+            <View className="collection-select" aria-label={`排序：${assetSortLabel}`}>排序：{assetSortLabel} ▾</View>
+          </Picker>
+        </View>
+        <View className="collection-actions">
+          <Button className="button ghost compact collection-direction"
+            aria-label={`当前按${assetSortLabel}${assetPrefs.direction === "asc" ? "升序" : "降序"}，点击切换`}
+            onClick={() => updateAssetPrefs({ direction: assetPrefs.direction === "asc" ? "desc" : "asc" })}>
+            {assetPrefs.direction === "asc" ? "升序 ↑" : "降序 ↓"}
+          </Button>
+          <View className="collection-views" role="group" aria-label="显示方式">
+            {ASSET_VIEWS.map(view => <Button key={view.id}
+              className={`button ghost compact${assetPrefs.view === view.id ? " selected" : ""}`}
+              aria-pressed={assetPrefs.view === view.id}
+              onClick={() => updateAssetPrefs({ view: view.id })}>{view.label}</Button>)}
+          </View>
+        </View>
+      </View>
       {!detail.assets.length && !uploads.length ? <Text className="muted">暂无素材</Text> : null}
+      {detail.assets.length > 0 && !arrangedAssets.length ? <View className="collection-empty">
+        <Text className="muted">没有符合条件的内容。</Text>
+        <Button className="button ghost compact" onClick={() => { setAssetQuery(""); setAssetFilter("all"); }}>清除筛选</Button>
+      </View> : null}
       {canWrite && detail.assets.some((asset) => asset.status === "READY") ? <View className="selection-tools"><Button className="button ghost compact" onClick={() => choose(detail.assets, true)}>全选本页图片</Button><Button className="button ghost compact" disabled={!selected.length} onClick={() => setSelected([])}>清空选择</Button></View> : canWrite && detail.assets.length ? <Text className="muted">本页没有可选择的素材。</Text> : null}
-      <View className="asset-grid">{detail.assets.map((asset) => {
-        const chosen = selectedIds.has(asset.id);
-        return <View className={'asset-tile' + (chosen ? ' selected' : '')} key={asset.id}>
-          <AssetThumbnail asset={asset} /><View className="asset-choice" role={canWrite ? "checkbox" : undefined} aria-checked={canWrite ? chosen : undefined} aria-disabled={!canWrite || asset.status !== "READY"} onClick={() => { if (canWrite && asset.status === "READY") choose([asset]); }}><Text>{asset.filename}</Text><Text className={chosen ? "status-chip" : `status-chip status-${asset.status.toLowerCase()}`}>{chosen ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text></View>
-          {canWrite ? <Button className="button ghost compact danger-action" aria-label={'删除 ' + asset.filename} onClick={() => void removeAsset(asset)}>删除</Button> : null}</View>;
-      })}</View>
+      <View className={assetPrefs.view === "small" ? "asset-photos small" : assetPrefs.view === "large" ? "asset-photos large" : "asset-rows"}>
+        {arrangedAssets.map((asset) => <AssetItem key={asset.id} asset={asset} view={assetPrefs.view}
+          chosen={selectedIds.has(asset.id)} canWrite={canWrite}
+          onChoose={() => choose([asset])} onRemove={() => void removeAsset(asset)} />)}
+      </View>
+      <Text className="collection-foot" aria-live="polite">
+        {collectionSummary(arrangedAssets.length, detail.assets.length, "张素材", assetSortLabel, assetPrefs.direction)}
+      </Text>
       {pageControls("assets", detail.nextAssetCursor)}
     </View> : null}
     {detail && section !== "materials" ? <View id="jobs-list">

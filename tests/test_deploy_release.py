@@ -23,7 +23,7 @@ class FakeRemote:
     def __init__(self, recorder: release.Recorder, key: str, known_hosts: str) -> None:
         self.calls: list[tuple[str, str]] = []
         self.revision = "0011"
-        self.head = "0012"
+        self.head = release.migration_head(ROOT)
         self.fail_health = False
 
     def run(self, name: str, script: str, timeout: int = 600) -> str:

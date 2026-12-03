@@ -3,6 +3,8 @@
 import type { ResceneClient } from "@rescene/api-client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { previewUrl } from "./previewBatch";
+
 const RETRY_DELAYS = [0, 600, 1800];
 
 export function AssetPreview({ client, id, filename, ready }: { client: ResceneClient; id: string; filename: string; ready: boolean }) {
@@ -36,7 +38,7 @@ export function AssetPreview({ client, id, filename, ready }: { client: ResceneC
     if (!visible || !ready || !image) return;
     let active = true;
     setFailed(false);
-    void client.getAssetPreview(id).then((value) => { if (active) setUrl(value.url); }).catch(() => { if (active) retryRef.current(); });
+    void previewUrl(client, id).then((value) => { if (active) setUrl(value); }).catch(() => { if (active) retryRef.current(); });
     return () => { active = false; };
   }, [client, id, ready, image, visible, attempt]);
   return <div className="asset-preview" ref={host}>

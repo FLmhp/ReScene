@@ -558,7 +558,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Button className="button" loading={busy === "create"} disabled={Boolean(busy)} onClick={createUser}>创建账号</Button>
     </View>}
     {view.kind === "edit" && <View className="card">
-      <Text className="section-heading">编辑公告</Text>
+      <Text className="section-heading">发布公告</Text>
       <Text className="label">标题</Text>
       <Input className="input" maxlength={200} value={draft.title} aria-label="公告标题"
         onInput={(event) => editDraft({ ...draft, title: event.detail.value })} />

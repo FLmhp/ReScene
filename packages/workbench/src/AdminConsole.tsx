@@ -31,6 +31,12 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 const LEVEL_LABEL = ANNOUNCEMENT_LEVEL_LABELS;
 
+type ComposeOrigin = "create" | "copy";
+
+function normalizedDraft(title: string, body: string, level: AnnouncementLevel) {
+  return JSON.stringify([title.trim(), body.trim(), level]);
+}
+
 type AvatarUser = { id: string; username: string | null; email: string; avatar_revision: string | null };
 
 function UserAvatar({ client, user, onMessage }: { client: ResceneClient; user: AvatarUser; onMessage: (text: string) => void }) {
@@ -605,13 +611,13 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [level, setLevel] = useState<AnnouncementLevel>("info");
-  const [retryKey, setRetryKey] = useState("");
+  const [origin, setOrigin] = useState<ComposeOrigin | null>(null);
+  const keyRef = useRef<string | null>(null);
+  const keyedPayloadRef = useRef<string | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [retracting, setRetracting] = useState(false);
   const [confirming, setConfirming] = useState<Announcement | null>(null);
-
-  const isDirty = useRef(false);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -634,33 +640,46 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
     void load();
   }, [load, view, page]);
 
-  useEffect(() => {
-    if (view !== "editor") return;
-    if (!retryKey) {
-      setRetryKey(newIdempotencyKey());
-      isDirty.current = true;
-    }
-  }, [view, retryKey]);
-
   function resetEditor() {
     setTitle("");
     setBody("");
     setLevel("info");
-    setRetryKey("");
-    isDirty.current = false;
+    keyRef.current = null;
+    keyedPayloadRef.current = null;
   }
 
   function enterCreate() {
     resetEditor();
+    setOrigin("create");
     setView("editor");
   }
 
-  function enterEdit(item: Announcement) {
+  function enterCopy(item: Announcement) {
     resetEditor();
     setTitle(item.title);
     setBody(item.body);
     setLevel(item.level);
+    setOrigin("copy");
     setView("editor");
+  }
+
+  function leaveEditor() {
+    resetEditor();
+    setOrigin(null);
+    setView("list");
+  }
+
+  function updateDraft(next: { title?: string; body?: string; level?: AnnouncementLevel }) {
+    const nextTitle = next.title ?? title;
+    const nextBody = next.body ?? body;
+    const nextLevel = next.level ?? level;
+    if (keyedPayloadRef.current !== null && keyedPayloadRef.current !== normalizedDraft(nextTitle, nextBody, nextLevel)) {
+      keyRef.current = null;
+      keyedPayloadRef.current = null;
+    }
+    if (next.title !== undefined) setTitle(next.title);
+    if (next.body !== undefined) setBody(next.body);
+    if (next.level !== undefined) setLevel(next.level);
   }
 
   function enterPreview() {
@@ -680,27 +699,26 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
       onMessage("请填写公告标题和正文");
       return;
     }
+    const payload = normalizedDraft(title, body, level);
+    if (keyRef.current === null || keyedPayloadRef.current !== payload) {
+      keyRef.current = newIdempotencyKey();
+      keyedPayloadRef.current = payload;
+    }
+    const key = keyRef.current;
     setSubmitting(true);
     try {
-      const key = retryKey || newIdempotencyKey();
       await client.createAnnouncement({ title: title.trim(), body: body.trim(), level }, key);
       onMessage("公告已发布");
       resetEditor();
+      setOrigin(null);
       setView("list");
       setPage(0);
-      await load();
     } catch (error: unknown) {
-      // Allow retry with the same key on a transient error, but assign a new key after any edit.
-      if (!retryKey) setRetryKey(newIdempotencyKey());
+      // Retries of an unchanged payload reuse the key; resetEditor/updateDraft clears it only on real edits.
       onMessage(explainError(error, "发布失败"));
     } finally {
       setSubmitting(false);
     }
-  }
-
-  function onFieldChange() {
-    if (!isDirty.current) return;
-    setRetryKey(newIdempotencyKey());
   }
 
   async function retract(item: Announcement) {
@@ -721,11 +739,12 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
     return (
       <section className="admin-section">
         <header className="admin-content-header">
-          <button type="button" onClick={() => setView("list")}>
+          <button type="button" onClick={leaveEditor}>
             ← 返回公告列表
           </button>
-          <h2>{retryKey ? "编辑公告" : "发布公告"}</h2>
+          <h2>{origin === "copy" ? "复制为新公告" : "发布公告"}</h2>
         </header>
+        {origin === "copy" ? <p className="muted">将作为新公告发布，原公告不会更改。</p> : null}
         <form
           className="announcement-form"
           onSubmit={(event) => {
@@ -739,10 +758,7 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
               required
               maxLength={200}
               value={title}
-              onChange={(event) => {
-                setTitle(event.target.value);
-                onFieldChange();
-              }}
+              onChange={(event) => updateDraft({ title: event.target.value })}
             />
           </label>
           <label>
@@ -752,20 +768,14 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
               required
               maxLength={4000}
               value={body}
-              onChange={(event) => {
-                setBody(event.target.value);
-                onFieldChange();
-              }}
+              onChange={(event) => updateDraft({ body: event.target.value })}
             />
           </label>
           <label>
             级别
             <select
               value={level}
-              onChange={(event) => {
-                setLevel(event.target.value as AnnouncementLevel);
-                onFieldChange();
-              }}
+              onChange={(event) => updateDraft({ level: event.target.value as AnnouncementLevel })}
             >
               <option value="info">信息</option>
               <option value="warning">警告</option>
@@ -795,6 +805,7 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
           <p>级别：{LEVEL_LABEL[level] || level}</p>
           <p>目标：当前启用的全部账户。</p>
           {level === "critical" ? <p>重要公告还将邮件通知已订阅且已验证邮箱的用户。</p> : null}
+          {origin === "copy" ? <p className="muted">将作为新公告发布，原公告不会更改。</p> : null}
         </article>
         <button type="button" className="primary" disabled={submitting} onClick={() => void submit()}>
           {submitting ? "发布中…" : "确认发布"}
@@ -836,8 +847,8 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
               {item.body ? <p className="notify-body">{item.body}</p> : null}
             </div>
             <div className="user-actions">
-              <button type="button" disabled={busy || submitting} onClick={() => enterEdit(item)}>
-                编辑
+              <button type="button" disabled={busy || submitting} onClick={() => enterCopy(item)}>
+                复制为新公告
               </button>
               <button type="button" disabled={busy || submitting || retracting} onClick={() => setConfirming(item)}>
                 撤回公告

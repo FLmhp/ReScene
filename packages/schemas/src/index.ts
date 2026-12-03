@@ -10,10 +10,12 @@ import { z } from "zod";
 export {
   ASSET_STATUS_LABELS, JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, jobErrorHint,
   PROJECT_SECTIONS, canRetryJob, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection,
-  selectWorkspaceAssets, selectionBytes, stageLabel,
+  selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel,
 } from "./reconstruction-labels";
 export type { ProjectSection } from "./reconstruction-labels";
 export { legalDocuments, type LegalDocumentId } from "./legal-documents";
+export { QUICK_ACTION_COPY, quickActionMatches, type QuickActionDestination } from "./quick-actions";
+export * from "./collection";
 
 /**
  * Render a wall-clock instant as `YYYY-MM-DD HH:mm`.
@@ -32,6 +34,10 @@ export const ProfileSchema = z.enum(["fast", "balanced", "quality"]);
 export const JobStatusSchema = z.enum(["QUEUED", "LEASED", "RUNNING", "SUCCEEDED", "FAILED", "CANCELLED"]);
 export const AssetStatusSchema = z.enum(["UPLOADING", "READY", "FAILED"]);
 export const AssetPreviewSchema = z.object({ url: z.string().url(), expires_at: z.string() });
+export const AssetPreviewBatchSchema = z.object({
+  items: z.array(z.object({ asset_id: z.string(), url: z.string().url(), expires_at: z.string() })),
+});
+export type AssetPreviewBatch = z.infer<typeof AssetPreviewBatchSchema>;
 
 export const AuthTokenSchema = z.object({
   access_token: z.string(),
@@ -99,6 +105,8 @@ export const JobSchema = z.object({
   error_message: z.string().nullish(),
   created_at: z.string(),
   updated_at: z.string(),
+  started_at: z.string().nullish(),
+  finished_at: z.string().nullish(),
   reconstruction_id: z.string().nullish(),
 });
 

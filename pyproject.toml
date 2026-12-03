@@ -36,6 +36,7 @@ tui = [
   "rich>=14.2,<16",
   "pywin32>=306; sys_platform == 'win32'",
 ]
+eval = ["scipy>=1.17,<2"]
 
 [tool.setuptools.dynamic]
 version = {file = "VERSION"}
