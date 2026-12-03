@@ -12,7 +12,8 @@ ${compiled}
   var storedTheme = null, storedDisplay = null, legacyColorway = null, preference = "system";
   // Workbench hosts boot anonymously. Standalone viewers keep their existing
   // appearance contract, including the explicit theme on embedded viewer URLs.
-  if (/^\\/(viewer|share)(\\/|$)/.test(location.pathname)) {
+  var standalone = /^\\/(viewer|share)(\\/|$)/.test(location.pathname);
+  if (standalone) {
     var query = new URLSearchParams(location.search).get("theme");
     try { storedTheme = localStorage.getItem(exports.THEME_STORAGE_KEY); } catch (error) {}
     try { storedDisplay = localStorage.getItem(exports.DISPLAY_STORAGE_KEY); } catch (error) {}
@@ -21,15 +22,18 @@ ${compiled}
   }
   var media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
   root.dataset.themePreference = preference;
+  var bootDisplay = exports.displayPreferences(storedDisplay, legacyColorway);
   exports.applyDisplayToRoot(root, preference === "dark" || (preference === "system" && !!media && media.matches),
-    exports.displayPreferences(storedDisplay, legacyColorway));
+    bootDisplay, !standalone);
   if (media) {
     var update = function(event) {
-      if (root.dataset.themePreference !== "system") return;
-      exports.applyDisplayToRoot(root, event.matches, exports.displayPreferences({
+      if (root.dataset.appearanceOwner === "workbench" || root.dataset.themePreference !== "system") return;
+      // Standalone viewers may update their legacy selection after startup.
+      var display = standalone ? exports.displayPreferences({
         colorway: root.dataset.colorway, primary: root.dataset.primary,
         fontSize: root.dataset.fontSize, surface: root.dataset.surface
-      }));
+      }) : bootDisplay;
+      exports.applyDisplayToRoot(root, event.matches, display, !standalone);
     };
     if (media.addEventListener) media.addEventListener("change", update);
     else if (media.addListener) media.addListener(update);

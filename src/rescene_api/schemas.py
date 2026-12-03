@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
@@ -203,6 +203,15 @@ class FailJobRequest(BaseModel):
 
 class CreateShareRequest(BaseModel):
     expires_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def require_future_expiry(self) -> Self:
+        if self.expires_at is not None:
+            value = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=UTC)
+            if value <= datetime.now(UTC):
+                raise ValueError("Share expiry must be in the future")
+            self.expires_at = value
+        return self
 
 
 class CreateAnnouncementRequest(BaseModel):

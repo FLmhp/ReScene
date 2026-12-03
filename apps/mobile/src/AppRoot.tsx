@@ -1,3 +1,4 @@
+import type { AppearanceSectionId } from "@rescene/design-tokens";
 import { legalDocuments, type LegalDocumentId } from "@rescene/schemas";
 import * as SplashScreen from "expo-splash-screen";
 import { useCallback, useEffect, useRef, useState, type PropsWithChildren } from "react";
@@ -45,10 +46,11 @@ import { StartupSplash } from "./StartupSplash";
 import { AppearanceScreen, Busy, Button, ErrorText, ScaledText as Text, Screen, useTextStyles } from "./ui";
 
 type RootPage = "projects" | "new-project" | "claim-invite" | "notifications";
-type SettingsPage = "settings" | "settings-account" | "settings-password" | "settings-notifications" | "settings-appearance" | "settings-legal";
+type SettingsPage = "settings" | "settings-account" | "settings-password" | "settings-notifications" | "settings-legal";
 type JobPage = "job-logs" | "result" | "downloads" | "shares";
 type Route =
   | { name: RootPage | SettingsPage | "configure" | "project-management" | JobPage }
+  | { name: "settings-appearance"; section?: AppearanceSectionId }
   | { name: "settings-legal-document"; documentId: LegalDocumentId }
   | { name: "project"; id: string; label: string; draft?: ProjectDraft }
   | { name: "job"; id: string; entry: "job" | "result" }
@@ -95,10 +97,9 @@ const ROUTE_TITLES: Record<string, string> = {
   admin: "管理控制台",
 };
 
-const SETTINGS_ROUTES: Record<SettingsCategory, SettingsPage> = {
+const SETTINGS_ROUTES: Record<Exclude<SettingsCategory, "appearance">, SettingsPage> = {
   account: "settings-account",
   notifications: "settings-notifications",
-  appearance: "settings-appearance",
   legal: "settings-legal",
 };
 
@@ -139,6 +140,7 @@ function AppearanceFrame({ children, onLayout }: AppearanceFrameProps) {
 export function AppRoot() {
   const [session, setSession] = useState<Session>("loading");
   const [routes, setRoutes] = useState<Route[]>([{ name: "projects" }]);
+  const [settingsQuery, setSettingsQuery] = useState("");
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
@@ -217,10 +219,16 @@ export function AppRoot() {
     pendingDeepLink.current = null;
     lastDeepLink.current = null;
     setRoutes([{ name: "projects" }]);
+    setSettingsQuery("");
     setAuthMode("login");
     setNotice(message);
     setSession("signed-out");
   }, []);
+
+  const settingsStackOpen = routes.some((item) => item.name.startsWith("settings"));
+  useEffect(() => {
+    if (session !== "signed-in" || !settingsStackOpen) setSettingsQuery("");
+  }, [session, settingsStackOpen]);
 
   useEffect(() => onSessionExpired(() => resetToLogin("会话已失效，请重新登录。")), [resetToLogin]);
 
@@ -510,9 +518,13 @@ export function AppRoot() {
       />}
       {route.name === "settings" && <SettingsScreen
         backLabel={settingsBackLabel}
-        onBack={project ? backToProject : back}
         onAdmin={() => push({ name: "admin" })}
-        onOpen={(page) => push({ name: SETTINGS_ROUTES[page] })}
+        onBack={project ? backToProject : back}
+        onOpen={(page, section) => page === "appearance"
+          ? push({ name: "settings-appearance", section })
+          : push({ name: SETTINGS_ROUTES[page] })}
+        onQueryChange={setSettingsQuery}
+        query={settingsQuery}
       />}
       {route.name === "settings-account" && <AccountSettingsScreen
         backLabel="返回设置"
@@ -522,7 +534,7 @@ export function AppRoot() {
       />}
       {route.name === "settings-password" && <PasswordSettingsScreen backLabel="返回账户与安全" onBack={back} />}
       {route.name === "settings-notifications" && <NotificationSettingsScreen backLabel="返回设置" onBack={back} />}
-      {route.name === "settings-appearance" && <AppearanceScreen backLabel="返回设置" onBack={back} />}
+      {route.name === "settings-appearance" && <AppearanceScreen backLabel="返回设置" onBack={back} section={route.section} />}
       {route.name === "settings-legal" && <LegalScreen
         backLabel="返回设置"
         onBack={back}

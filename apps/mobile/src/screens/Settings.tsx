@@ -1,9 +1,18 @@
 import { explainError } from "@rescene/api-client";
-import type { Palette } from "@rescene/design-tokens";
+import {
+  APPEARANCE_SECTIONS,
+  DISPLAY_COPY,
+  matchesSetting,
+  type AppearanceSectionId,
+  type Palette,
+} from "@rescene/design-tokens";
 import { legalDocuments, type LegalDocumentId, type NotificationPreferences, type User } from "@rescene/schemas";
 import { LEGACY_QUEUE_NOTICE } from "@rescene/uploader";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Switch, View } from "react-native";
+import {
+  Pressable, ScrollView, StyleSheet, Switch, View,
+  type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance,
+} from "react-native";
 
 import { AccountProfile } from "../AccountProfile";
 import { apiBaseUrl, changeSessionPassword, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
@@ -24,6 +33,7 @@ const GROUPS: readonly {
   scope: string | null;
   description: string;
   action: string;
+  keywords: readonly string[];
 }[] = [
   {
     page: "account",
@@ -31,6 +41,7 @@ const GROUPS: readonly {
     scope: "所有设备",
     description: "头像、用户名、只读邮箱、密码和退出登录。",
     action: "管理账户与安全",
+    keywords: ["账户", "账号", "头像", "用户名", "邮箱", "密码", "登录", "退出登录", "安全"],
   },
   {
     page: "notifications",
@@ -38,6 +49,7 @@ const GROUPS: readonly {
     scope: "所有设备",
     description: "验证收件邮箱，并分别开启重要公告和任务结果的邮件订阅。",
     action: "设置通知偏好",
+    keywords: ["通知", "邮件", "订阅", "收件邮箱", "公告", "任务结果", "验证"],
   },
   {
     page: "appearance",
@@ -45,6 +57,7 @@ const GROUPS: readonly {
     scope: "仅此设备",
     description: "明暗、配色、自定义主色、字体大小和面板效果。",
     action: "调整外观",
+    keywords: ["外观", "显示", "主题", "明暗", "配色", "主色", "HEX", "字体", "字号", "密度", "面板", "日志", "动效", "设备"],
   },
   {
     page: "legal",
@@ -52,8 +65,27 @@ const GROUPS: readonly {
     scope: null,
     description: "用户协议、隐私说明和开源许可。前两项为审核稿，尚未生效。",
     action: "阅读协议与许可",
+    keywords: ["协议", "许可", "隐私", "条款", "开源", "用户协议"],
   },
 ];
+
+const SECTION_DESCRIPTIONS: Record<AppearanceSectionId, string> = {
+  mode: "主题、跟随系统和浅深色预览。",
+  colors: "预设、主色、背景和文字色。",
+  layout: "界面字号、布局密度和面板效果。",
+  logs: "日志字号与日志字体。",
+  motion: "跟随系统或减少动态效果。",
+  reset: "确认后只重置此设备外观。",
+};
+
+type SettingsEntry = {
+  key: string;
+  title: string;
+  scope: string | null;
+  description: string;
+  action: string;
+  onPress: () => void;
+};
 
 const SUBSCRIPTIONS: readonly {
   key: "email_critical_announcements" | "email_job_results";
@@ -110,17 +142,25 @@ function useCurrentUser() {
   return { user, setUser, error, loading, reload: () => setRevision((value) => value + 1) };
 }
 
-export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin }: {
+export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin, query, onQueryChange }: {
   backLabel?: string;
   onBack: () => void;
-  onOpen: (page: SettingsCategory) => void;
+  onOpen: (page: SettingsCategory, section?: AppearanceSectionId) => void;
   onAdmin: () => void;
+  query: string;
+  onQueryChange: (value: string) => void;
 }) {
   const textStyles = useTextStyles();
-  const { theme } = useAppearance();
+  const { theme, density } = useAppearance();
   const styles = stylesFor(theme);
   const { user, error, reload } = useCurrentUser();
   const [legacyQueue, setLegacyQueue] = useState(false);
+  const stripScroller = useRef<ScrollViewInstance>(null);
+  const tabX = useRef<Partial<Record<SettingsCategory, number>>>({});
+  const pendingJump = useRef<SettingsCategory | null>(null);
+  const [groupY, setGroupY] = useState<Partial<Record<SettingsCategory, number>>>({});
+  const [activeCategory, setActiveCategory] = useState<SettingsCategory>("account");
+  const [scrollTarget, setScrollTarget] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -130,32 +170,189 @@ export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin }
     return () => { active = false; };
   }, []);
 
-  return <Screen backLabel={backLabel} onBack={onBack} scroll title="设置">
-    <Card style={styles.directory}>
-      {GROUPS.map((group, index) => <Pressable
-        accessibilityHint={group.action}
-        accessibilityLabel={group.title}
-        accessibilityRole="button"
-        key={group.page}
-        onPress={() => onOpen(group.page)}
-        style={[styles.directoryRow, index === GROUPS.length - 1 && styles.directoryRowLast]}
+  const searching = query.trim().length > 0;
+  const matchingSections = searching
+    ? APPEARANCE_SECTIONS.filter((section) => matchesSetting(query, section.label, ...section.keywords))
+    : [];
+  const matchingGroups = searching
+    ? GROUPS.filter((group) => matchesSetting(query, group.title, ...group.keywords))
+    : [];
+  const showAdmin = user?.is_admin === true && (!searching || matchesSetting(query, "管理控制台", "管理员", "系统管理"));
+  const entries: SettingsEntry[] = searching
+    ? [
+      ...matchingSections.map((section) => ({
+        key: `appearance-${section.id}`,
+        title: `外观 › ${section.label}`,
+        scope: "仅此设备",
+        description: SECTION_DESCRIPTIONS[section.id],
+        action: `打开外观并定位到${section.label}`,
+        onPress: () => onOpen("appearance", section.id),
+      })),
+      ...matchingGroups.map((group) => ({
+        key: group.page,
+        title: group.title,
+        scope: group.scope,
+        description: group.description,
+        action: group.action,
+        onPress: () => onOpen(group.page),
+      })),
+      ...(showAdmin ? [{
+        key: "admin",
+        title: "管理控制台",
+        scope: null,
+        description: "用户、公告和审计日志。",
+        action: "打开管理控制台",
+        onPress: onAdmin,
+      }] : []),
+    ]
+    : GROUPS.map((group) => ({
+      key: group.page,
+      title: group.title,
+      scope: group.scope,
+      description: group.description,
+      action: group.action,
+      onPress: () => onOpen(group.page),
+    }));
+  const noResults = searching && entries.length === 0;
+  const rowPadding = density === "compact" ? 8 : 12;
+
+  const directoryRow = (entry: SettingsEntry, last: boolean) => <Pressable
+    accessibilityHint={entry.action}
+    accessibilityLabel={entry.title}
+    accessibilityRole="button"
+    key={entry.key}
+    onPress={entry.onPress}
+    style={[
+      styles.directoryRow,
+      last && styles.directoryRowLast,
+      { minHeight: 44, paddingVertical: rowPadding },
+    ]}
+  >
+    <View style={styles.directoryBody}>
+      <Text accessibilityRole="header" style={textStyles.heading}>{entry.title}</Text>
+      <Text style={textStyles.muted}>{entry.description}</Text>
+    </View>
+    <View style={styles.directoryMeta}>
+      {entry.scope ? <Chip label={entry.scope} /> : null}
+      <Text aria-hidden style={styles.chevron}>›</Text>
+    </View>
+  </Pressable>;
+
+  const measureGroup = (page: SettingsCategory) => (event: LayoutChangeEvent) => {
+    const y = event.nativeEvent.layout.y;
+    setGroupY((current) => (current[page] === y ? current : { ...current, [page]: y }));
+  };
+  const showTab = (page: SettingsCategory) => {
+    const x = tabX.current[page];
+    if (x !== undefined) stripScroller.current?.scrollTo({ animated: true, x: Math.max(0, x - 16) });
+  };
+  const scrollToGroup = (page: SettingsCategory) => {
+    const y = groupY[page];
+    if (y === undefined) return;
+    setScrollTarget(null);
+    requestAnimationFrame(() => setScrollTarget(y));
+  };
+  const jumpToCategory = (page: SettingsCategory) => {
+    setActiveCategory(page);
+    showTab(page);
+    if (searching) {
+      pendingJump.current = page;
+      onQueryChange("");
+      return;
+    }
+    scrollToGroup(page);
+  };
+  useEffect(() => {
+    if (searching) return;
+    const page = pendingJump.current;
+    if (!page || groupY[page] === undefined) return;
+    pendingJump.current = null;
+    scrollToGroup(page);
+  }, [searching, groupY]);
+  const trackScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (searching) return;
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    const y = contentOffset.y;
+    const scrollable = contentSize.height > layoutMeasurement.height + 8;
+    let next: SettingsCategory = GROUPS[0].page;
+    if (scrollable && y + layoutMeasurement.height >= contentSize.height - 8) {
+      next = GROUPS[GROUPS.length - 1].page;
+    } else {
+      for (const group of GROUPS) {
+        const offset = groupY[group.page];
+        if (offset !== undefined && offset <= y + 80) next = group.page;
+      }
+    }
+    if (next !== activeCategory) {
+      setActiveCategory(next);
+      showTab(next);
+    }
+  };
+
+  return <Screen
+    backLabel={backLabel}
+    navigation={<View style={styles.stripWrap}>
+      <ScrollView
+        accessibilityLabel="设置分类"
+        accessibilityRole="tablist"
+        contentContainerStyle={styles.stripContent}
+        horizontal
+        ref={stripScroller}
+        showsHorizontalScrollIndicator={false}
       >
-        <View style={styles.directoryBody}>
-          <Text accessibilityRole="header" style={textStyles.heading}>{group.title}</Text>
-          <Text style={textStyles.muted}>{group.description}</Text>
-        </View>
-        <View style={styles.directoryMeta}>
-          {group.scope ? <Chip label={group.scope} /> : null}
-          <Text aria-hidden style={styles.chevron}>›</Text>
-        </View>
-      </Pressable>)}
+        {GROUPS.map((group) => {
+          const selected = activeCategory === group.page;
+          return <Pressable
+            accessibilityLabel={group.title}
+            accessibilityRole="tab"
+            accessibilityState={{ selected }}
+            key={group.page}
+            onLayout={(event) => { tabX.current[group.page] = event.nativeEvent.layout.x; }}
+            onPress={() => jumpToCategory(group.page)}
+            style={[styles.stripTab, selected && styles.stripTabActive]}
+          >
+            <Text style={selected ? styles.stripTextActive : styles.stripText}>{group.title}</Text>
+          </Pressable>;
+        })}
+      </ScrollView>
+    </View>}
+    onBack={onBack}
+    onScroll={trackScroll}
+    scroll
+    scrollToY={scrollTarget}
+    title="设置"
+  >
+    <Card style={styles.searchCard}>
+      <Field
+        label={DISPLAY_COPY.search}
+        value={query}
+        onChangeText={onQueryChange}
+        placeholder="标题或关键词"
+        returnKeyType="search"
+      />
+      {searching && !noResults ? <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="清除"
+        onPress={() => onQueryChange("")}
+        style={styles.searchClear}
+      >
+        <Text style={styles.searchClearText}>清除</Text>
+      </Pressable> : null}
     </Card>
+    {searching ? <Card style={styles.directory}>
+      {noResults ? <View style={styles.empty}>
+        <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{DISPLAY_COPY.noResults}</Text>
+        <Button label="清除" tone="ghost" onPress={() => onQueryChange("")} />
+      </View> : entries.map((entry, index) => directoryRow(entry, index === entries.length - 1))}
+    </Card> : GROUPS.map((group, index) => <View key={group.page} onLayout={measureGroup(group.page)}>
+      <Card style={styles.directory}>{directoryRow(entries[index], true)}</Card>
+    </View>)}
     {legacyQueue ? <Text style={textStyles.muted}>{LEGACY_QUEUE_NOTICE}</Text> : null}
     {error ? <Card>
       <ErrorText>{error}</ErrorText>
       <Button label="重新加载账户信息" tone="ghost" onPress={reload} />
     </Card> : null}
-    {user?.is_admin ? <Card>
+    {showAdmin && !searching ? <Card>
       <Text accessibilityRole="header" style={textStyles.heading}>管理控制台</Text>
       <Text style={textStyles.muted}>用户、公告和审计日志。</Text>
       <Button label="管理控制台" onPress={onAdmin} />
@@ -504,6 +701,15 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
+  stripWrap: { borderTopWidth: 1, borderTopColor: theme.divider },
+  stripContent: { paddingHorizontal: spacing.lg, gap: spacing.lg, alignItems: "center" },
+  stripTab: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  stripTabActive: { borderBottomColor: theme.accent },
+  stripText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  stripTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  searchCard: { gap: spacing.sm },
+  searchClear: { alignSelf: "flex-end", justifyContent: "center", minHeight: 44, paddingHorizontal: spacing.sm },
+  searchClearText: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
   directory: { padding: 0, gap: 0, overflow: "hidden" },
   directoryRow: {
     flexDirection: "row",
@@ -519,4 +725,5 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   directoryBody: { flex: 1, minWidth: 0, gap: 4 },
   directoryMeta: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 0 },
   chevron: { color: theme.muted, fontSize: 22, lineHeight: 26 },
+  empty: { gap: spacing.md, padding: spacing.lg },
 }));

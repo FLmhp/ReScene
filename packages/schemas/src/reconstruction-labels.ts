@@ -57,11 +57,30 @@ export function stageLabel(stage: string | null | undefined): string {
   return stage ? (STAGE_LABELS[stage] ?? stage) : "等待计算节点";
 }
 
+const STAGE_STATUS_LABELS: Record<string, string> = {
+  queued: "排队",
+  running: "进行中",
+  success: "完成",
+  failed: "失败",
+};
+
+export function stageStatusLabel(status: string | null | undefined): string {
+  return status ? (STAGE_STATUS_LABELS[status] ?? status) : "";
+}
+
+export function stageMetricsSummary(metrics: Record<string, unknown>): string {
+  const duration = metrics["duration_seconds"];
+  return typeof duration === "number" && Number.isFinite(duration) ? `耗时 ${duration.toFixed(1)} 秒` : "";
+}
+
 export function jobErrorHint(code: string | null | undefined): string {
   if (code === "INVALID_INPUT") return "检查素材格式、文件完整性和视角覆盖。更换无效素材后创建新任务。";
   if (code === "WORKER_LEASE_EXPIRED") return "计算节点失联，原执行已结束。";
   if (code === "INFRASTRUCTURE_ERROR") return "计算或存储暂时不可用，请稍后重试。";
-  return "";
+  if (code === "ENGINE_FAILED") return "重建过程中出现内部错误。请打开运行日志查看详情，或重试任务。";
+  if (code === "CANCELLED") return "任务已取消。";
+  if (!code) return "";
+  return "任务失败。请打开运行日志查看详情。";
 }
 
 export function queuedJobHint(online: boolean | null | undefined): string {

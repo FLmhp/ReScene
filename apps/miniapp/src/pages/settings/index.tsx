@@ -1,10 +1,12 @@
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
 import { legalDocuments, type LegalDocumentId, type NotificationPreferences } from "@rescene/schemas";
-import { Button, Input, Switch, Text, View } from "@tarojs/components";
+import { APPEARANCE_SECTIONS, appearanceSection, DISPLAY_COPY, matchesSetting, type AppearanceSectionId } from "@rescene/design-tokens";
+import { Button, Input, ScrollView, Switch, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow, useRouter } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  changeSessionPassword, client, currentQueueOwner, isQueueOwnerCurrent, queueClient, signOutSession,
+  changeSessionPassword, client, currentQueueOwner, hasVerifiedSession, isQueueOwnerCurrent, onSessionChange,
+  queueClient, signOutSession,
 } from "../../api";
 import { AvatarProfile } from "../../avatar-profile";
 import { openHome, setLogoutNotice } from "../../navigation";
@@ -15,7 +17,7 @@ type Section = "account" | "password" | "notifications" | "appearance" | "legal"
 const SECTIONS: readonly { id: Exclude<Section, "password">; title: string; summary: string; scope: "所有设备" | "仅此设备" | null }[] = [
   { id: "account", title: "账户与安全", summary: "头像、用户名、邮箱、密码与退出登录", scope: "所有设备" },
   { id: "notifications", title: "通知偏好", summary: "验证收件邮箱，订阅重要公告和任务结果邮件", scope: "所有设备" },
-  { id: "appearance", title: "外观", summary: "明暗、配色、字体大小与面板效果", scope: "仅此设备" },
+  { id: "appearance", title: "外观", summary: "明暗、配色、字号、密度、日志与动效", scope: "仅此设备" },
   { id: "legal", title: "协议与许可", summary: "用户协议、隐私说明与开源许可", scope: null },
 ];
 const TITLES: Record<Section, string> = {
@@ -25,9 +27,27 @@ const TITLES: Record<Section, string> = {
   appearance: "外观",
   legal: "协议与许可",
 };
+const SECTION_KEYWORDS: Record<Exclude<Section, "password">, readonly string[]> = {
+  account: ["账户", "安全", "头像", "用户名", "邮箱", "密码", "退出"],
+  notifications: ["通知", "邮件", "订阅", "公告"],
+  appearance: ["外观", "主题", "配色", "字体", "面板"],
+  legal: ["协议", "许可", "隐私", "开源"],
+};
+const APPEARANCE_SUMMARIES: Record<AppearanceSectionId, string> = {
+  mode: "跟随系统、浅色或深色",
+  colors: "预设、主色、背景与文字色",
+  layout: "界面字号、布局密度与面板效果",
+  logs: "日志字号与日志字体",
+  motion: "跟随系统或减少动态效果",
+  reset: "只重置此设备外观",
+};
 
 function parseSection(value: string | undefined): Section | null {
   return value === "account" || value === "password" || value === "notifications" || value === "appearance" || value === "legal" ? value : null;
+}
+
+function parseAppearanceTarget(value: string | undefined): AppearanceSectionId | undefined {
+  return appearanceSection(value)?.id;
 }
 
 function errorText(reason: unknown, fallback: string): string {
@@ -38,8 +58,9 @@ function errorText(reason: unknown, fallback: string): string {
   return reason instanceof Error ? reason.message : fallback;
 }
 
-function openSection(section: Section) {
-  void Taro.navigateTo({ url: `/pages/settings/index?section=${section}` })
+function openSection(section: Section, target?: AppearanceSectionId) {
+  const suffix = section === "appearance" && target ? `&target=${target}` : "";
+  void Taro.navigateTo({ url: `/pages/settings/index?section=${section}${suffix}` })
     .catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));
 }
 
@@ -51,40 +72,101 @@ function leaveSection() {
 }
 
 export default function SettingsPage() {
-  const section = parseSection(useRouter()?.params.section);
+  const router = useRouter();
+  const section = parseSection(router?.params.section);
+  const target = section === "appearance" ? parseAppearanceTarget(router?.params.target) : undefined;
   useEffect(() => {
     void Taro.setNavigationBarTitle({ title: section ? TITLES[section] : "设置" }).catch(() => undefined);
   }, [section]);
   return <WorkspaceEntry>
-    <Screen>
-      {section ? <SectionShell section={section}><SectionBody section={section} /></SectionShell> : <SettingsDirectory />}
-    </Screen>
+    {section
+      ? <Screen><SectionShell section={section}><SectionBody section={section} target={target} /></SectionShell></Screen>
+      : <Screen fill><SettingsDirectory /></Screen>}
   </WorkspaceEntry>;
 }
 
-function SectionShell({ section, children }: { section: Section; children: ReactNode }) {
-  return <>
-    <View className="settings-section-head">
-      <Button className="button ghost compact" onClick={leaveSection}>返回</Button>
+function SettingsNav({ active, onSelect, scrollIntoView }: {
+  active: Exclude<Section, "password">;
+  onSelect: (section: Exclude<Section, "password">) => void;
+  scrollIntoView?: string;
+}) {
+  return <ScrollView scrollX scrollWithAnimation className="settings-categories" scrollIntoView={scrollIntoView}>
+    <View className="settings-category-row">
+      {SECTIONS.map(item => <View id={`settings-nav-${item.id}`} key={item.id} className="settings-category-anchor">
+        <Button className={`button ghost compact settings-category${active === item.id ? " selected" : ""}`}
+          aria-pressed={active === item.id} onClick={() => onSelect(item.id)}>{item.title}</Button>
+      </View>)}
     </View>
-    <Text className="title">{TITLES[section]}</Text>
+  </ScrollView>;
+}
+
+function SectionShell({ section, children }: { section: Section; children: ReactNode }) {
+  const active = section === "password" ? "account" : section;
+  return <>
+    <View className="settings-head">
+      <Button className="button ghost compact" onClick={leaveSection}>返回</Button>
+      <Text className="title">{TITLES[section]}</Text>
+    </View>
+    <SettingsNav active={active} scrollIntoView={`settings-nav-${active}`} onSelect={(next) => {
+      if (section === "password" && next === "account") { leaveSection(); return; }
+      if (next !== active) openSection(next);
+    }} />
     {children}
   </>;
 }
 
-function SectionBody({ section }: { section: Section }) {
+function SectionBody({ section, target }: { section: Section; target?: AppearanceSectionId }) {
   if (section === "account") return <AccountSection />;
   if (section === "password") return <PasswordSection />;
   if (section === "notifications") return <NotificationSection />;
-  if (section === "appearance") return <AppearanceSection />;
+  if (section === "appearance") return <AppearanceSection target={target} />;
   return <LegalSection />;
+}
+
+function SettingsEntryButton({ title, summary, scope, onClick }: {
+  title: string;
+  summary: string;
+  scope: "所有设备" | "仅此设备" | null;
+  onClick: () => void;
+}) {
+  return <Button className="button ghost settings-entry" onClick={onClick}>
+    <View className="settings-entry-head">
+      <Text className="settings-entry-title">{title}</Text>
+      {scope ? <Text className="settings-scope">{scope}</Text> : null}
+      <Text className="settings-chevron" aria-hidden>›</Text>
+    </View>
+    <Text className="muted">{summary}</Text>
+  </Button>;
 }
 
 function SettingsDirectory() {
   const [admin, setAdmin] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // The directory stays mounted while an appearance page is pushed, so a
+  // return restores this query; unmounting (leaving settings) clears it.
+  const [settingsQuery, setSettingsQuery] = useState("");
+  const [activeCategory, setActiveCategory] = useState<Exclude<Section, "password">>("account");
+  const [scrollTarget, setScrollTarget] = useState("");
+  const [navTarget, setNavTarget] = useState("");
   const shown = useRef(true);
+  const needle = settingsQuery.trim().toLowerCase();
+  const appearanceHits = needle ? APPEARANCE_SECTIONS.filter(item => matchesSetting(settingsQuery, item.label, ...item.keywords)) : [];
+  const categoryHits = needle ? SECTIONS.filter(item => matchesSetting(settingsQuery, item.title, ...SECTION_KEYWORDS[item.id])) : [];
+  // The admin card is a visible setting only for administrators; search hides
+  // it unless the fixed admin terms match, just like the other entries.
+  const showAdmin = admin === true && (!needle || matchesSetting(settingsQuery, "管理控制台", "管理员", "系统管理"));
+  const hasSearchResults = appearanceHits.length > 0 || categoryHits.length > 0 || showAdmin;
+  function jumpTo(id: Exclude<Section, "password">) {
+    setActiveCategory(id);
+    setSettingsQuery("");
+    setScrollTarget("");
+    setNavTarget("");
+    Taro.nextTick(() => {
+      setScrollTarget(`settings-section-${id}`);
+      setNavTarget(`settings-nav-${id}`);
+    });
+  }
   const load = useCallback(async () => {
     const owner = currentQueueOwner();
     if (!owner) {
@@ -109,29 +191,58 @@ function SettingsDirectory() {
     if (!shown.current) { shown.current = true; void load(); }
   });
   useDidHide(() => { shown.current = false; });
+  // The directory can stay mounted under a detail page; losing verification or
+  // signing out must not leave the previous search visible on return.
+  useEffect(() => onSessionChange(() => {
+    if (!hasVerifiedSession()) setSettingsQuery("");
+  }), []);
 
-  return <>
+  return <View className="settings-page">
     <Text className="title">设置</Text>
-    <Text className="muted">账户资料和邮件订阅会同步到所有设备；外观只保存在此设备。</Text>
-    {SECTIONS.map((item) => <Button key={item.id} className="button ghost settings-entry" onClick={() => openSection(item.id)}>
-      <View className="settings-entry-head">
-        <Text className="settings-entry-title">{item.title}</Text>
-        {item.scope ? <Text className="settings-scope">{item.scope}</Text> : null}
-        <Text className="settings-chevron" aria-hidden>›</Text>
+    <SettingsNav active={activeCategory} onSelect={jumpTo} scrollIntoView={navTarget} />
+    <ScrollView scrollY scrollWithAnimation className="settings-scroll" scrollIntoView={scrollTarget}>
+      <View className="settings-scroll-head">
+        <Text className="muted">账户资料和邮件订阅会同步到所有设备；外观只保存在此设备。</Text>
+        <View className="field settings-search">
+          <Text className="label">{DISPLAY_COPY.search}</Text>
+          <View className="search-row">
+            <Input className="input" value={settingsQuery} placeholder={DISPLAY_COPY.search} aria-label={DISPLAY_COPY.search}
+              onInput={event => setSettingsQuery(event.detail.value)} />
+            {settingsQuery ? <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button> : null}
+          </View>
+        </View>
       </View>
-      <Text className="muted">{item.summary}</Text>
-    </Button>)}
-    {loading ? <Text className="muted">正在加载账户信息…</Text> : null}
-    {error ? <View className="card">
-      <Text className="error">{error}</Text>
-      <Button className="button ghost" onClick={() => void load()}>重试</Button>
-    </View> : null}
-    {admin ? <View className="card settings-admin">
-      <Text className="label">管理控制台</Text>
-      <Text className="muted">用户管理、公告管理与审计日志。仅平台管理员可见。</Text>
-      <Button className="button ghost" onClick={() => void Taro.navigateTo({ url: "/pages/admin/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }))}>进入管理控制台</Button>
-    </View> : null}
-  </>;
+      {needle ? <View className="settings-search-results">
+        {appearanceHits.map(item => <SettingsEntryButton key={item.id} title={`外观 › ${item.label}`}
+          summary={APPEARANCE_SUMMARIES[item.id]} scope="仅此设备"
+          onClick={() => openSection("appearance", item.id)} />)}
+        {categoryHits.map(item => <SettingsEntryButton key={item.id} title={item.title}
+          summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />)}
+        {!hasSearchResults ? <View className="settings-search-empty">
+          <Text className="muted">{DISPLAY_COPY.noResults}</Text>
+          <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button>
+        </View> : null}
+      </View> : SECTIONS.map(item => <View id={`settings-section-${item.id}`} key={item.id} className="settings-section-anchor">
+        <SettingsEntryButton title={item.title} summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />
+      </View>)}
+      <View className="settings-scroll-tail">
+        {loading ? <Text className="muted">正在加载账户信息…</Text> : null}
+        {error ? <View className="card">
+          <Text className="error">{error}</Text>
+          <Button className="button ghost" onClick={() => void load()}>重试</Button>
+        </View> : null}
+        {showAdmin ? <View className="card settings-admin">
+          <Text className="label">管理控制台</Text>
+          <Text className="muted">用户管理、公告管理与审计日志。仅平台管理员可见。</Text>
+          <Button className="button ghost" onClick={() => {
+            // Admin is outside this settings page stack; a return starts fresh.
+            setSettingsQuery("");
+            void Taro.navigateTo({ url: "/pages/admin/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));
+          }}>进入管理控制台</Button>
+        </View> : null}
+      </View>
+    </ScrollView>
+  </View>;
 }
 
 function AccountSection() {
@@ -341,10 +452,10 @@ function NotificationSection() {
   </>;
 }
 
-function AppearanceSection() {
+function AppearanceSection({ target }: { target?: AppearanceSectionId }) {
   return <>
     <Text className="muted">以下外观设置仅保存到此设备，不影响其他设备。</Text>
-    <AppearancePage />
+    <AppearancePage target={target} />
   </>;
 }
 

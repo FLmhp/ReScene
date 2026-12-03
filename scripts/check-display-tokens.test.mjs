@@ -64,6 +64,72 @@ test("display storage values are independently normalized", () => {
   assert.equal(display.surface, "solid");
 });
 
+test("split colors preserve inactive slots, inherit missing ones, and discard only low-contrast overrides", () => {
+  const raw = {
+    splitColors: true, colorway: "ink", density: "compact", motion: "reduce", logFontSize: "standard",
+    logFont: "interface", fontSize: "extra-large",
+    modeColors: {
+      light: { colorway: "jade", primary: "fffF00", background: "#ffffee", foreground: "#202020" },
+      dark: { colorway: "custom", primary: "#aa405c", background: "#eeeEEE", foreground: "#ababab" },
+    },
+  };
+  const display = tokens.displayPreferences(JSON.stringify(raw));
+  assert.equal(tokens.resolveDisplayPalette(display, false).bg, "#FFFFEE");
+  assert.equal(tokens.resolveDisplayPalette(display, false).fg, "#202020");
+  assert.equal(display.modeColors.dark.background, null);
+  assert.equal(display.modeColors.dark.foreground, null);
+  assert.equal(display.modeColors.dark.colorway, "custom");
+  assert.equal(display.modeColors.dark.primary, "#AA405C");
+  assert.equal(display.density, "compact");
+  assert.equal(display.motion, "reduce");
+  assert.equal(display.logFont, "interface");
+  display.splitColors = false;
+  assert.equal(tokens.resolveDisplayPalette(display, false), tokens.resolvePalette("ink", false));
+  display.splitColors = true;
+  assert.equal(tokens.resolveDisplayPalette(display, false).fg, "#202020");
+  display.modeColors.light = null;
+  assert.equal(tokens.modeColorsForDisplay(display, false).colorway, "ink");
+  assert.equal(tokens.displayPreferences('"jade"', "ink").colorway, "jade");
+  const invalid = tokens.displayPreferences({ splitColors: "yes", density: "tight", motion: "full", logFontSize: 13, logFont: "serif" });
+  assert.equal(invalid.splitColors, false);
+  assert.equal(invalid.density, "comfortable");
+  assert.equal(invalid.motion, "system");
+  assert.equal(invalid.logFontSize, "interface");
+  assert.equal(invalid.logFont, "monospace");
+});
+
+test("custom backgrounds and foregrounds stay legible without recoloring the viewer", () => {
+  for (const [dark, bg] of [[true, "#544739"], [false, "#ADB5BA"]]) {
+    const selection = { colorway: "custom", primary: "#FFD811", background: bg, foreground: null };
+    const palette = tokens.resolveModePalette(selection, dark);
+    assert.equal(palette.bg, bg);
+    assert.equal(palette.canvas, "#070A0F");
+    for (const fill of [palette.bg, palette.bgDeep, palette.bgSoft, palette.panel, palette.panelAlt, palette.surface, palette.surfaceStrong]) {
+      for (const fg of [palette.fg, palette.muted, palette.danger, palette.success, palette.warning, palette.accent, palette.accentStrong, palette.accentAlt]) {
+        assert.ok(ratio(fg, fill) >= 4.5, `${fg} on ${fill}`);
+      }
+      assert.ok(ratio(palette.ring, fill) >= 3);
+    }
+    for (const button of [palette.accent, palette.accentStrong, palette.accentAlt]) assert.ok(ratio(palette.onAccent, button) >= 4.5);
+    assert.equal(tokens.resolveModePalette({ ...selection, foreground: bg }, dark), null);
+  }
+  assert.equal(tokens.resolveModePalette({ colorway: "jade", primary: "#000000", background: "#eee", foreground: null }, true), null);
+  assert.equal(tokens.resolveModePalette({ colorway: "jade", primary: "#000000", background: null, foreground: "#FFFFFF" }, true).fg, "#FFFFFF");
+  assert.equal(tokens.resolveModePalette({ colorway: "jade", primary: "#000000", background: "#828282", foreground: null }, true), null);
+});
+
+test("an independent log size cancels rather than multiplies the root font scale", () => {
+  const variables = new Map();
+  const root = { dataset: {}, style: { setProperty: (name, value) => variables.set(name, value) } };
+  const display = tokens.displayPreferences({ fontSize: "extra-large", logFontSize: "large", logFont: "interface" });
+  tokens.applyDisplayToRoot(root, false, display);
+  assert.equal(root.dataset.logFontSize, "large");
+  assert.equal(root.dataset.logFont, "interface");
+  assert.ok(Math.abs(+variables.get("--log-scale-relative") * 1.3 - 1.15) < 1e-8);
+  tokens.applyDisplayToRoot(root, true, { ...display, logFontSize: "interface" });
+  assert.equal(variables.get("--log-scale-relative"), "1");
+});
+
 test("workbench boots with OS appearance even with a credential, stored colors, and a URL override", () => {
   const bootstrap = readFileSync(new URL("../apps/web/public/theme-init.js", import.meta.url), "utf8");
   assert.equal(bootstrap, readFileSync(new URL("../apps/desktop/public/theme-init.js", import.meta.url), "utf8"));
@@ -85,6 +151,16 @@ test("workbench boots with OS appearance even with a credential, stored colors, 
   listener({ matches: false });
   assert.equal(root.dataset.theme, "light");
   assert.equal(root.dataset.colorway, "ultramarine");
+  root.dataset.appearanceOwner = "workbench";
+  const display = tokens.displayPreferences({ splitColors: true, modeColors: {
+    light: { colorway: "ink", background: "#FFFFFF" }, dark: { colorway: "jade", background: "#112233" },
+  } });
+  tokens.applyDisplayToRoot(root, false, display);
+  listener({ matches: true });
+  assert.equal(root.dataset.theme, "light");
+  assert.equal(root.dataset.colorway, "ink");
+  tokens.applyDisplayToRoot(root, true, display);
+  assert.equal(root.dataset.colorway, "jade");
 });
 
 test("standalone viewer and share still honor their independent appearance parameters", () => {
@@ -99,10 +175,14 @@ test("standalone viewer and share still honor their independent appearance param
     });
     return { root, change: matches => listener({ matches }) };
   };
-  const viewer = run("/viewer", "?theme=dark", { "rescene-theme": "light", "rescene-colorway": "ink" });
+  const viewer = run("/viewer", "?theme=dark", {
+    "rescene-theme": "light", "rescene-colorway": "ink",
+    "rescene-display": JSON.stringify({ splitColors: true, density: "compact", modeColors: { dark: { colorway: "jade", background: "#112233" } } }),
+  });
   viewer.change(false);
   assert.equal(viewer.root.dataset.theme, "dark");
   assert.equal(viewer.root.dataset.colorway, "ink");
+  assert.equal(viewer.root.dataset.density, undefined);
   const share = run("/share/example", "", null);
   share.root.dataset.colorway = "custom";
   share.root.dataset.primary = "#AA405C";

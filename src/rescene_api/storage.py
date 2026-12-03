@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -196,6 +197,37 @@ class OssStorage:
             300,
             params={"x-oss-process": "image/resize,m_lfit,w_320,h_320/auto-orient,1"},
         )
+
+    def signed_previews(self, object_keys: Sequence[str], project_ids: Sequence[str]) -> dict[str, str]:
+        """Sign up to 50 previews with one STS AssumeRole; return key -> URL."""
+        unique = list(dict.fromkeys(object_keys))
+        if not unique:
+            return {}
+        projects = list(dict.fromkeys(project_ids))
+        credentials = self.assume(
+            "asset-preview",
+            [
+                {
+                    "Effect": "Allow",
+                    "Resource": [
+                        f"acs:oss:*:*:{self.config.oss_bucket}/projects/{project_id}/assets/*"
+                        for project_id in projects
+                    ],
+                    "Action": ["oss:GetObject"],
+                }
+            ],
+        )
+        auth = oss2.StsAuth(credentials.access_key_id, credentials.access_key_secret, credentials.security_token)
+        bucket = oss2.Bucket(auth, self.config.oss_endpoint, self.config.oss_bucket)
+        return {
+            key: bucket.sign_url(
+                "GET",
+                key,
+                300,
+                params={"x-oss-process": "image/resize,m_lfit,w_320,h_320/auto-orient,1"},
+            )
+            for key in unique
+        }
 
 
 def credentials_dict(credentials: TemporaryCredentials, config: Settings) -> dict[str, str]:

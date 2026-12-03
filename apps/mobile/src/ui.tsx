@@ -1,23 +1,45 @@
 import {
   COLORWAY_OPTIONS,
+  DEFAULT_COLORWAY,
   DEFAULT_PRIMARY,
+  DISPLAY_COPY,
+  DENSITY_OPTIONS,
+  FONT_SIZE_OPTIONS,
+  LOG_FONT_OPTIONS,
+  LOG_FONT_SIZE_OPTIONS,
+  MOTION_OPTIONS,
+  PANEL_OPTIONS,
   THEME_OPTIONS,
+  appearanceSection,
+  colorDraft,
   colorwayPrimary,
-  normalizePrimary,
-  resolvePalette,
-  type DisplayPreferences,
+  modeColorsForDisplay,
+  parseColorDraft,
+  resolveDisplayPalette,
+  resolveModePalette,
+  type AppearanceSectionId,
+  type ColorDraft,
+  type Colorway,
+  type ModeColors,
   type Palette,
 } from "@rescene/design-tokens";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
+  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text as NativeText,
   TextInput,
   View,
+  type LayoutChangeEvent,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
   type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
@@ -28,15 +50,7 @@ import {
 import { useAppearance } from "./appearance";
 import { radii, spacing } from "./theme";
 
-const FONT_SIZE_OPTIONS: { value: DisplayPreferences["fontSize"]; label: string }[] = [
-  { value: "standard", label: "标准 100%" },
-  { value: "large", label: "较大 115%" },
-  { value: "extra-large", label: "特大 130%" },
-];
-const SURFACE_OPTIONS: { value: DisplayPreferences["surface"]; label: string }[] = [
-  { value: "auto", label: "跟随设备" },
-  { value: "solid", label: "实色" },
-];
+const LIGHT_DARK_OPTIONS = [{ value: "light", label: "浅色" }, { value: "dark", label: "深色" }] as const;
 
 export function ScaledText({ style, ...props }: TextProps) {
   const { scale } = useAppearance();
@@ -45,8 +59,24 @@ export function ScaledText({ style, ...props }: TextProps) {
 }
 const Text = ScaledText;
 
+/** Logs scale once from their own preference, independent of the interface scale. */
+export function LogText({ style, ...props }: TextProps) {
+  const { logScale, logFont } = useAppearance();
+  const flattened = { ...(StyleSheet.flatten(style) ?? {}) };
+  delete flattened.fontFamily;
+  return <NativeText {...props} style={[
+    flattened,
+    {
+      fontSize: (flattened.fontSize ?? 12) * logScale,
+      ...(flattened.lineHeight === undefined ? {} : { lineHeight: flattened.lineHeight * logScale }),
+    },
+    logFont === "monospace" ? { fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }) } : null,
+  ]} />;
+}
+
 export function Screen({
-  children, title, scroll = false, footer, onBack, backLabel = "返回", navigation, toolbar, scrollReset,
+  children, title, scroll = false, footer, onBack, backLabel = "返回", navigation, toolbar, scrollReset, scrollToY,
+  refreshing, onRefresh, onScroll,
 }: {
   children: ReactNode;
   title: string;
@@ -57,14 +87,31 @@ export function Screen({
   navigation?: ReactNode;
   toolbar?: ReactNode;
   scrollReset?: number;
+  scrollToY?: number | null;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 }) {
   const { theme } = useAppearance();
   const styles = stylesFor(theme);
   const scroller = useRef<ScrollViewInstance>(null);
+  const lastScrollTo = useRef<number | null>(null);
   useEffect(() => {
     if (scrollReset === undefined) return;
     scroller.current?.scrollTo({ y: 0, animated: false });
   }, [scrollReset]);
+  useEffect(() => {
+    if (scrollToY === undefined || scrollToY === null) {
+      lastScrollTo.current = null;
+      return;
+    }
+    if (lastScrollTo.current === scrollToY) return;
+    lastScrollTo.current = scrollToY;
+    const frame = requestAnimationFrame(() => {
+      scroller.current?.scrollTo({ y: Math.max(0, scrollToY), animated: false });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollToY]);
   const header = <ChromeSurface>
     <View style={styles.header}>
       {onBack ? <Pressable
@@ -85,7 +132,15 @@ export function Screen({
       {scroll ? <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        onScroll={onScroll}
         ref={scroller}
+        refreshControl={onRefresh ? <RefreshControl
+          colors={[theme.accent]}
+          onRefresh={onRefresh}
+          refreshing={refreshing === true}
+          tintColor={theme.accent}
+        /> : undefined}
+        scrollEventThrottle={onScroll ? 16 : undefined}
         style={styles.scroll}
       >{children}</ScrollView> : <View style={styles.screen}>{children}</View>}
       {footer ? <ChromeSurface>{footer}</ChromeSurface> : null}
@@ -95,9 +150,9 @@ export function Screen({
 
 /** Flat application chrome: panel surface with 1px hairlines, never glass. */
 function ChromeSurface({ children }: { children: ReactNode }) {
-  const { theme } = useAppearance();
+  const { theme, display } = useAppearance();
   return <View style={{
-    backgroundColor: theme.panel,
+    backgroundColor: display.surface === "solid" ? theme.panel : theme.panelAlt,
     borderColor: theme.divider,
     borderTopWidth: 1,
     borderBottomWidth: 1,
@@ -280,104 +335,360 @@ export function Segmented<T extends string>({
   );
 }
 
-export function AppearanceScreen({ onBack, backLabel = "返回" }: { onBack: () => void; backLabel?: string }) {
-  const { theme, preference, display, saveError, setPreference, setDisplay, resetAppearance } = useAppearance();
-  const [draft, setDraft] = useState(display.primary);
-  const [invalid, setInvalid] = useState(false);
-  useEffect(() => setDraft(display.primary), [display.primary]);
-  const applyPrimary = () => {
-    const primary = normalizePrimary(draft);
-    if (!primary) { setInvalid(true); return; }
-    setInvalid(false);
-    setDraft(primary);
-    setDisplay({ primary });
-  };
-  const preview = normalizePrimary(draft) ?? display.primary;
-  const lightPreview = resolvePalette("custom", false, preview);
-  const darkPreview = resolvePalette("custom", true, preview);
-  const sectionTitle = { color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" } as const;
-  return <Screen title="外观" scroll onBack={onBack} backLabel={backLabel}>
-    <View style={{ width: "100%", maxWidth: 560, alignSelf: "center", gap: spacing.xl }}>
-      <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 20 }}>仅此设备 · 外观不会同步到其他设备。</Text>
-      {saveError ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: theme.danger, fontSize: 14, lineHeight: 20 }}>{saveError}</Text> : null}
-      <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={sectionTitle}>外观主题</Text>
-        <Segmented value={preference} options={THEME_OPTIONS} onChange={setPreference} />
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={sectionTitle}>配色</Text>
-        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
-          {COLORWAY_OPTIONS.map((option) => {
-            const selected = option.value === display.colorway;
-            return <Pressable
-              key={option.value}
-              accessibilityRole="radio"
-              accessibilityLabel={`配色：${option.label}`}
-              accessibilityState={{ checked: selected }}
-              onPress={() => setDisplay({ colorway: option.value })}
-              style={{ width: 64, alignItems: "center", gap: 6, paddingVertical: 4, minHeight: 48 }}
-            >
-              <View style={{
-                width: 40,
-                height: 40,
-                borderRadius: radii.md,
-                borderWidth: selected ? 2 : 1,
-                borderColor: selected ? theme.accent : theme.borderSoft,
-                backgroundColor: colorwayPrimary(option.value, display.primary),
-              }} />
-              <Text numberOfLines={1} style={{ color: selected ? theme.fg : theme.muted, fontSize: 12, lineHeight: 16, fontWeight: selected ? "600" : "400" }}>{option.label}</Text>
-            </Pressable>;
-          })}
-        </View>
-      </View>
-      {display.colorway === "custom" ? <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={sectionTitle}>主色调</Text>
-        <Field label="HEX" value={draft} onChangeText={(value) => { setDraft(value); setInvalid(false); }} onSubmitEditing={applyPrimary} returnKeyType="done" />
-        {invalid ? <ErrorText>请输入 6 位十六进制颜色，例如 #28536B。</ErrorText> : null}
-        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}>
-          <View accessible accessibilityLabel={`主色预览 ${preview}`} style={{ width: 64, height: 64, borderRadius: radii.md, backgroundColor: preview, borderWidth: 1, borderColor: theme.border }} />
-          <View style={{ gap: 2 }}>
-            <Text style={{ color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>{display.primary}</Text>
-            {preview !== display.primary ? <Text style={{ color: theme.muted, fontSize: 13, lineHeight: 18 }}>预览 {preview}</Text> : null}
-          </View>
-        </View>
-        <Button label="应用主色" onPress={applyPrimary} />
-        <View style={{ gap: spacing.sm }}>
-          {[{ label: "浅色", palette: lightPreview }, { label: "深色", palette: darkPreview }].map(({ label, palette }) => <View key={label} style={{ gap: 6 }}>
-            <Text style={{ color: theme.fg, fontSize: 14, lineHeight: 20 }}>{label}</Text>
-            <View
-              accessible
-              accessibilityLabel={`${label}预览`}
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 8,
-                height: 56,
-                paddingHorizontal: 8,
-                borderRadius: radii.md,
-                borderWidth: 1,
-                borderColor: palette.borderSoft,
-                backgroundColor: palette.bg,
-              }}
-            >
-              <View style={{ flex: 1, height: 32, borderRadius: radii.sm, backgroundColor: palette.panel, borderWidth: 1, borderColor: palette.divider }}>
-                <View style={{ margin: 6, width: "40%", height: 6, borderRadius: 3, backgroundColor: palette.muted }} />
-              </View>
-              <View style={{ width: 40, height: 20, borderRadius: radii.sm, backgroundColor: palette.accent }} />
-            </View>
-          </View>)}
-        </View>
-      </View> : null}
-      <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={sectionTitle}>字体大小</Text>
-        <Segmented value={display.fontSize} options={FONT_SIZE_OPTIONS} onChange={(fontSize) => setDisplay({ fontSize })} />
-      </View>
-      <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={sectionTitle}>面板效果</Text>
-        <Segmented value={display.surface} options={SURFACE_OPTIONS} onChange={(surface) => setDisplay({ surface })} />
-      </View>
-      <Button label="恢复默认外观" tone="ghost" onPress={() => { resetAppearance(); setDraft(DEFAULT_PRIMARY); setInvalid(false); }} />
+const SECTION_TITLES: Record<AppearanceSectionId, string> = {
+  mode: appearanceSection("mode")?.label ?? "外观模式",
+  colors: appearanceSection("colors")?.label ?? "配色",
+  layout: appearanceSection("layout")?.label ?? "字号与布局",
+  logs: appearanceSection("logs")?.label ?? "运行日志",
+  motion: appearanceSection("motion")?.label ?? "减少动态效果",
+  reset: appearanceSection("reset")?.label ?? "恢复默认外观",
+};
+
+function AppearanceGroup({ title, onLayout, children }: {
+  title: string;
+  onLayout?: (event: LayoutChangeEvent) => void;
+  children: ReactNode;
+}) {
+  const { theme } = useAppearance();
+  return <View onLayout={onLayout} style={{ width: "100%", maxWidth: 560, alignSelf: "center", gap: spacing.md }}>
+    <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" }}>{title}</Text>
+    {children}
+  </View>;
+}
+
+function ThemeSwatch({ palette, style }: { palette: Palette; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{
+    backgroundColor: palette.bg,
+    justifyContent: "space-between",
+    padding: 6,
+  }, style]}>
+    <View style={{ gap: 4 }}>
+      <View style={{ height: 4, width: "70%", borderRadius: 2, backgroundColor: palette.fg }} />
+      <View style={{ height: 3, width: "46%", borderRadius: 2, backgroundColor: palette.muted }} />
     </View>
+    <View style={{ width: 20, height: 10, borderRadius: 2, backgroundColor: palette.accent }} />
+  </View>;
+}
+
+function ThemeChoice({ option, selected, light, dark, onPress }: {
+  option: { value: "system" | "light" | "dark"; label: string };
+  selected: boolean;
+  light: Palette;
+  dark: Palette;
+  onPress: () => void;
+}) {
+  const { theme } = useAppearance();
+  return <Pressable
+    accessibilityRole="radio"
+    accessibilityLabel={`外观模式：${option.label}`}
+    accessibilityState={{ checked: selected }}
+    onPress={onPress}
+    style={{
+      flex: 1,
+      minWidth: 84,
+      minHeight: 96,
+      gap: 6,
+      padding: 4,
+      borderRadius: radii.md,
+      borderWidth: selected ? 2 : 1,
+      borderColor: selected ? theme.accent : theme.divider,
+      backgroundColor: theme.panel,
+    }}
+  >
+    <View
+      importantForAccessibility="no"
+      pointerEvents="none"
+      style={{ flex: 1, flexDirection: "row", borderRadius: radii.sm, overflow: "hidden", borderWidth: 1, borderColor: theme.divider }}
+    >
+      {option.value === "system"
+        ? <><ThemeSwatch palette={light} style={{ flex: 1 }} /><ThemeSwatch palette={dark} style={{ flex: 1 }} /></>
+        : <ThemeSwatch palette={option.value === "light" ? light : dark} style={{ flex: 1 }} />}
+    </View>
+    <Text style={{ color: selected ? theme.fg : theme.muted, fontSize: 13, lineHeight: 18, fontWeight: selected ? "600" : "400", textAlign: "center" }}>{option.label}</Text>
+  </Pressable>;
+}
+
+function PalettePreview({ label, palette }: { label: string; palette: Palette }) {
+  return <View
+    accessible
+    accessibilityRole="image"
+    accessibilityLabel={`${label}预览，背景 ${palette.bg}，文字 ${palette.fg}，主色 ${palette.accent}`}
+    style={{
+      flex: 1,
+      minWidth: 140,
+      gap: 8,
+      padding: spacing.md,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: palette.borderSoft,
+      backgroundColor: palette.bg,
+    }}
+  >
+    <View pointerEvents="none" style={{ gap: 6 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <NativeText allowFontScaling={false} style={{ color: palette.fg, fontSize: 13, lineHeight: 16, fontWeight: "600" }}>{label}</NativeText>
+        <NativeText allowFontScaling={false} style={{ color: palette.muted, fontSize: 10, lineHeight: 14 }}>预览</NativeText>
+      </View>
+      <View style={{ height: 6, width: "68%", borderRadius: 3, backgroundColor: palette.fg }} />
+      <View style={{ height: 5, width: "46%", borderRadius: 3, backgroundColor: palette.muted }} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginTop: 2 }}>
+        <View style={{ width: 18, height: 10, borderRadius: 2, backgroundColor: palette.accent }} />
+        <NativeText allowFontScaling={false} style={{ color: palette.accent, fontSize: 10, lineHeight: 14, fontWeight: "600" }}>主操作</NativeText>
+      </View>
+    </View>
+  </View>;
+}
+
+function ColorwayChoices({ selection, onSelect }: { selection: ModeColors; onSelect: (value: Colorway) => void }) {
+  const { theme } = useAppearance();
+  return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+    {COLORWAY_OPTIONS.map((option) => {
+      const selected = option.value === selection.colorway;
+      return <Pressable
+        key={option.value}
+        accessibilityRole="radio"
+        accessibilityLabel={`配色：${option.label}`}
+        accessibilityState={{ checked: selected }}
+        onPress={() => onSelect(option.value)}
+        style={{ width: 68, alignItems: "center", gap: 6, paddingVertical: 4, minHeight: 48 }}
+      >
+        <View style={{
+          width: 40,
+          height: 40,
+          borderRadius: radii.md,
+          borderWidth: selected ? 2 : 1,
+          borderColor: selected ? theme.accent : theme.borderSoft,
+          backgroundColor: colorwayPrimary(option.value, selection.primary),
+        }} />
+        <Text numberOfLines={1} style={{ color: selected ? theme.fg : theme.muted, fontSize: 12, lineHeight: 16, fontWeight: selected ? "600" : "400" }}>{option.label}</Text>
+      </Pressable>;
+    })}
+  </View>;
+}
+
+export function AppearanceScreen({ onBack, backLabel = "返回", section }: {
+  onBack: () => void;
+  backLabel?: string;
+  section?: AppearanceSectionId;
+}) {
+  const { theme, dark, preference, display, saveError, density, setPreference, setDisplay, resetAppearance } = useAppearance();
+  const target = section ? appearanceSection(section) : undefined;
+  const [advancedOpen, setAdvancedOpen] = useState(target?.advanced === true);
+  const [editMode, setEditMode] = useState<"light" | "dark">(dark ? "dark" : "light");
+  const [scrollY, setScrollY] = useState<number | null>(null);
+  const located = useRef(false);
+  const rowPadding = density === "compact" ? 8 : 12;
+  const activeMode: "light" | "dark" | null = display.splitColors ? editMode : null;
+  const selection = useMemo<ModeColors>(() => activeMode === null
+    ? { colorway: display.colorway, primary: display.primary, background: null, foreground: null }
+    : modeColorsForDisplay(display, activeMode === "dark"), [activeMode, display]);
+  const committedDraft = colorDraft(selection);
+  const selectionKey = `${display.splitColors ? editMode : "unified"}|${selection.colorway}|${selection.primary}|${selection.background ?? ""}|${selection.foreground ?? ""}`;
+  const [draft, setDraft] = useState<ColorDraft>(() => colorDraft(selection));
+  const [colorError, setColorError] = useState("");
+  useEffect(() => {
+    setDraft(colorDraft(selection));
+    setColorError("");
+    // Re-seed only when the edited slot or its committed values change. Unrelated
+    // preferences must not throw away an uncommitted colour draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionKey]);
+  const previousSection = useRef(section);
+  useEffect(() => {
+    if (previousSection.current === section) return;
+    previousSection.current = section;
+    located.current = false;
+    setScrollY(null);
+    if (target?.advanced) setAdvancedOpen(true);
+  }, [section, target]);
+  const lightPalette = useMemo(() => resolveDisplayPalette(display, false), [display]);
+  const darkPalette = useMemo(() => resolveDisplayPalette(display, true), [display]);
+  const parsed = parseColorDraft(draft, selection, activeMode);
+  const draftPalette = (mode: "light" | "dark") => {
+    const committed = mode === "dark" ? darkPalette : lightPalette;
+    if (!("palette" in parsed)) return committed;
+    if (!display.splitColors) return resolveModePalette(parsed.colors, mode === "dark") ?? committed;
+    return mode === activeMode ? parsed.palette : committed;
+  };
+  const dirty = draft.primary !== committedDraft.primary
+    || draft.background !== committedDraft.background
+    || draft.foreground !== committedDraft.foreground;
+
+  const updateSelection = (next: ModeColors) => {
+    if (display.splitColors) {
+      setDisplay({ modeColors: { ...display.modeColors, [editMode]: next } });
+    } else {
+      setDisplay({ colorway: next.colorway, primary: next.primary });
+    }
+  };
+  const choosePreset = (colorway: Colorway) => {
+    const next = { ...selection, colorway };
+    if (!resolveModePalette(next, activeMode === "dark")) {
+      setColorError(DISPLAY_COPY.lowContrast);
+      return;
+    }
+    setColorError("");
+    setDraft(colorDraft(next));
+    updateSelection(next);
+  };
+  const updateDraft = (key: keyof ColorDraft, value: string) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setColorError("");
+  };
+  const applyColors = () => {
+    const result = parseColorDraft(draft, selection, activeMode);
+    if ("error" in result) {
+      setColorError(result.error);
+      return;
+    }
+    setColorError("");
+    updateSelection(result.colors);
+  };
+  const discardDraft = () => {
+    setDraft(committedDraft);
+    setColorError("");
+  };
+  const setSplit = (value: boolean) => {
+    if (value) setEditMode(dark ? "dark" : "light");
+    setDisplay({ splitColors: value });
+  };
+  const confirmReset = () => Alert.alert(SECTION_TITLES.reset, DISPLAY_COPY.reset, [
+    { text: "取消", style: "cancel" },
+    {
+      text: "恢复默认",
+      style: "destructive",
+      onPress: () => {
+        resetAppearance();
+        setEditMode(dark ? "dark" : "light");
+        setDraft(colorDraft({ colorway: DEFAULT_COLORWAY, primary: DEFAULT_PRIMARY, background: null, foreground: null }));
+        setColorError("");
+      },
+    },
+  ]);
+  const locateTarget = (event: LayoutChangeEvent) => {
+    if (located.current) return;
+    located.current = true;
+    setScrollY(event.nativeEvent.layout.y);
+  };
+  const targetLayout = (id: AppearanceSectionId) => section === id ? locateTarget : undefined;
+  const muted = { color: theme.muted, fontSize: 14, lineHeight: 20 } as const;
+  const sublabel = { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" } as const;
+  return <Screen title="外观" scroll onBack={onBack} backLabel={backLabel} scrollToY={scrollY}>
+    <Text style={muted}>仅此设备 · 外观不会同步到其他设备。</Text>
+    {saveError ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: theme.danger, fontSize: 14, lineHeight: 20 }}>{saveError}</Text> : null}
+    <AppearanceGroup title={SECTION_TITLES.mode} onLayout={targetLayout("mode")}>
+      <View style={{ flexDirection: "row", gap: spacing.sm }}>
+        {THEME_OPTIONS.map((option) => <ThemeChoice
+          dark={darkPalette}
+          key={option.value}
+          light={lightPalette}
+          onPress={() => setPreference(option.value)}
+          option={option}
+          selected={preference === option.value}
+        />)}
+      </View>
+      <Text style={muted}>跟随系统会随设备明暗切换；缩略图展示实际浅色与深色配色。</Text>
+    </AppearanceGroup>
+    <AppearanceGroup title={SECTION_TITLES.colors} onLayout={targetLayout("colors")}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 44 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={sublabel}>{DISPLAY_COPY.split}</Text>
+          <Text style={muted}>开启后分别编辑浅色与深色；切换编辑目标不会改变全局主题。</Text>
+        </View>
+        <Switch
+          accessibilityLabel={DISPLAY_COPY.split}
+          ios_backgroundColor={theme.border}
+          onValueChange={setSplit}
+          thumbColor={theme.onAccent}
+          trackColor={{ false: theme.border, true: theme.accent }}
+          value={display.splitColors}
+        />
+      </View>
+      {display.splitColors ? <Segmented value={editMode} options={LIGHT_DARK_OPTIONS} onChange={setEditMode} /> : null}
+      <Text style={muted}>{display.splitColors
+        ? `正在编辑${editMode === "dark" ? "深色" : "浅色"}配色；切换编辑目标不会改变全局主题。`
+        : "统一配色同时用于浅色和深色。"}</Text>
+      <ColorwayChoices onSelect={choosePreset} selection={selection} />
+      {display.splitColors || selection.colorway === "custom" ? <>
+        <Field label="自定主色" value={draft.primary} onChangeText={(value) => updateDraft("primary", value)} placeholder="#1D4ED8" returnKeyType="next" />
+        {display.splitColors ? <>
+          <Field label="背景色" value={draft.background} onChangeText={(value) => updateDraft("background", value)} placeholder="留空跟随预设" returnKeyType="next" />
+          <Field label="文字色" value={draft.foreground} onChangeText={(value) => updateDraft("foreground", value)} placeholder="留空跟随预设" returnKeyType="done" onSubmitEditing={applyColors} />
+        </> : null}
+        <Text style={muted}>输入 6 位十六进制颜色；背景和文字留空时跟随所选预设。有效草稿只更新预览，应用后才写入此设备。</Text>
+        {colorError ? <ErrorText>{colorError}</ErrorText> : null}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.md }}>
+          <PalettePreview label="浅色" palette={draftPalette("light")} />
+          <PalettePreview label="深色" palette={draftPalette("dark")} />
+        </View>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          <Button label={DISPLAY_COPY.apply} onPress={applyColors} />
+          {dirty ? <Button label="取消编辑" tone="ghost" onPress={discardDraft} /> : null}
+          {display.splitColors ? <Button
+            disabled={display.modeColors[editMode] === null}
+            label={DISPLAY_COPY.inherit}
+            onPress={() => {
+              setDisplay({ modeColors: { ...display.modeColors, [editMode]: null } });
+              setDraft(colorDraft({ colorway: display.colorway, primary: display.primary, background: null, foreground: null }));
+              setColorError("");
+            }}
+            tone="ghost"
+          /> : null}
+        </View>
+      </> : null}
+    </AppearanceGroup>
+    <AppearanceGroup title={SECTION_TITLES.layout} onLayout={targetLayout("layout")}>
+      <Text style={sublabel}>界面字号</Text>
+      <Segmented value={display.fontSize} options={FONT_SIZE_OPTIONS} onChange={(fontSize) => setDisplay({ fontSize })} />
+      <Text style={sublabel}>布局密度</Text>
+      <Segmented value={display.density} options={DENSITY_OPTIONS} onChange={(densityValue) => setDisplay({ density: densityValue })} />
+      <Text style={muted}>密度只调整项目、设置和快捷操作列表的纵向留白；最小触控区保持 44。</Text>
+      <Text style={sublabel}>面板效果</Text>
+      <Segmented value={display.surface} options={PANEL_OPTIONS} onChange={(surface) => setDisplay({ surface })} />
+    </AppearanceGroup>
+    <View style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="高级设置"
+        accessibilityState={{ expanded: advancedOpen }}
+        onPress={() => setAdvancedOpen((value) => !value)}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.md,
+          minHeight: 44,
+          paddingVertical: rowPadding,
+          paddingHorizontal: spacing.lg,
+          borderWidth: 1,
+          borderColor: theme.divider,
+          borderRadius: radii.lg,
+          backgroundColor: theme.panel,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>高级设置</Text>
+          <Text style={muted}>运行日志、动效与恢复默认外观</Text>
+        </View>
+        <Text aria-hidden style={{ color: theme.muted, fontSize: 20, lineHeight: 24 }}>{advancedOpen ? "▴" : "▾"}</Text>
+      </Pressable>
+    </View>
+    {advancedOpen ? <>
+      <AppearanceGroup title={SECTION_TITLES.logs} onLayout={targetLayout("logs")}>
+        <Text style={sublabel}>日志字号</Text>
+        <Segmented value={display.logFontSize} options={LOG_FONT_SIZE_OPTIONS} onChange={(logFontSize) => setDisplay({ logFontSize })} />
+        <Text style={sublabel}>日志字体</Text>
+        <Segmented value={display.logFont} options={LOG_FONT_OPTIONS} onChange={(logFont) => setDisplay({ logFont })} />
+        <Text style={muted}>只影响任务运行日志，不会再次缩放整个界面。</Text>
+      </AppearanceGroup>
+      <AppearanceGroup title={SECTION_TITLES.motion} onLayout={targetLayout("motion")}>
+        <Segmented value={display.motion} options={MOTION_OPTIONS} onChange={(motion) => setDisplay({ motion })} />
+        <Text style={muted}>系统开启减少动态效果时始终优先，应用选项只会进一步减弱。</Text>
+      </AppearanceGroup>
+      <AppearanceGroup title={SECTION_TITLES.reset} onLayout={targetLayout("reset")}>
+        <Text style={muted}>{DISPLAY_COPY.reset}</Text>
+        <Button label={SECTION_TITLES.reset} tone="ghost" onPress={confirmReset} />
+      </AppearanceGroup>
+    </> : null}
   </Screen>;
 }
 

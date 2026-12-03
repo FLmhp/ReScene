@@ -247,7 +247,7 @@ describe("job streaming", () => {
         );
         controller.enqueue(
           encoder.encode(
-            'event: final\ndata: {"id":"j1","project_id":"p1","profile":"balanced","status":"SUCCEEDED","progress":1,"current_stage":"done","attempt":1,"cancel_requested":false,"error_code":null,"error_message":null,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:10:00Z","reconstruction_id":"r1"}\n\n',
+            'event: final\ndata: {"id":"j1","project_id":"p1","profile":"balanced","status":"SUCCEEDED","progress":1,"current_stage":"done","attempt":1,"cancel_requested":false,"error_code":null,"error_message":null,"created_at":"2026-01-01T00:00:00Z","updated_at":"2026-01-01T00:10:00Z","started_at":"2026-01-01T00:00:05Z","finished_at":"2026-01-01T00:09:55Z","reconstruction_id":"r1"}\n\n',
           ),
         );
         controller.close();
@@ -264,7 +264,51 @@ describe("job streaming", () => {
     stop();
 
     expect(events[0]).toMatchObject({ stage: "training", progress: 0.4 });
-    expect(events[1]).toMatchObject({ status: "SUCCEEDED", reconstruction_id: "r1" });
+    expect(events[1]).toMatchObject({
+      status: "SUCCEEDED",
+      reconstruction_id: "r1",
+      started_at: "2026-01-01T00:00:05Z",
+      finished_at: "2026-01-01T00:09:55Z",
+    });
+  });
+
+  it("parses lifecycle snapshots without advancing the stage cursor", async () => {
+    const running = {
+      ...job, status: "RUNNING", progress: 0.4, current_stage: "training",
+      started_at: "2026-01-01T00:00:05Z", finished_at: null, reconstruction_id: null,
+    };
+    const done = {
+      ...job, started_at: "2026-01-01T00:00:05Z", finished_at: "2026-01-01T00:09:55Z",
+    };
+    const stage = JSON.stringify({ stage: "training", status: "running", progress: 0.4, message: null, metrics: {} });
+    const streamResponse = (data: string) => new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(data));
+        controller.close();
+      },
+    }), { headers: { "Content-Type": "text/event-stream" } });
+    let calls = 0;
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => {
+      calls += 1;
+      return calls === 1
+        ? streamResponse(`id: stage-9\nevent: stage\ndata: ${stage}\n\nevent: snapshot\ndata: ${JSON.stringify(running)}\n\n`)
+        : streamResponse(`event: snapshot\ndata: ${JSON.stringify(running)}\n\nevent: final\ndata: ${JSON.stringify(done)}\n\n`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const events: JobEvent[] = [];
+    const stop = new ResceneClient("https://api.example", "token").subscribeJob("j1", (event) => events.push(event));
+    await vi.waitFor(() => expect(events).toHaveLength(4), { timeout: 3000 });
+    stop();
+
+    expect(fetchMock.mock.calls[1]?.[0]).toBe("https://api.example/v1/jobs/j1/events?lastEventId=stage-9");
+    expect(events[0]).toMatchObject({ stage: "training", progress: 0.4 });
+    expect(events[1]).toMatchObject({ status: "RUNNING", started_at: "2026-01-01T00:00:05Z" });
+    expect(events[2]).toMatchObject({ status: "RUNNING", started_at: "2026-01-01T00:00:05Z" });
+    expect(events[3]).toMatchObject({
+      status: "SUCCEEDED",
+      started_at: "2026-01-01T00:00:05Z",
+      finished_at: "2026-01-01T00:09:55Z",
+    });
   });
 });
 
@@ -332,6 +376,122 @@ describe("subscription recovery and disposal", () => {
     expect(events[1]).toMatchObject({ status: "SUCCEEDED", reconstruction_id: "r1" });
     expect(onError).not.toHaveBeenCalled();
     stop();
+  });
+
+  it("polls on the normal cadence when the server rejects an overloaded stream", async () => {
+    vi.useFakeTimers();
+    try {
+      const running = { ...job, status: "RUNNING", progress: 0.4, reconstruction_id: null };
+      let polls = 0;
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).endsWith("/events")) {
+          return new Response(null, { status: 429, headers: { "X-Error-Code": "job.events_capacity" } });
+        }
+        polls += 1;
+        return jsonResponse(polls === 1 ? running : job);
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const events: JobEvent[] = [];
+      const onError = vi.fn();
+      const stop = new ResceneClient("https://api.example", "token").subscribeJob(
+        "j1", (event) => events.push(event), onError, { pollIntervalMs: 10 },
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(events).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(10);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(events.map((event) => event.status)).toEqual(["RUNNING", "SUCCEEDED"]);
+      expect(onError).not.toHaveBeenCalled();
+      expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+        "https://api.example/v1/jobs/j1/events",
+        "https://api.example/v1/jobs/j1",
+        "https://api.example/v1/jobs/j1",
+      ]);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels the pending overload poll when unsubscribed", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async () => new Response(null, {
+        status: 429,
+        headers: { "X-Error-Code": "job.events_capacity" },
+      }));
+      vi.stubGlobal("fetch", fetchMock);
+      const onEvent = vi.fn();
+      const stop = new ResceneClient("https://api.example", "token").subscribeJob(
+        "j1", onEvent, undefined, { pollIntervalMs: 10 },
+      );
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      stop();
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(onEvent).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ignores a stream response that arrives after unsubscribe", async () => {
+    vi.useFakeTimers();
+    try {
+      const pending = Promise.withResolvers<Response>();
+      const fetchMock = vi.fn(() => pending.promise);
+      vi.stubGlobal("fetch", fetchMock);
+      const onEvent = vi.fn();
+      const onError = vi.fn();
+      const stop = new ResceneClient("https://api.example", "token").subscribeJob(
+        "j1", onEvent, onError, { pollIntervalMs: 10 },
+      );
+      stop();
+      pending.resolve(new Response(null, { status: 429, headers: { "X-Error-Code": "job.events_capacity" } }));
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(onEvent).not.toHaveBeenCalled();
+      expect(onError).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("still reconnects a generic 429 instead of switching to polling", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      const fetchMock = vi.fn(async (_input: RequestInfo | URL) => {
+        calls += 1;
+        if (calls === 1) {
+          return jsonResponse({ detail: "Too many requests" }, 429);
+        }
+        return new Response(null, { status: 401 });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      const onError = vi.fn();
+      const stop = new ResceneClient("https://api.example", "token").subscribeJob("j1", vi.fn(), onError);
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(onError).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(500);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError.mock.calls[0]?.[0]).toMatchObject({ status: 401 });
+      expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith("/events"))).toBe(true);
+      stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("falls back to polling when the event stream stops sending heartbeats", async () => {

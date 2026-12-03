@@ -16,6 +16,7 @@ import {
   ApiErrorSchema,
   ArtifactSchema,
   AssetPageSchema,
+  AssetPreviewBatchSchema,
   AssetPreviewSchema,
   AuditPageSchema,
   AuthTokenSchema,
@@ -502,6 +503,13 @@ export class ResceneClient {
     return this.send(`/v1/assets/${encodeURIComponent(assetId)}/preview`, AssetPreviewSchema);
   }
 
+  async getAssetPreviews(ids: string[]): Promise<{ asset_id: string; url: string; expires_at: string }[]> {
+    if (ids.length === 0) return [];
+    const search = new URLSearchParams();
+    ids.forEach((id) => search.append("ids", id));
+    return this.send(`/v1/asset-previews?${search.toString()}`, AssetPreviewBatchSchema).then((value) => value.items);
+  }
+
   async addMember(projectId: string, email: string, role: MemberRole): Promise<AddMemberResult> {
     return this.send(
       `/v1/projects/${encodeURIComponent(projectId)}/members`,
@@ -787,9 +795,18 @@ export class ResceneClient {
           },
           signal: controller.signal,
         });
+        if (closed) return;
         if (lastEventId && response.status === 422) {
           // Fetch a fresh snapshot without replaying already displayed stages.
+          clearTimeout(idleTimer);
           void poll();
+          return;
+        }
+        if (response.status === 429 && response.headers.get("x-error-code") === "job.events_capacity") {
+          // Per-process stream budget is full: keep status moving with normal polling
+          // instead of retrying SSE or surfacing a progress error.
+          clearTimeout(idleTimer);
+          timer = setTimeout(() => void poll(), options?.pollIntervalMs ?? POLL_INTERVAL_MS);
           return;
         }
         if (!response.ok || !response.body || typeof response.body.getReader !== "function") {
@@ -869,7 +886,7 @@ function parseChunk(chunk: string): ParsedChunk | null {
   } catch {
     return null;
   }
-  if (event === "final") {
+  if (event === "final" || event === "snapshot") {
     const job = JobSchema.safeParse(payload);
     return job.success ? { id, payload: job.data } : null;
   }

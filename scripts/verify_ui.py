@@ -204,7 +204,7 @@ def verify_viewer(browser: Browser, web_url: str, output: Path, scene: Path) -> 
       const box = row.getBoundingClientRect();
       const button = row.querySelector('a').getBoundingClientRect();
       const previous = items[index - 1]?.getBoundingClientRect();
-      return button.top >= box.top && button.bottom <= box.bottom && (!previous || previous.bottom < box.top);
+      return button.top >= box.top && button.bottom <= box.bottom && (!previous || previous.bottom <= box.top);
     })""")
     downloads.screenshot(path=str(output / "desktop-result-layout.png"))
     page.get_by_role("button", name="← 返回成果", exact=True).click()

@@ -14,6 +14,10 @@ exports.colorwayPreference = colorwayPreference;
 exports.displayPreferences = displayPreferences;
 exports.deriveMonochromePalette = deriveMonochromePalette;
 exports.resolvePalette = resolvePalette;
+exports.modeColorsForDisplay = modeColorsForDisplay;
+exports.resolveModePalette = resolveModePalette;
+exports.resolveDisplayPalette = resolveDisplayPalette;
+exports.displayLogScale = displayLogScale;
 exports.paletteCssVariables = paletteCssVariables;
 exports.applyDisplayToRoot = applyDisplayToRoot;
 exports.themePreference = themePreference;
@@ -108,23 +112,45 @@ function normalizePrimary(value) {
 function colorwayPreference(value) {
     return exports.COLORWAY_OPTIONS.some(option => option.value === value) ? value : exports.DEFAULT_COLORWAY;
 }
+function isColorway(value) {
+    return exports.COLORWAY_OPTIONS.some(option => option.value === value);
+}
+function record(value) {
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+function storedModeColors(value, dark) {
+    const data = record(value);
+    if (!isColorway(data.colorway))
+        return null;
+    const selection = {
+        colorway: data.colorway,
+        primary: normalizePrimary(data.primary) ?? exports.DEFAULT_PRIMARY,
+        background: normalizePrimary(data.background),
+        foreground: normalizePrimary(data.foreground),
+    };
+    return resolveModePalette(selection, dark) ? selection : { ...selection, background: null, foreground: null };
+}
 function displayPreferences(value, legacyColorway) {
     if (typeof value === "string") {
         try {
             value = JSON.parse(value);
         }
-        catch {
-            value = null;
-        }
+        catch { /* A legacy preset may be unquoted. */ }
     }
-    const data = value && typeof value === "object" && !Array.isArray(value)
-        ? value : {};
+    const data = record(value);
+    const modes = record(data.modeColors);
     return {
-        colorway: exports.COLORWAY_OPTIONS.some(option => option.value === data.colorway)
-            ? data.colorway : colorwayPreference(legacyColorway),
+        colorway: isColorway(data.colorway) ? data.colorway : isColorway(value) ? value : colorwayPreference(legacyColorway),
         primary: normalizePrimary(data.primary) ?? exports.DEFAULT_PRIMARY,
         fontSize: data.fontSize === "large" || data.fontSize === "extra-large" ? data.fontSize : "standard",
         surface: data.surface === "solid" ? "solid" : "auto",
+        splitColors: data.splitColors === true,
+        modeColors: { light: storedModeColors(modes.light, false), dark: storedModeColors(modes.dark, true) },
+        density: data.density === "compact" ? "compact" : "comfortable",
+        motion: data.motion === "reduce" ? "reduce" : "system",
+        logFontSize: data.logFontSize === "standard" || data.logFontSize === "large" || data.logFontSize === "extra-large"
+            ? data.logFontSize : "interface",
+        logFont: data.logFont === "interface" ? "interface" : "monospace",
     };
 }
 const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -143,10 +169,10 @@ function contrast(a, b) {
     const x = luminance(a), y = luminance(b);
     return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
-function legible(base, direction, backgrounds) {
+function legible(base, direction, backgrounds, minimum = 4.5) {
     for (let step = 0; step <= 100; step++) {
         const candidate = mix(base, direction, step / 100);
-        if (backgrounds.every(background => contrast(candidate, background) >= 4.5))
+        if (backgrounds.every(background => contrast(candidate, background) >= minimum))
             return candidate;
     }
     return direction;
@@ -190,6 +216,59 @@ function resolvePalette(colorway, dark, customPrimary) {
     }
     return deriveMonochromePalette(colorway === "custom" ? customPrimary ?? exports.DEFAULT_PRIMARY : primaryColors[colorway], dark);
 }
+function modeColorsForDisplay(display, dark) {
+    const slot = display.splitColors ? display.modeColors[dark ? "dark" : "light"] : null;
+    return slot ?? { colorway: display.colorway, primary: display.primary, background: null, foreground: null };
+}
+function compositedColor(value, background) {
+    if (value.startsWith("#"))
+        return rgb(value);
+    const [r, g, b, alpha] = value.slice(5, -1).split(",").map(Number);
+    return mix(background, [r, g, b], alpha);
+}
+function resolveModePalette(selection, dark) {
+    const base = resolvePalette(selection.colorway, dark, selection.primary);
+    if (selection.background === null && selection.foreground === null)
+        return base;
+    const toward = dark ? WHITE : BLACK;
+    const away = dark ? BLACK : WHITE;
+    const background = normalizePrimary(selection.background);
+    const foreground = normalizePrimary(selection.foreground);
+    if ((selection.background !== null && !background) || (selection.foreground !== null && !foreground))
+        return null;
+    const bg = rgb(background ?? base.bg);
+    const tinted = (key, amount, direction = toward) => background ? hex(mix(bg, direction, amount)) : base[key];
+    const bgDeep = tinted("bgDeep", 0.08, away);
+    const panelAlt = tinted("panelAlt", 0.02);
+    const panel = tinted("panel", 0.04);
+    const bgSoft = tinted("bgSoft", 0.06);
+    const surface = tinted("surface", 0.04);
+    const surfaceStrong = tinted("surfaceStrong", 0.10);
+    const panelRgb = rgb(panel);
+    const backgrounds = [bg, rgb(bgDeep), rgb(panelAlt), panelRgb, rgb(bgSoft),
+        compositedColor(surface, bg), compositedColor(surfaceStrong, bg),
+        compositedColor(surface, panelRgb), compositedColor(surfaceStrong, panelRgb)];
+    const readable = (text) => backgrounds.every(fill => contrast(text, fill) >= 4.5);
+    if (!readable(toward) || (foreground !== null && !readable(rgb(foreground))))
+        return null;
+    const adjusted = (key, minimum) => hex(legible(rgb(base[key]), toward, backgrounds, minimum));
+    const accentBackgrounds = [...backgrounds, away];
+    const accent = (key) => hex(legible(rgb(base[key]), toward, accentBackgrounds));
+    return {
+        ...base, bg: background ?? base.bg, bgDeep, panelAlt, panel, bgSoft, surface, surfaceStrong,
+        fg: foreground ?? adjusted("fg"), muted: adjusted("muted"),
+        danger: adjusted("danger"), success: adjusted("success"), warning: adjusted("warning"),
+        accent: accent("accent"), accentStrong: accent("accentStrong"), accentAlt: accent("accentAlt"),
+        onAccent: hex(away), ring: adjusted("ring", 3),
+    };
+}
+function resolveDisplayPalette(display, dark) {
+    const slot = display.splitColors ? display.modeColors[dark ? "dark" : "light"] : null;
+    return (slot && resolveModePalette(slot, dark)) || resolvePalette(display.colorway, dark, display.primary);
+}
+function displayLogScale(display) {
+    return exports.FONT_SIZE_SCALES[display.logFontSize === "interface" ? display.fontSize : display.logFontSize];
+}
 function paletteCssVariables(palette) {
     const result = {};
     for (const key of Object.keys(exports.darkColors)) {
@@ -198,14 +277,22 @@ function paletteCssVariables(palette) {
     }
     return result;
 }
-function applyDisplayToRoot(root, dark, display) {
-    const normalized = displayPreferences(display);
+function applyDisplayToRoot(root, dark, display, workbench = true) {
+    const slot = workbench && display.splitColors ? display.modeColors[dark ? "dark" : "light"] : null;
     root.dataset.theme = dark ? "dark" : "light";
-    root.dataset.colorway = normalized.colorway;
-    root.dataset.primary = normalized.primary;
-    root.dataset.fontSize = normalized.fontSize;
-    root.dataset.surface = normalized.surface;
-    for (const [name, value] of Object.entries(paletteCssVariables(resolvePalette(normalized.colorway, dark, normalized.primary)))) {
+    root.dataset.colorway = slot?.colorway ?? display.colorway;
+    root.dataset.primary = slot?.primary ?? display.primary;
+    root.dataset.fontSize = display.fontSize;
+    root.dataset.surface = display.surface;
+    if (workbench) {
+        root.dataset.density = display.density;
+        root.dataset.motion = display.motion;
+        root.dataset.logFontSize = display.logFontSize;
+        root.dataset.logFont = display.logFont;
+        root.style.setProperty("--log-scale-relative", String(displayLogScale(display) / exports.FONT_SIZE_SCALES[display.fontSize]));
+    }
+    const palette = workbench ? resolveDisplayPalette(display, dark) : resolvePalette(display.colorway, dark, display.primary);
+    for (const [name, value] of Object.entries(paletteCssVariables(palette))) {
         root.style.setProperty(name, value);
     }
 }
@@ -251,7 +338,8 @@ exports.fontSize = {
   var storedTheme = null, storedDisplay = null, legacyColorway = null, preference = "system";
   // Workbench hosts boot anonymously. Standalone viewers keep their existing
   // appearance contract, including the explicit theme on embedded viewer URLs.
-  if (/^\/(viewer|share)(\/|$)/.test(location.pathname)) {
+  var standalone = /^\/(viewer|share)(\/|$)/.test(location.pathname);
+  if (standalone) {
     var query = new URLSearchParams(location.search).get("theme");
     try { storedTheme = localStorage.getItem(exports.THEME_STORAGE_KEY); } catch (error) {}
     try { storedDisplay = localStorage.getItem(exports.DISPLAY_STORAGE_KEY); } catch (error) {}
@@ -260,15 +348,18 @@ exports.fontSize = {
   }
   var media = typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null;
   root.dataset.themePreference = preference;
+  var bootDisplay = exports.displayPreferences(storedDisplay, legacyColorway);
   exports.applyDisplayToRoot(root, preference === "dark" || (preference === "system" && !!media && media.matches),
-    exports.displayPreferences(storedDisplay, legacyColorway));
+    bootDisplay, !standalone);
   if (media) {
     var update = function(event) {
-      if (root.dataset.themePreference !== "system") return;
-      exports.applyDisplayToRoot(root, event.matches, exports.displayPreferences({
+      if (root.dataset.appearanceOwner === "workbench" || root.dataset.themePreference !== "system") return;
+      // Standalone viewers may update their legacy selection after startup.
+      var display = standalone ? exports.displayPreferences({
         colorway: root.dataset.colorway, primary: root.dataset.primary,
         fontSize: root.dataset.fontSize, surface: root.dataset.surface
-      }));
+      }) : bootDisplay;
+      exports.applyDisplayToRoot(root, event.matches, display, !standalone);
     };
     if (media.addEventListener) media.addEventListener("change", update);
     else if (media.addListener) media.addListener(update);

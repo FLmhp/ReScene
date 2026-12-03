@@ -1,6 +1,6 @@
 {
   "name": "rescene",
-  "version": "0.7.6",
+  "version": "0.8.0",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@10.18.3",
@@ -14,7 +14,7 @@
     "manifest:release": "node scripts/release-manifest.mjs",
     "check:theme-init": "node scripts/generate-theme-init.mjs --check",
     "test:tokens": "node --test scripts/check-display-tokens.test.mjs",
-    "quality": "pnpm check:versions && python -m ruff format --check src tests scripts && python -m ruff check src tests scripts && python -m mypy --follow-imports=skip src/rescene_api/schemas.py && python -m pytest -q && pnpm -r typecheck && pnpm -r test && pnpm check:theme-init && pnpm test:tokens"
+    "quality": "pnpm check:versions && python -m ruff format --check src tests scripts && python -m ruff check src tests scripts && python -m mypy --follow-imports=skip src/rescene_api/schemas.py && python -m pytest -q && pnpm -r typecheck && pnpm -r test && python scripts/generate_contract_fixtures.py --check && node scripts/check-api-contracts.mjs && pnpm check:theme-init && pnpm test:tokens"
   },
   "devDependencies": {
     "typescript": "5.9.3"

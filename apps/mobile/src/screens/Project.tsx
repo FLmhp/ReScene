@@ -1,12 +1,16 @@
 import { explainError, isOfflineError, ResceneApiError } from "@rescene/api-client";
-import { ASSET_STATUS_LABELS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES, formatDateTime, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes } from "@rescene/schemas";
-import type { Asset, MemberRole, Profile, ProjectSection, ProjectWorkspace, ProjectMember } from "@rescene/schemas";
+import {
+  ASSET_FILTERS, ASSET_SORTS, ASSET_STATUS_LABELS, ASSET_VIEWS, JOB_STATUS_LABELS, PROJECT_SECTIONS, RECONSTRUCTION_PROFILES,
+  arrangeAssets, defaultDirection, formatDateTime, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes,
+} from "@rescene/schemas";
+import type { Asset, AssetFilter, MemberRole, Profile, ProjectSection, ProjectWorkspace, ProjectMember } from "@rescene/schemas";
 import * as DocumentPicker from "expo-document-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
+import { CollectionEmpty, CollectionFooter, CollectionToolbar, formatSize, useAssetPrefs } from "../collection";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../queue";
 import { useAppearance } from "../appearance";
 import { GRID_GAP, useLayout } from "../layout";
@@ -57,6 +61,10 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
   const [detail, setDetail] = useState<ProjectWorkspace | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [selected, setSelected] = useState<Asset[]>(draft?.assets ?? []);
+  const [assetQuery, setAssetQuery] = useState("");
+  const [assetFilter, setAssetFilter] = useState<AssetFilter>("all");
+  const [refreshing, setRefreshing] = useState(false);
+  const { prefs: assetPrefs, update: updateAssetPrefs, saveError: assetPrefsError } = useAssetPrefs();
   const [profile, setProfile] = useState<Profile>(draft?.profile ?? "balanced");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [name, setName] = useState(project.name);
@@ -359,9 +367,101 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
 
   if (!page) return null;
 
+  const selectedIds = new Set(selected.map((asset) => asset.id));
+  const visibleAssets = detail
+    ? arrangeAssets(detail.assets, { query: assetQuery, filter: assetFilter, sort: assetPrefs.sort, direction: assetPrefs.direction, selected: selectedIds })
+    : [];
+  const assetSortLabel = ASSET_SORTS.find((option) => option.id === assetPrefs.sort)?.label ?? "";
+  const assetsFiltered = assetQuery.trim().length > 0 || assetFilter !== "all";
+  const clearAssetFilters = () => { setAssetQuery(""); setAssetFilter("all"); };
+  const refreshProject = () => {
+    setRefreshing(true);
+    void load().finally(() => setRefreshing(false));
+  };
+  const assetColumns = assetPrefs.view === "small" ? 3 : 2;
+  const tileWidth = Math.max(64, Math.floor((layout.contentWidth - spacing.lg * 2 - 2 - GRID_GAP * (assetColumns - 1)) / assetColumns));
+  const confirmDelete = (asset: Asset) => Alert.alert("删除素材", `确定删除「${asset.filename}」？`, [
+    { text: "取消", style: "cancel" },
+    { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteAsset(asset.id); setSelected((items) => items.filter((item) => item.id !== asset.id)); await load(); }, "删除失败，请稍后重试。") },
+  ]);
+  const tileFor = (asset: Asset) => {
+    const active = selectedIds.has(asset.id);
+    const disabled = !canWrite || asset.status !== "READY";
+    const label = active ? "已选" : ASSET_STATUS_LABELS[asset.status];
+    return <View key={asset.id} style={[styles.assetTile, { width: tileWidth }, active && styles.selected]}>
+      <Pressable
+        accessibilityLabel={`${asset.filename}，${label}`}
+        accessibilityRole={canWrite ? "checkbox" : undefined}
+        accessibilityState={canWrite ? { checked: active, disabled: asset.status !== "READY" } : undefined}
+        disabled={disabled}
+        onPress={() => choose([asset])}
+      >
+        <AssetThumbnail asset={asset} />
+        {canWrite ? <View style={[styles.tick, active && styles.tickActive]}>
+          <Text style={[styles.tickText, active && { color: theme.onAccent }]}>{active ? "✓" : ""}</Text>
+        </View> : null}
+        {asset.status === "FAILED" ? <View style={styles.failedBadge}><Text style={styles.failedBadgeText}>上传失败</Text></View> : null}
+      </Pressable>
+      {assetPrefs.view === "large" ? <View style={styles.assetCaption}>
+        <Text numberOfLines={1} style={styles.assetName}>{asset.filename}</Text>
+        <Text style={[textStyles.muted, textStyles.numeric]}>{formatSize(asset.size)}</Text>
+      </View> : null}
+      <View style={[styles.assetFooter, assetPrefs.view === "small" && styles.assetFooterSmall]}>
+        <Text numberOfLines={1} style={[textStyles.muted, { flex: 1 }, assetPrefs.view === "small" && { fontSize: 11, lineHeight: 15 }]}>{label}</Text>
+        {canWrite ? <Pressable
+          accessibilityLabel={`删除 ${asset.filename}`}
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => confirmDelete(asset)}
+          style={styles.assetDelete}
+        >
+          <Text style={textStyles.error}>删除</Text>
+        </Pressable> : null}
+      </View>
+    </View>;
+  };
+  const rowFor = (asset: Asset) => {
+    const active = selectedIds.has(asset.id);
+    const disabled = !canWrite || asset.status !== "READY";
+    const label = active ? "已选" : ASSET_STATUS_LABELS[asset.status];
+    return <View key={asset.id} style={[styles.assetRow, active && styles.selectedRow]}>
+      <Pressable
+        accessibilityLabel={`${asset.filename}，${label}`}
+        accessibilityRole={canWrite ? "checkbox" : undefined}
+        accessibilityState={canWrite ? { checked: active, disabled: asset.status !== "READY" } : undefined}
+        disabled={disabled}
+        onPress={() => choose([asset])}
+        style={styles.assetRowPick}
+      >
+        {canWrite ? <View style={[styles.tickBox, active && styles.tickBoxActive]}>
+          <Text style={[styles.tickText, active && { color: theme.onAccent }]}>{active ? "✓" : ""}</Text>
+        </View> : null}
+        <View style={styles.assetRowThumb}><AssetThumbnail asset={asset} fill /></View>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <Text numberOfLines={1} style={styles.assetName}>{asset.filename}</Text>
+          {assetPrefs.view === "detail" ? <>
+            <Text style={[textStyles.muted, textStyles.numeric]}>大小 {formatSize(asset.size)}</Text>
+            <Text style={textStyles.muted}>状态 {label}</Text>
+          </> : <Text style={[textStyles.muted, textStyles.numeric]}>{formatSize(asset.size)} · {label}</Text>}
+        </View>
+      </Pressable>
+      {canWrite ? <Pressable
+        accessibilityLabel={`删除 ${asset.filename}`}
+        accessibilityRole="button"
+        hitSlop={8}
+        onPress={() => confirmDelete(asset)}
+        style={styles.assetDelete}
+      >
+        <Text style={textStyles.error}>删除</Text>
+      </Pressable> : null}
+    </View>;
+  };
+
   return (
     <Screen scroll scrollReset={scrollReset} title={page === "configure" ? "配置重建" : page === "project-management" ? (detail && !canManage ? "成员" : "项目管理") : detail?.name ?? project.name}
-      onBack={onBack} backLabel={page === "configure" ? "返回素材" : page === "project" ? backLabel : "返回项目"}
+      onBack={onBack} onRefresh={page === "project" ? refreshProject : undefined}
+      refreshing={refreshing}
+      backLabel={page === "configure" ? "返回素材" : page === "project" ? backLabel : "返回项目"}
       navigation={page === "project" ? <View style={styles.navRow}>
         <Button tone="ghost" label="项目列表" onPress={() => onNavigateRoot("projects")} />
         <Button tone="ghost" label="通知" onPress={() => onNavigateRoot("notifications")} />
@@ -434,6 +534,24 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           <View style={styles.rowHeader}>
             <Text accessibilityRole="header" style={textStyles.heading}>素材</Text>
           </View>
+          <CollectionToolbar
+            direction={assetPrefs.direction}
+            filter={assetFilter}
+            filters={ASSET_FILTERS}
+            onDirection={() => updateAssetPrefs({ ...assetPrefs, direction: assetPrefs.direction === "asc" ? "desc" : "asc" })}
+            onFilter={setAssetFilter}
+            onSearch={setAssetQuery}
+            onSort={(value) => updateAssetPrefs({ ...assetPrefs, sort: value, direction: defaultDirection(ASSET_SORTS, value) })}
+            onView={(value) => updateAssetPrefs({ ...assetPrefs, view: value })}
+            search={assetQuery}
+            searchLabel="搜索文件名"
+            searchPlaceholder="搜索文件名"
+            sort={assetPrefs.sort}
+            sorts={ASSET_SORTS}
+            view={assetPrefs.view}
+            views={ASSET_VIEWS}
+          />
+          {assetPrefsError ? <Text accessibilityRole="alert" style={textStyles.error}>{assetPrefsError}</Text> : null}
           {canWrite ? <>
             <Button tone="ghost" disabled={checkingMedia || uploading} label={checkingMedia ? "正在检查素材…" : uploading ? "正在上传…" : "选择图片或视频上传"} onPress={pickAndUpload} />
             <Text style={textStyles.muted}>一组 JPG / PNG 图片或一个视频。单文件 ≤ 5 GiB，单任务 ≤ 8 GiB。</Text>
@@ -450,42 +568,17 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
           </View>)}
           {!detail.assets.length && !uploads.length ? <Text style={textStyles.muted}>暂无素材</Text> : null}
           {detail.assets.length > 0 && !detail.assets.some((asset) => asset.status === "READY") ? <Text style={textStyles.muted}>本页素材尚未处理完成，暂时不能选择。</Text> : null}
-          <View style={[styles.assetGrid, { columnGap: GRID_GAP, rowGap: GRID_GAP }]}>
-          {detail.assets.map((asset) => {
-            const active = selected.some((item) => item.id === asset.id);
-            const tone = asset.status === "READY" ? theme.success : asset.status === "FAILED" ? theme.danger : theme.warning;
-            return <View key={asset.id} style={[styles.asset, { width: layout.assetWidth }, active && styles.selected]}>
-              <AssetThumbnail asset={asset} />
-              <Pressable
-                accessibilityRole={canWrite ? "checkbox" : undefined}
-                accessibilityState={canWrite ? { checked: active, disabled: asset.status !== "READY" } : undefined}
-                disabled={!canWrite || asset.status !== "READY"}
-                onPress={() => choose([asset])}
-                style={styles.assetChoice}
-              >
-                <Text numberOfLines={2} style={styles.assetName}>{asset.filename}</Text>
-              </Pressable>
-              <View style={styles.assetFooter}>
-                <View style={styles.assetStatus}>
-                  <View style={[styles.statusDot, { backgroundColor: active ? theme.accent : tone }]} />
-                  <Text style={textStyles.muted}>{active ? "已选" : ASSET_STATUS_LABELS[asset.status]}</Text>
-                </View>
-                {canWrite ? <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`删除 ${asset.filename}`}
-                  hitSlop={8}
-                  onPress={() => Alert.alert("删除素材", `确定删除「${asset.filename}」？`, [
-                    { text: "取消", style: "cancel" },
-                    { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteAsset(asset.id); setSelected((items) => items.filter((item) => item.id !== asset.id)); await load(); }, "删除失败，请稍后重试。") },
-                  ])}
-                  style={styles.assetDelete}
-                >
-                  <Text style={textStyles.error}>删除</Text>
-                </Pressable> : null}
-              </View>
-            </View>;
-          })}
-          </View>
+          {detail.assets.length > 0 && visibleAssets.length === 0 ? <CollectionEmpty empty="暂无素材" filtered={assetsFiltered} onClear={clearAssetFilters} /> : null}
+          {visibleAssets.length > 0 ? (assetPrefs.view === "list" || assetPrefs.view === "detail"
+            ? <View style={styles.assetRows}>{visibleAssets.map((asset) => rowFor(asset))}</View>
+            : <View style={[styles.assetGrid, { columnGap: GRID_GAP, rowGap: GRID_GAP }]}>{visibleAssets.map((asset) => tileFor(asset))}</View>) : null}
+          {detail.asset_count > 0 ? <CollectionFooter
+            direction={assetPrefs.direction}
+            noun="张素材"
+            shown={visibleAssets.length}
+            sortLabel={assetSortLabel}
+            total={detail.asset_count}
+          /> : null}
           {pageControls("assets", assetPages, detail.nextAssetCursor)}
         </Card> : null}
         {page === "configure" ? <Card style={FORM_WIDTH}>
@@ -560,12 +653,24 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   online: { color: theme.success, fontSize: 14, lineHeight: 20 },
   chevron: { color: theme.muted, fontSize: 22, lineHeight: 26 },
   assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start" },
-  asset: { overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: radii.md, backgroundColor: theme.panel },
-  assetChoice: { minHeight: 48, paddingHorizontal: 10, paddingTop: 10, gap: 4 },
+  assetRows: { width: "100%" },
+  assetRow: { flexDirection: "row", alignItems: "center", minHeight: 64, borderBottomWidth: 1, borderBottomColor: theme.divider },
+  selectedRow: { backgroundColor: theme.surfaceStrong },
+  assetRowPick: { flex: 1, minWidth: 0, minHeight: 64, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: 8, paddingRight: spacing.sm },
+  assetRowThumb: { width: 56, height: 44, borderRadius: radii.sm, overflow: "hidden", backgroundColor: theme.bgDeep, flexShrink: 0 },
+  assetTile: { overflow: "hidden", borderWidth: 1, borderColor: theme.borderSoft, borderRadius: radii.md, backgroundColor: theme.panel },
+  tick: { position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.panel, alignItems: "center", justifyContent: "center" },
+  tickActive: { borderColor: theme.accent, backgroundColor: theme.accent },
+  tickBox: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: theme.border, backgroundColor: theme.panel, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  tickBoxActive: { borderColor: theme.accent, backgroundColor: theme.accent },
+  tickText: { color: theme.onAccent, fontSize: 13, lineHeight: 16, fontWeight: "700" },
+  failedBadge: { position: "absolute", left: 4, bottom: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radii.sm, backgroundColor: theme.panel },
+  failedBadgeText: { color: theme.danger, fontSize: 11, lineHeight: 14, fontWeight: "600" },
+  assetCaption: { paddingHorizontal: 8, paddingTop: 6, gap: 2 },
   assetName: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  assetFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, paddingHorizontal: 10, paddingBottom: 8, paddingTop: 4 },
-  assetStatus: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0, flexShrink: 1 },
-  assetDelete: { minHeight: 32, minWidth: 44, alignItems: "flex-end", justifyContent: "center", paddingLeft: 8 },
+  assetFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, minHeight: 44, paddingHorizontal: 8, paddingVertical: 4 },
+  assetFooterSmall: { paddingHorizontal: 4 },
+  assetDelete: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center", paddingLeft: 8 },
   statusDot: { width: 8, height: 8, borderRadius: 4 },
   selectionBar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md },
   selected: { borderColor: theme.accent, backgroundColor: theme.surfaceStrong },

@@ -3,6 +3,7 @@
 import asyncio
 import codecs
 import os
+import re
 import signal
 import sys
 from collections.abc import Awaitable, Callable
@@ -16,7 +17,10 @@ OutputWriter = Callable[[OutputSource, str], None]
 _LINE_BREAKS = frozenset("\r\n\v\f\x1c\x1d\x1e\x85\u2028\u2029")
 _BLOCK_SIZE = 8192
 _MAX_ROW = 4096
+_MAX_ESCAPE = 4096
 _TERM_GRACE = 0.25
+_DRAIN_TIMEOUT = 5.0
+_DISPLAY_CONTROLS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]")
 _WINDOWS_BOOTSTRAP = """
 import os
 import runpy
@@ -28,6 +32,34 @@ if sys.stdin.buffer.read(1) != b"1":
     raise SystemExit(1)
 runpy.run_module("rescene.cli", run_name="__main__", alter_sys=True)
 """
+_POSIX_BOOTSTRAP = """
+import ctypes
+import os
+import runpy
+import signal
+import sys
+
+def _orphaned(_signum, _frame):
+    # The CLI is the session/process-group leader. SIGKILL the whole group so
+    # engine children do not outlive the TUI.
+    os.killpg(os.getpgrp(), signal.SIGKILL)
+
+if sys.platform.startswith("linux"):
+    signal.signal(signal.SIGUSR1, _orphaned)
+    parent_pid = os.getppid()
+    libc = ctypes.CDLL(None, use_errno=True)
+    # PR_SET_PDEATHSIG = 1; ask the kernel for SIGUSR1 when the parent dies.
+    if libc.prctl(1, signal.SIGUSR1, 0, 0, 0) == 0 and os.getppid() != parent_pid:
+        # The parent died before prctl took effect. Do not rely on reparenting
+        # to pid 1: containers and CI may use a subreaper.
+        os.kill(os.getpid(), signal.SIGUSR1)
+runpy.run_module("rescene.cli", run_name="__main__", alter_sys=True)
+"""
+
+
+def sanitize_display_text(text: str) -> str:
+    """Replace terminal control and bidi characters before writing UI text."""
+    return _DISPLAY_CONTROLS.sub(" ", text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -93,6 +125,7 @@ class _OutputRows:
         self._decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
         self._row: list[str] = []
         self._escape = ""
+        self._escape_len = 0
         self._after_cr = False
 
     def _emit(self) -> None:
@@ -100,15 +133,27 @@ class _OutputRows:
         self._row.clear()
 
     def _skip_escape(self, char: str) -> bool:
+        if self._escape:
+            self._escape_len += 1
+            if self._escape_len > _MAX_ESCAPE:
+                self._escape = ""
+                self._escape_len = 0
+                return False
         if self._escape == "string":
             if char in "\x07\x18\x1a\x9c":
                 self._escape = ""
+                self._escape_len = 0
             elif char == "\x1b":
                 self._escape = "string-end"
         elif self._escape == "string-end":
-            self._escape = "" if char in "\\\x07\x18\x1a\x9c" else "string"
+            if char in "\\\x07\x18\x1a\x9c":
+                self._escape = ""
+                self._escape_len = 0
+            else:
+                self._escape = "string"
         elif char == "\x1b":
             self._escape = "escape"
+            self._escape_len = 1
         elif self._escape == "escape":
             if char == "[":
                 self._escape = "csi"
@@ -116,13 +161,17 @@ class _OutputRows:
                 self._escape = "string"
             elif not " " <= char <= "/":
                 self._escape = ""
+                self._escape_len = 0
         elif self._escape == "csi":
             if "@" <= char <= "~" or char in "\x18\x1a":
                 self._escape = ""
+                self._escape_len = 0
         elif char == "\x9b":
             self._escape = "csi"
+            self._escape_len = 1
         elif char in "\x90\x98\x9d\x9e\x9f":
             self._escape = "string"
+            self._escape_len = 1
         else:
             return False
         return True
@@ -218,7 +267,12 @@ async def _prepare_windows(process: asyncio.subprocess.Process, job: _WindowsJob
 
 
 async def _spawn(argv: list[str], *, windows: bool) -> asyncio.subprocess.Process:
-    command = ("-c", _WINDOWS_BOOTSTRAP) if windows else ("-m", "rescene.cli")
+    if windows:
+        command = ("-P", "-c", _WINDOWS_BOOTSTRAP)
+    elif sys.platform.startswith("linux"):
+        command = ("-P", "-c", _POSIX_BOOTSTRAP)
+    else:
+        command = ("-P", "-m", "rescene.cli")
     env = os.environ | {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1"}
     return await asyncio.create_subprocess_exec(
         sys.executable,
@@ -256,6 +310,31 @@ def _abort(process: asyncio.subprocess.Process, *, windows: bool) -> None:
             os.killpg(process.pid, signal.SIGKILL)
 
 
+async def _wait_or_kill(process: asyncio.subprocess.Process) -> None:
+    with suppress(TimeoutError):
+        await asyncio.wait_for(process.wait(), _DRAIN_TIMEOUT)
+    if process.returncode is None:
+        process.kill()
+        with suppress(TimeoutError):
+            await asyncio.wait_for(process.wait(), _DRAIN_TIMEOUT)
+
+
+async def _drain(
+    process: asyncio.subprocess.Process,
+    readers: tuple[asyncio.Task[None], ...],
+    completion: asyncio.Future[list[int | None]] | None,
+) -> None:
+    for reader in readers:
+        reader.cancel()
+    if readers:
+        await asyncio.gather(*readers, return_exceptions=True)
+    await _wait_or_kill(process)
+    if completion is not None:
+        # A pipe held by an escaped descendant can pin the exit waiter forever.
+        completion.cancel()
+        await asyncio.gather(completion, return_exceptions=True)
+
+
 async def run_cli(argv: list[str], write: OutputWriter, cancel: asyncio.Event) -> CliResult:
     """Run the existing CLI with an isolated process tree and stream its display rows."""
     if cancel.is_set():
@@ -269,7 +348,7 @@ async def run_cli(argv: list[str], write: OutputWriter, cancel: asyncio.Event) -
         with suppress(OSError):
             process = await spawning
             _abort(process, windows=windows)
-            await process.communicate()
+            await _wait_or_kill(process)
         raise
 
     job: _WindowsJob | None = None
@@ -299,7 +378,14 @@ async def run_cli(argv: list[str], write: OutputWriter, cancel: asyncio.Event) -
         cancelled = not started
         if started and not completion.done():
             cancelled = await _cancel_tree(process, job)
-        await asyncio.shield(completion)
+            try:
+                await asyncio.wait_for(asyncio.shield(completion), _DRAIN_TIMEOUT)
+            except TimeoutError:
+                await _drain(process, readers, completion)
+                complete = True
+                return CliResult(process.returncode, cancelled)
+        else:
+            await asyncio.shield(completion)
         complete = True
         return CliResult(exiting.result(), cancelled)
     finally:
@@ -309,10 +395,6 @@ async def run_cli(argv: list[str], write: OutputWriter, cancel: asyncio.Event) -
             job.close()
         if not complete:
             _abort(process, windows=windows)
-            if readers:
-                await asyncio.gather(*readers, return_exceptions=True)
-            await process.communicate()
-            if completion is not None:
-                await asyncio.gather(completion, return_exceptions=True)
+            await _drain(process, readers, completion)
         if cancel_wait is not None:
             await asyncio.gather(cancel_wait, return_exceptions=True)

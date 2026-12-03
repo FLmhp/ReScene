@@ -42,7 +42,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -c infra/api/constraints.txt -e '.[api,worker,dev,tui]' scipy
+      - run: python -m pip install -c infra/api/constraints.txt -e '.[api,worker,dev,tui,eval]'
       - run: python -m ruff format --check src tests scripts
       - run: python -m ruff check src tests scripts
       - name: Type-check API request schemas

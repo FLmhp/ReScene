@@ -66,20 +66,26 @@ The step counts are per-scene Gaussian optimization steps, not retraining of VGG
 
 | Client | State |
 |---|---|
-| Web workbench | <https://app.rescene.xyz/> — the current release is deployed there |
-| Windows | `ReScene_0.7.5_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed; the 0.7.2 installer was installed and version-verified on Windows 11, the 0.7.5 installer is not yet installed |
-| Linux | `ReScene_0.7.5_amd64.deb` and `ReScene_0.7.5_amd64.AppImage` in Releases; built in CI, no install test recorded |
-| macOS | `ReScene_0.7.5_universal.dmg` in Releases; built in CI, not signed or notarized |
-| Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 15; the 0.7.2 build was installed and verified on BKY-W10, the 0.7.5 build is not yet installed; not distributed through an app store |
+| Web workbench | <https://app.rescene.xyz/> |
+| Windows | `ReScene_0.7.6_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed; the 0.7.2 installer was installed and version-verified on Windows 11, the 0.7.6 installer is not yet installed |
+| Linux | `ReScene_0.7.6_amd64.deb` and `ReScene_0.7.6_amd64.AppImage` in Releases; built in CI, no install test recorded |
+| macOS | `ReScene_0.7.6_universal.dmg` in Releases; built in CI, not signed or notarized |
+| Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 16; the 0.7.2 build was installed and verified on BKY-W10, the 0.7.6 build is not yet installed; not distributed through an app store |
 | WeChat mini program | Trial version available in WeChat |
 
 The Web workbench, Tauri desktop app, Android app, and WeChat mini program can show a single RS logo scan while starting. The screen gives way as soon as the app is ready and stays static with reduced motion. The separate website, standalone Viewer and share pages, and plain CLI do not use this opening animation.
+
+Task details show the current attempt's start and finish times when the API recorded them. Retrying a job clears both times; jobs created before this change can show neither.
 
 Project collaboration is by invitation: the inviter issues a one-time claim code bound to an invited email address and forwards the code to that person by hand. ReScene does not send invitation emails.
 
 On this branch, **Settings** separates account and security, notification preferences, device appearance, and legal texts. Existing accounts can keep signing in by email without choosing a username. A saved username also works with password sign-in; email-code flows still use an email address. Account changes and subscriptions apply across devices. Appearance is saved only on the device and applies after session verification; signed-out workbenches follow the system with the default ultramarine colorway.
 
-In-app announcements and task results are independent of email. Email is off by default: verify the account email in **Notification Preferences**, then opt in to important announcements, task results, or both. Administrators can manage users, publish or withdraw announcements, and export filtered platform audit logs. Task run logs identify the attempt when available. The in-app agreement and privacy text are drafts, not in force; the repository and Inter licenses are available offline.
+**Quick Actions** opens a loaded project or takes you to New Project, Claim Invitation, Projects, Notifications, or Settings. It never submits a form. Open it from the workbench on all four clients, or press `Ctrl+K` / `⌘+K` from a non-editing area on Web and desktop. In **Search settings**, try “日志字号” to jump to the run log options.
+
+Under **Appearance**, preview System, Light, or Dark, optionally set separate colors for Light and Dark, and adjust interface size, layout density, and panel style. Custom colors change the preview first; apply them only after the contrast check passes. Advanced settings control log size and font, reduced motion, and resetting this device’s appearance. These changes do not clear project state or upload queues.
+
+In-app announcements and task results are independent of email. Email is off by default: verify the account email in **Notification Preferences**, then opt in to important announcements, task results, or both. Administrators can manage users, publish or withdraw announcements, and export filtered platform audit logs. Copying an announcement in the Web or desktop workbench only prefills a new draft: publishing it creates a separate announcement and leaves the original unchanged. Task run logs identify the attempt when available. The in-app agreement and privacy text are drafts, not in force; the repository and Inter licenses are available offline.
 
 On Android the workbench follows its window: phones keep two columns, tablets, foldables and split-screen add columns for materials and projects, and rotating the device no longer restarts the app, so an upload queue or a half-filled form survives the change. The app also offers a home-screen widget and long-press shortcuts for **Projects**, **New reconstruction** and **Notifications**. They only open the app — no counts, project names or links are shown outside it, no permission or network access is added, and older launchers ignore the long-press menu. Sharing a finished result still goes through the system share sheet on the result screen.
 
@@ -136,7 +142,7 @@ python -m pip install -e ".[tui]"
 rescene-tui
 ```
 
-Type `/` or press `Tab` to see available commands. `↑`/`↓` select a completion or browse history when the menu is closed. `Enter` accepts a completion without running it; press `Enter` again to run the command. `PgUp`/`PgDn` scroll output, and `Ctrl+End` returns to the latest output. `Esc` closes the menu or cancels the current command. Use `Ctrl+Q` or `/quit` to exit when idle.
+Type `/` to filter commands by name or description before entering arguments. `Tab` completes a suggestion; `↑`/`↓` select one, and `Enter` fills an explicitly selected suggestion without running it. `Enter` runs a completed command, including one typed directly like `/help`. When the menu is closed, `↑`/`↓` recall up to 100 commands from this session. `Esc` closes suggestions without clearing your draft, or cancels a running command. `PgUp`/`PgDn` scroll the transcript and `Ctrl+End` follows the latest output. Use `/quit` when idle, or `Ctrl+Q` to exit while no command is running; if a command is running, press `Esc` first to cancel it.
 
 Use `rescene` as before for scripts, redirected output, and automation. Cancelling a command leaves existing outputs in place.
 
@@ -148,7 +154,7 @@ Use `rescene` as before for scripts, redirected output, and automation. Cancelli
 | Understand the API, data model and clients | [Project notes](docs/项目说明.md) |
 | Change code, open a PR, validate or release | [Contributing guide](CONTRIBUTING.md) |
 | Deploy, upgrade, back up or roll back | [Deployment and operations](docs/单5090系统部署与运维.md) |
-| Check what the current release contains | [0.5.1 release notes](docs/0.5.1发布说明.md) |
+| Check what the current release contains | [CHANGELOG](CHANGELOG.md) |
 
 Deployment acceptance details for a given build live in its release notes, not in this file.
 

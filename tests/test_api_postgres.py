@@ -961,3 +961,146 @@ def test_postgres_concurrent_outbox_leasing_sends_once(postgres_sessions, monkey
     finally:
         sink.stop()
         main.settings.cache_clear()
+
+
+def test_postgres_event_snapshot_uses_progress_committed_during_stage_read(postgres_sessions):
+    started = datetime(2026, 1, 2, tzinfo=UTC)
+    with postgres_sessions.begin() as db:
+        owner = User(email="event-refresh@example.com", password_hash=hash_password("correct-horse"))
+        db.add(owner)
+        db.flush()
+        project = Project(name="Event refresh", owner_id=owner.id)
+        db.add(project)
+        db.flush()
+        job = ReconstructionJob(
+            project_id=project.id,
+            profile="balanced",
+            status="RUNNING",
+            attempt=1,
+            progress=0.1,
+            started_at=started,
+        )
+        db.add(job)
+        db.flush()
+        job_id = job.id
+
+    engine = postgres_sessions.kw["bind"]
+    hook = {"busy": False, "fired": False}
+
+    def commit_progress_during_stage_read(_connection, _cursor, statement, _parameters, _context, _executemany):
+        if hook["busy"] or hook["fired"] or "FROM job_stages" not in statement:
+            return
+        hook["busy"] = True
+        hook["fired"] = True
+        try:
+            with postgres_sessions.begin() as db:
+                job = db.get(ReconstructionJob, job_id)
+                job.progress = 0.6
+                job.current_stage = "training"
+                db.add(JobStage(job_id=job_id, stage="training", status="running", progress=0.6))
+        finally:
+            hook["busy"] = False
+
+    event.listen(engine, "before_cursor_execute", commit_progress_during_stage_read)
+    try:
+        events, cursor, terminal, rows, _ = main._event_batch(job_id, None, 100, None)
+    finally:
+        event.remove(engine, "before_cursor_execute", commit_progress_during_stage_read)
+
+    assert hook["fired"], "the stage page was not observed before the writer committed"
+    assert terminal is False and rows == 1 and cursor is not None
+    assert len(events) == 2, events
+    stage_event, snapshot_event = events
+    assert stage_event.startswith("id: ") and "\nevent: stage\n" in stage_event
+    stage = json.loads(stage_event.split("\ndata: ", 1)[1])
+    assert snapshot_event.startswith("event: snapshot\ndata: ")
+    snapshot = json.loads(snapshot_event.split("\ndata: ", 1)[1])
+    assert stage["progress"] == 0.6
+    assert snapshot["progress"] == 0.6 and snapshot["current_stage"] == "training"
+
+
+def test_postgres_event_snapshot_defers_final_when_job_finishes_during_refresh(postgres_sessions):
+    started = datetime(2026, 1, 2, tzinfo=UTC)
+    final_stage_time = started + timedelta(minutes=1)
+    finished = started + timedelta(minutes=2)
+    with postgres_sessions.begin() as db:
+        owner = User(email="event-final-race@example.com", password_hash=hash_password("correct-horse"))
+        db.add(owner)
+        db.flush()
+        project = Project(name="Event final race", owner_id=owner.id)
+        db.add(project)
+        db.flush()
+        job = ReconstructionJob(
+            project_id=project.id,
+            profile="balanced",
+            status="RUNNING",
+            attempt=1,
+            progress=0.4,
+            started_at=started,
+        )
+        db.add(job)
+        db.flush()
+        db.add(
+            JobStage(
+                id="queued-stage",
+                job_id=job.id,
+                stage="settings",
+                status="running",
+                progress=0.4,
+                created_at=started,
+            )
+        )
+        job_id = job.id
+
+    engine = postgres_sessions.kw["bind"]
+    hook = {"busy": False, "job_selects": 0, "fired": False}
+
+    def finish_before_job_refresh(_connection, _cursor, statement, _parameters, _context, _executemany):
+        if hook["busy"] or hook["fired"] or "FROM reconstruction_jobs" not in statement:
+            return
+        hook["job_selects"] += 1
+        if hook["job_selects"] != 2:
+            return
+        hook["busy"] = True
+        hook["fired"] = True
+        try:
+            with postgres_sessions.begin() as db:
+                job = db.get(ReconstructionJob, job_id)
+                job.status = "SUCCEEDED"
+                job.progress = 1.0
+                job.finished_at = finished
+                db.add(
+                    JobStage(
+                        id="export-stage",
+                        job_id=job_id,
+                        stage="export",
+                        status="success",
+                        progress=1.0,
+                        created_at=final_stage_time,
+                    )
+                )
+        finally:
+            hook["busy"] = False
+
+    event.listen(engine, "before_cursor_execute", finish_before_job_refresh)
+    try:
+        events, cursor, terminal, rows, snapshot_state = main._event_batch(job_id, None, 100, None)
+    finally:
+        event.remove(engine, "before_cursor_execute", finish_before_job_refresh)
+
+    assert hook["fired"], "the job refresh was not observed"
+    assert terminal is False and rows == 1 and snapshot_state is None
+    assert len(events) == 1, events
+    assert "event: stage" in events[0] and '"stage": "settings"' in events[0]
+    assert "event: final" not in events[0] and "event: snapshot" not in events[0]
+    assert cursor is not None and cursor[1] == "queued-stage"
+
+    events, cursor, terminal, rows, snapshot_state = main._event_batch(job_id, cursor, 100, snapshot_state)
+    assert terminal is True and rows == 1
+    assert len(events) == 2, events
+    assert "event: stage" in events[0] and '"stage": "export"' in events[0]
+    assert events[1].startswith("event: final\ndata: ")
+    final = json.loads(events[1].split("\ndata: ", 1)[1])
+    assert final["status"] == "SUCCEEDED" and final["progress"] == 1.0
+    assert final["finished_at"] == finished.isoformat()
+    assert "event: snapshot" not in "".join(events)

@@ -1,11 +1,11 @@
 import {
   COLORWAY_STORAGE_KEY, DEFAULT_COLORWAY, DISPLAY_STORAGE_KEY, FONT_SIZE_SCALES, THEME_STORAGE_KEY,
-  displayPreferences, lightColors, resolvePalette, themePreference,
+  displayPreferences, displayLogScale, lightColors, resolveDisplayPalette, themePreference,
   type Colorway, type DisplayPreferences, type Palette, type ThemePreference,
 } from "@rescene/design-tokens";
 import * as FileSystem from "expo-file-system/legacy";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
-import { useColorScheme } from "react-native";
+import { AccessibilityInfo, useColorScheme } from "react-native";
 
 const preferenceFile = `${FileSystem.documentDirectory}${THEME_STORAGE_KEY}.json`;
 const colorwayFile = `${FileSystem.documentDirectory}${COLORWAY_STORAGE_KEY}.json`;
@@ -14,6 +14,8 @@ const defaults = displayPreferences(null);
 type Appearance = {
   theme: Palette; dark: boolean; preference: ThemePreference; colorway: Colorway;
   display: DisplayPreferences; scale: number; saveError: string;
+  density: DisplayPreferences["density"]; logScale: number; logFont: DisplayPreferences["logFont"];
+  reduceMotion: boolean;
   setPreference: (value: ThemePreference) => void;
   setColorway: (value: Colorway) => void;
   setDisplay: (value: Partial<DisplayPreferences>) => void;
@@ -21,11 +23,30 @@ type Appearance = {
 };
 const AppearanceContext = createContext<Appearance>({
   theme: lightColors, dark: false, preference: "system", colorway: DEFAULT_COLORWAY, display: defaults, scale: 1, saveError: "",
+  density: "comfortable", logScale: 1, logFont: "monospace", reduceMotion: true,
   setPreference: () => undefined, setColorway: () => undefined, setDisplay: () => undefined, resetAppearance: () => undefined,
 });
 
 export function AppearanceProvider({ children, active }: PropsWithChildren<{ active: boolean }>) {
   const system = useColorScheme();
+  // Unknown system state stays reduced until the platform answers; a change event always wins
+  // over the initial query so a stale async answer cannot undo it.
+  const [systemReduceMotion, setSystemReduceMotion] = useState(true);
+  const reduceMotionChanged = useRef(false);
+  useEffect(() => {
+    let mounted = true;
+    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", (enabled) => {
+      reduceMotionChanged.current = true;
+      if (mounted) setSystemReduceMotion(enabled);
+    });
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => { if (mounted && !reduceMotionChanged.current) setSystemReduceMotion(enabled); })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
   const [preference, updatePreference] = useState<ThemePreference>("system");
   const [display, updateDisplay] = useState<DisplayPreferences>(defaults);
   const [saveError, setSaveError] = useState("");
@@ -91,10 +112,18 @@ export function AppearanceProvider({ children, active }: PropsWithChildren<{ act
   const effectiveDisplay = active ? display : defaults;
   const dark = effectivePreference === "dark" || (effectivePreference === "system" && system === "dark");
   const theme = useMemo(
-    () => resolvePalette(effectiveDisplay.colorway, dark, effectiveDisplay.primary),
-    [dark, effectiveDisplay.colorway, effectiveDisplay.primary],
+    () => resolveDisplayPalette(effectiveDisplay, dark),
+    [dark, effectiveDisplay],
   );
-  return <AppearanceContext.Provider value={{ theme, dark, preference: effectivePreference, colorway: effectiveDisplay.colorway, display: effectiveDisplay, scale: FONT_SIZE_SCALES[effectiveDisplay.fontSize], saveError: active ? saveError : "", setPreference, setColorway, setDisplay, resetAppearance }}>{children}</AppearanceContext.Provider>;
+  return <AppearanceContext.Provider value={{
+    theme, dark, preference: effectivePreference, colorway: effectiveDisplay.colorway, display: effectiveDisplay,
+    scale: FONT_SIZE_SCALES[effectiveDisplay.fontSize], saveError: active ? saveError : "",
+    density: effectiveDisplay.density,
+    logScale: displayLogScale(effectiveDisplay),
+    logFont: effectiveDisplay.logFont,
+    reduceMotion: effectiveDisplay.motion === "reduce" || systemReduceMotion,
+    setPreference, setColorway, setDisplay, resetAppearance,
+  }}>{children}</AppearanceContext.Provider>;
 }
 
 export const useAppearance = () => useContext(AppearanceContext);
