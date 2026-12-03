@@ -93,11 +93,17 @@ def verify_project_library(browser: Browser, desktop_url: str, output: Path) -> 
 
     page.route("**/v1/**", api)
     sign_in(page, desktop_url)
-    rows = page.get_by_role("button", name="ReScene 长项目名称与验收记录", exact=False)
+    rows = page.locator(".project-gallery").get_by_role("button", name="ReScene 长项目名称与验收记录", exact=False)
     expect(rows).to_have_count(8)
-    expect(page.locator("aside").get_by_role("button", name="ReScene 长项目名称与验收记录", exact=False)).to_have_count(
-        0
-    )
+    shortcuts = page.get_by_role("navigation", name="项目快捷列表").get_by_role("button")
+    expect(shortcuts).to_have_count(6)
+    expect(shortcuts.first).to_have_text(projects[0]["name"])
+    expect(page.locator(".aside-account")).to_be_in_viewport(ratio=1)
+    assert shortcuts.first.evaluate("""button => {
+      const rail = button.closest('aside').getBoundingClientRect();
+      return button.getBoundingClientRect().right < rail.right
+        && button.scrollWidth > button.clientWidth;
+    }""")
     assert rows.evaluate_all("""items => items.every(button => {
       const bounds = button.getBoundingClientRect();
       const text = document.createRange();
@@ -287,6 +293,20 @@ def verify(web_url: str, desktop_url: str, output: Path, image: Path, scene: Pat
                             route.fulfill(body="", content_type="text/event-stream")
                         elif path.endswith("/logs"):
                             route.fulfill(json={"items": []})
+                        elif path == "/v1/asset-previews":
+                            requested = dict.fromkeys(parse_qs(url.query).get("ids", []))
+                            route.fulfill(
+                                json={
+                                    "items": [
+                                        {
+                                            "asset_id": asset_id,
+                                            "url": "https://preview.test/fixture.jpg",
+                                            "expires_at": "2099-01-01T00:00:00Z",
+                                        }
+                                        for asset_id in requested
+                                    ]
+                                }
+                            )
                         elif path.endswith("/preview"):
                             route.fulfill(
                                 json={"url": "https://preview.test/fixture.jpg", "expires_at": "2099-01-01T00:00:00Z"}
@@ -435,9 +455,11 @@ def verify(web_url: str, desktop_url: str, output: Path, image: Path, scene: Pat
                         page.get_by_role("button", name="设置", exact=True).click()
                         page.get_by_role("button", name="外观", exact=True).click()
                         opposite = "dark" if appearance == "light" else "light"
-                        page.get_by_label("外观主题", exact=True).select_option(opposite)
+                        label = "深色" if opposite == "dark" else "浅色"
+                        page.locator(".appearance-mode").filter(
+                            has=page.get_by_role("radio", name=label, exact=True)
+                        ).click()
                         expect(page.locator("html")).to_have_attribute("data-theme", opposite)
-                        page.get_by_role("button", name="← 返回设置", exact=True).click()
                         page.get_by_role("button", name="返回项目", exact=True).click()
                         expect(action_bar).to_contain_text("已选 5 个")
                     asset_pages = page.get_by_role("navigation", name="素材分页")
