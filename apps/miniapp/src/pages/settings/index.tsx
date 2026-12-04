@@ -9,6 +9,7 @@ import {
   queueClient, signOutSession,
 } from "../../api";
 import { AvatarProfile } from "../../avatar-profile";
+import { BottomNav } from "../../bottom-nav";
 import { openHome, setLogoutNotice } from "../../navigation";
 import { AppearancePage, Screen, WorkspaceEntry } from "../../screen";
 
@@ -80,8 +81,8 @@ export default function SettingsPage() {
   }, [section]);
   return <WorkspaceEntry>
     {section
-      ? <Screen><SectionShell section={section}><SectionBody section={section} target={target} /></SectionShell></Screen>
-      : <Screen fill><SettingsDirectory /></Screen>}
+      ? <Screen withNav><SectionShell section={section}><SectionBody section={section} target={target} /></SectionShell><BottomNav current="settings" /></Screen>
+      : <Screen fill withNav><SettingsDirectory /><BottomNav current="settings" /></Screen>}
   </WorkspaceEntry>;
 }
 
@@ -129,13 +130,15 @@ function SettingsEntryButton({ title, summary, scope, onClick }: {
   scope: "所有设备" | "仅此设备" | null;
   onClick: () => void;
 }) {
-  return <Button className="button ghost settings-entry" onClick={onClick}>
-    <View className="settings-entry-head">
-      <Text className="settings-entry-title">{title}</Text>
-      {scope ? <Text className="settings-scope">{scope}</Text> : null}
-      <Text className="settings-chevron" aria-hidden>›</Text>
+  return <Button className="button ghost settings-row" onClick={onClick}>
+    <View className="settings-row-head">
+      <Text className="settings-row-title">{title}</Text>
+      <View className="settings-row-end">
+        {scope ? <Text className="settings-scope">{scope}</Text> : null}
+        <Text className="settings-row-chevron" aria-hidden>›</Text>
+      </View>
     </View>
-    <Text className="muted">{summary}</Text>
+    <Text className="settings-row-summary">{summary}</Text>
   </Button>;
 }
 
@@ -146,9 +149,6 @@ function SettingsDirectory() {
   // The directory stays mounted while an appearance page is pushed, so a
   // return restores this query; unmounting (leaving settings) clears it.
   const [settingsQuery, setSettingsQuery] = useState("");
-  const [activeCategory, setActiveCategory] = useState<Exclude<Section, "password">>("account");
-  const [scrollTarget, setScrollTarget] = useState("");
-  const [navTarget, setNavTarget] = useState("");
   const shown = useRef(true);
   const needle = settingsQuery.trim().toLowerCase();
   const appearanceHits = needle ? APPEARANCE_SECTIONS.filter(item => matchesSetting(settingsQuery, item.label, ...item.keywords)) : [];
@@ -157,16 +157,6 @@ function SettingsDirectory() {
   // it unless the fixed admin terms match, just like the other entries.
   const showAdmin = admin === true && (!needle || matchesSetting(settingsQuery, "管理控制台", "管理员", "系统管理"));
   const hasSearchResults = appearanceHits.length > 0 || categoryHits.length > 0 || showAdmin;
-  function jumpTo(id: Exclude<Section, "password">) {
-    setActiveCategory(id);
-    setSettingsQuery("");
-    setScrollTarget("");
-    setNavTarget("");
-    Taro.nextTick(() => {
-      setScrollTarget(`settings-section-${id}`);
-      setNavTarget(`settings-nav-${id}`);
-    });
-  }
   const load = useCallback(async () => {
     const owner = currentQueueOwner();
     if (!owner) {
@@ -198,43 +188,51 @@ function SettingsDirectory() {
   }), []);
 
   return <View className="settings-page">
-    <Text className="title">设置</Text>
-    <SettingsNav active={activeCategory} onSelect={jumpTo} scrollIntoView={navTarget} />
-    <ScrollView scrollY scrollWithAnimation className="settings-scroll" scrollIntoView={scrollTarget}>
-      <View className="settings-scroll-head">
-        <Text className="muted">账户资料和邮件订阅会同步到所有设备；外观只保存在此设备。</Text>
-        <View className="field settings-search">
-          <Text className="label">{DISPLAY_COPY.search}</Text>
-          <View className="search-row">
-            <Input className="input" value={settingsQuery} placeholder={DISPLAY_COPY.search} aria-label={DISPLAY_COPY.search}
-              onInput={event => setSettingsQuery(event.detail.value)} />
-            {settingsQuery ? <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button> : null}
-          </View>
+    <View className="settings-scroll-head">
+      <Text className="title">设置</Text>
+      <Text className="page-description">账户资料和邮件订阅会同步到所有设备；外观只保存在此设备。</Text>
+    </View>
+    <ScrollView scrollY scrollWithAnimation className="settings-scroll">
+      <View className="field settings-search">
+        <Text className="label">{DISPLAY_COPY.search}</Text>
+        <View className="search-row">
+          <Input className="input" value={settingsQuery} placeholder={DISPLAY_COPY.search} aria-label={DISPLAY_COPY.search}
+            onInput={event => setSettingsQuery(event.detail.value)} />
+          {settingsQuery ? <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button> : null}
         </View>
       </View>
       {needle ? <View className="settings-search-results">
-        {appearanceHits.map(item => <SettingsEntryButton key={item.id} title={`外观 › ${item.label}`}
-          summary={APPEARANCE_SUMMARIES[item.id]} scope="仅此设备"
-          onClick={() => openSection("appearance", item.id)} />)}
-        {categoryHits.map(item => <SettingsEntryButton key={item.id} title={item.title}
-          summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />)}
-        {!hasSearchResults ? <View className="settings-search-empty">
-          <Text className="muted">{DISPLAY_COPY.noResults}</Text>
-          <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button>
-        </View> : null}
-      </View> : SECTIONS.map(item => <View id={`settings-section-${item.id}`} key={item.id} className="settings-section-anchor">
-        <SettingsEntryButton title={item.title} summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />
-      </View>)}
+        {hasSearchResults ? <View className="card settings-group-card">
+          {appearanceHits.map(item => <SettingsEntryButton key={item.id} title={`外观 › ${item.label}`}
+            summary={APPEARANCE_SUMMARIES[item.id]} scope="仅此设备"
+            onClick={() => openSection("appearance", item.id)} />)}
+          {categoryHits.map(item => <SettingsEntryButton key={item.id} title={item.title}
+            summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />)}
+          {showAdmin ? <SettingsEntryButton title="管理控制台" summary="用户管理、公告管理与审计日志。" scope={null}
+            onClick={() => {
+              setSettingsQuery("");
+              void Taro.navigateTo({ url: "/pages/admin/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));
+            }} /> : null}
+        </View> : <View className="empty-state">
+          <Text>{DISPLAY_COPY.noResults}</Text>
+          <Button className="button ghost" onClick={() => setSettingsQuery("")}>清除</Button>
+        </View>}
+      </View> : <View className="settings-group">
+        <View className="card settings-group-card">
+          {SECTIONS.map(item => <SettingsEntryButton key={item.id} title={item.title}
+            summary={item.summary} scope={item.scope} onClick={() => openSection(item.id)} />)}
+        </View>
+      </View>}
       <View className="settings-scroll-tail">
-        {loading ? <Text className="muted">正在加载账户信息…</Text> : null}
+        {loading ? <Text className="muted" aria-live="polite">正在加载账户信息…</Text> : null}
         {error ? <View className="card">
           <Text className="error">{error}</Text>
           <Button className="button ghost" onClick={() => void load()}>重试</Button>
         </View> : null}
-        {showAdmin ? <View className="card settings-admin">
-          <Text className="label">管理控制台</Text>
+        {showAdmin && !needle ? <View className="card settings-admin">
+          <Text className="section-heading">管理控制台</Text>
           <Text className="muted">用户管理、公告管理与审计日志。仅平台管理员可见。</Text>
-          <Button className="button ghost" onClick={() => {
+          <Button className="button" onClick={() => {
             // Admin is outside this settings page stack; a return starts fresh.
             setSettingsQuery("");
             void Taro.navigateTo({ url: "/pages/admin/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));

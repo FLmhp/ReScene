@@ -80,7 +80,7 @@ function applyChrome(isDark: boolean, background: string): void {
   run(() => Taro.setBackgroundTextStyle({ textStyle: isDark ? "light" : "dark" }));
 }
 
-export function Screen({ children, fill = false }: PropsWithChildren<{ fill?: boolean }>) {
+export function Screen({ children, fill = false, variant, withNav = false }: PropsWithChildren<{ fill?: boolean; variant?: "auth"; withNav?: boolean }>) {
   const [appearance, setAppearance] = useState<Appearance>(effectiveAppearance);
   const [saveError, setSaveError] = useState(() => hasVerifiedSession() && (!!unsavedTheme || !!unsavedDisplay));
   const [system, setSystem] = useState(systemTheme);
@@ -153,14 +153,14 @@ export function Screen({ children, fill = false }: PropsWithChildren<{ fill?: bo
   // size at the value it has on a 750px phone so tablets and desktop windows
   // do not magnify text without bound. Phones keep the exact rpx values.
   const fontUnit = viewportWidth > 750 ? "px" : "rpx";
-  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 44, 48, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
+  for (const base of [22, 24, 26, 28, 30, 32, 34, 36, 40, 44, 48, 56]) variables.push(`--mini-font-${base}:${Math.round(base * scale)}${fontUnit}`);
   // Log text is sized from its own scale, not by multiplying the interface
   // scale again; the 750px freeze applies to both.
   variables.push(`--mini-log-font:${Math.round(26 * displayLogScale(display))}${fontUnit}`);
   const panelChannels = [1, 3, 5].map(index => parseInt(palette.panel.slice(index, index + 2), 16));
   if (panelChannels.every(Number.isFinite)) variables.push(`--chrome-tint:rgba(${panelChannels.join(",")},${display.surface === "solid" ? 1 : 0.94})`);
   const modeColors = modeColorsForDisplay(display, dark);
-  return <View className={`screen${fill ? " screen-fill" : ""} theme-${dark ? "dark" : "light"} palette-${modeColors.colorway} surface-${display.surface} density-${display.density} motion-${display.motion} log-font-${display.logFont} log-size-${display.logFontSize}`} style={variables.join(";")}>
+  return <View className={`screen${fill ? " screen-fill" : ""}${withNav ? " screen-with-nav" : ""}${variant ? ` screen-${variant}` : ""} theme-${dark ? "dark" : "light"} palette-${modeColors.colorway} surface-${display.surface} density-${display.density} motion-${display.motion} log-font-${display.logFont} log-size-${display.logFontSize}`} style={variables.join(";")}>
     <ScreenPaletteContext.Provider value={palette}>
       <AppearanceContext.Provider value={{ preference, display, dark, setPreference, setDisplay, saveError }}>{children}</AppearanceContext.Provider>
     </ScreenPaletteContext.Provider>
