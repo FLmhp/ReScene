@@ -8,7 +8,7 @@ import { View } from "react-native";
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { spacing } from "../theme";
 import { useAppearance } from "../appearance";
-import { Button, Card, ErrorText, Field, ScaledText as Text, Segmented, useTextStyles } from "../ui";
+import { Badge, Button, Card, ErrorText, Field, ScaledText as Text, Segmented, useTextStyles } from "../ui";
 
 import { AdminConfirmSheet } from "./AdminConfirmSheet";
 import { AdminPage } from "./AdminPage";
@@ -164,32 +164,49 @@ export function AdminAnnouncementSection() {
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Button label="发布公告" disabled={locked || working} onPress={() => { setMutationError(""); setCompose("edit"); }} />
       {error ? <><ErrorText>{error}</ErrorText><Button label="重试" tone="ghost" onPress={() => setRevision((value) => value + 1)} /></> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{notice}</Text> : null}
       <Card>
-        <Text accessibilityRole="header" style={textStyles.heading}>公告管理</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" }}>
+          <View style={{ flex: 1, minWidth: 120, gap: 2 }}>
+            <Text accessibilityRole="header" style={textStyles.heading}>公告</Text>
+            <Text style={textStyles.muted}>发布站内通知，重要公告可同时发送邮件。</Text>
+          </View>
+          <Button label="发布公告" disabled={locked || working} onPress={() => { setMutationError(""); setCompose("edit"); }} />
+        </View>
         {loading && announcements.length === 0 ? <Text style={textStyles.muted}>正在加载公告…</Text> : null}
         {!loading && !error && announcements.length === 0 ? <Text style={textStyles.muted}>暂无公告。</Text> : null}
         {announcements.map((item) => (
-          <View key={item.id} style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: 6 }}>
-            <Text style={textStyles.body}>{item.title}</Text>
-            <Text style={textStyles.muted}>{ANNOUNCEMENT_LEVEL_LABELS[item.level]} · {new Date(item.created_at).toLocaleString()}</Text>
+          <View key={item.id} style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: spacing.xs }}>
+            <View style={{ flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm }}>
+              <Text style={[textStyles.body, { flex: 1, minWidth: 120, fontWeight: "600" }]}>{item.title}</Text>
+              <Badge
+                label={ANNOUNCEMENT_LEVEL_LABELS[item.level]}
+                tone={item.level === "critical" ? theme.danger : item.level === "warning" ? theme.warning : undefined}
+                variant="outline"
+              />
+            </View>
+            <Text style={textStyles.muted}>{new Date(item.created_at).toLocaleString()}</Text>
             {item.recipient_count != null ? <Text style={textStyles.muted}>站内：{item.read_count ?? 0}/{item.recipient_count} 已读</Text> : null}
             {item.mail_pending != null ? <Text style={textStyles.muted}>邮件：待处理 {item.mail_pending} · 已接受 {item.mail_accepted ?? 0} · 失败 {item.mail_failed ?? 0} · 未确认 {item.mail_unknown ?? 0}</Text> : null}
             <Text style={textStyles.body}>{item.body}</Text>
-            <Button disabled={locked || working || loading} label="撤回公告" tone="ghost" onPress={() => { setMutationError(""); setRetracting(item); }} />
+            <View style={{ alignSelf: "flex-start" }}>
+              <Button disabled={locked || working || loading} label="撤回公告" tone="ghost" onPress={() => { setMutationError(""); setRetracting(item); }} />
+            </View>
           </View>
         ))}
         {announcements.length > 0 ? <Pager page={page} hasMore={hasMore} disabled={locked || working || loading} onChange={setPage} /> : null}
       </Card>
 
-      {retracting || compose ? (
-        <AdminPage title={retracting ? "撤回公告" : compose === "preview" ? "预览公告" : "发布公告"} busy={working} onBack={closeSecondary}>
+      {retracting ? (
+        <AdminConfirmSheet title={retracting.title} consequences={["站内副本将移除，已经发送的邮件无法追回。"]} actionLabel="确认撤回" busy={working} destructive disabled={locked} onCancel={closeSecondary} onConfirm={() => void retract(retracting)}>
           {mutationError ? <ErrorText>{mutationError}</ErrorText> : null}
-          {retracting ? (
-            <AdminConfirmSheet title={retracting.title} consequences={["站内副本将移除，已经发送的邮件无法追回。"]} actionLabel="确认撤回" busy={working} destructive disabled={locked} onCancel={closeSecondary} onConfirm={() => void retract(retracting)} />
-          ) : compose === "preview" ? (
+        </AdminConfirmSheet>
+      ) : null}
+      {compose ? (
+        <AdminPage title={compose === "preview" ? "预览公告" : "发布公告"} busy={working} onBack={closeSecondary}>
+          {mutationError ? <ErrorText>{mutationError}</ErrorText> : null}
+          {compose === "preview" ? (
             <Card>
               <Text style={textStyles.heading}>{title.trim()}</Text>
               <Text style={textStyles.muted}>{ANNOUNCEMENT_LEVEL_LABELS[level]}</Text>

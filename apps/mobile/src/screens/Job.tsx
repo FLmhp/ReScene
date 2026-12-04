@@ -65,7 +65,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   const [tailRevision, setTailRevision] = useState(0);
   const [logReady, setLogReady] = useState(false);
   const [earlierBusy, setEarlierBusy] = useState(false);
-  const [showMetrics, setShowMetrics] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const [hasEarlier, setHasEarlier] = useState(false);
   const logTail = useRef(0);
   const earlierPending = useRef<number | null>(null);
@@ -121,7 +121,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
     return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [jobId, page, job?.status]);
 
-  useEffect(() => { setShareToken(""); setTimeline([]); }, [jobId]);
+  useEffect(() => { setShareToken(""); setTimeline([]); setShowDetails(false); }, [jobId]);
   useEffect(() => { setError(""); }, [page]);
 
   useEffect(() => {
@@ -293,7 +293,18 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
           {finishedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>结束时间：{finishedAt}</Text> : null}
         </> : null}
         {job?.status === "QUEUED" ? <Text style={textStyles.muted}>{queuedJobHint(online)}</Text> : null}
-        {job?.status === "FAILED" && (job.error_code || job.error_message) ? <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text> : null}
+        {job?.status === "FAILED" && (job.error_code || job.error_message) ? <>
+          <View style={styles.failure}>
+            <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>任务失败</Text>
+            <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text>
+          </View>
+          {job.error_message ? <Button
+            label={showDetails ? "收起详情" : "查看详情"}
+            onPress={() => setShowDetails((value) => !value)}
+            variant="outline"
+          /> : null}
+          {showDetails && job.error_message ? <LogText selectable style={styles.rawDetail}>{job.error_message}</LogText> : null}
+        </> : null}
         {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => Alert.alert("取消任务", "确定取消此任务？", [{ text: "返回", style: "cancel" }, { text: "取消任务", style: "destructive", onPress: () => void action(async () => setJob(await client.cancelJob(job.id))) }])} /> : null}
         {writer && job?.error_code === "INVALID_INPUT" ? <Button label="更换素材" disabled={busy} onPress={() => void action(async () => onReplaceAssets(await client.getProjectSummary(job.project_id)))} /> : null}
         {writer && job && canRetryJob(job) ? <Button label="重试任务" disabled={busy} onPress={() => void action(async () => {
@@ -346,14 +357,35 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         </View>)}
       </Card> : null}
       {page === "job" && timeline.length > 0 ? <Card>
-        <Text accessibilityRole="header" style={textStyles.heading}>阶段记录</Text>
-        {timeline.some((row) => Object.keys(row.metrics).length > 0) ? <Button tone="ghost" label={showMetrics ? "隐藏技术指标" : "查看技术指标"} onPress={() => setShowMetrics((value) => !value)} /> : null}
-        {timeline.map((row) => <View key={row.key} style={styles.timelineRow}>
-          <Text style={[textStyles.body, textStyles.numeric]}>{stageLabel(row.stage)} · {stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%</Text>
-          {row.message && row.stage !== "queued" ? <Text style={textStyles.muted}>{row.message}</Text> : null}
-          {stageMetricsSummary(row.metrics) ? <Text style={textStyles.muted}>{stageMetricsSummary(row.metrics)}</Text> : null}
-          {showMetrics && Object.keys(row.metrics).length > 0 ? <Text style={textStyles.muted}>{JSON.stringify(row.metrics)}</Text> : null}
-        </View>)}
+        <View style={styles.stageHeader}>
+          <Text accessibilityRole="header" style={textStyles.heading}>阶段记录</Text>
+          {timeline.some((row) => Object.keys(row.metrics).length > 0) ? <Button
+            label={showDetails ? "收起详情" : "查看详情"}
+            onPress={() => setShowDetails((value) => !value)}
+            variant="outline"
+          /> : null}
+        </View>
+        {timeline.map((row, index) => {
+          const last = index === timeline.length - 1;
+          const tone = row.status === "failed" ? theme.danger
+            : row.status === "running" ? theme.accent
+              : row.status === "success" ? theme.success
+                : theme.muted;
+          return <View key={row.key} style={styles.stepRow}>
+            <View style={styles.stepRail}>
+              <View style={[styles.stepDot, { backgroundColor: tone }]} />
+              {last ? null : <View style={styles.stepLine} />}
+            </View>
+            <View style={[styles.stepBody, last && { paddingBottom: 0 }]}>
+              <Text style={[textStyles.body, textStyles.numeric, { fontWeight: "600" }]}>{stageLabel(row.stage)} · {stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%</Text>
+              {row.message && row.stage !== "queued" ? <Text style={textStyles.muted}>{row.message}</Text> : null}
+              {stageMetricsSummary(row.metrics) ? <Text style={textStyles.muted}>{stageMetricsSummary(row.metrics)}</Text> : null}
+              {showDetails && Object.keys(row.metrics).length > 0
+                ? <LogText selectable style={styles.rawDetail}>{JSON.stringify(row.metrics)}</LogText>
+                : null}
+            </View>
+          </View>;
+        })}
       </Card> : null}
       {page === "job-logs" ? <Card>
         <Segmented value={logLevel} onChange={setLogLevel} options={LOG_LEVELS} />
@@ -402,7 +434,32 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   artifactBody: { flex: 1, minWidth: 0, gap: 4 },
   artifactActions: { flexShrink: 0, gap: 6 },
   shareRow: { paddingVertical: spacing.md, gap: 8, borderBottomWidth: 1, borderBottomColor: theme.divider },
-  timelineRow: { paddingVertical: spacing.md, gap: 4, borderBottomWidth: 1, borderBottomColor: theme.divider },
+  failure: {
+    backgroundColor: theme.bgDeep,
+    borderColor: theme.divider,
+    borderLeftColor: theme.danger,
+    borderLeftWidth: 3,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    gap: spacing.xs,
+    padding: spacing.md,
+  },
+  rawDetail: {
+    backgroundColor: theme.bgDeep,
+    borderColor: theme.divider,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    color: theme.muted,
+    fontSize: 12,
+    lineHeight: 18,
+    padding: spacing.md,
+  },
+  stageHeader: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
+  stepRow: { flexDirection: "row", gap: spacing.md },
+  stepRail: { alignItems: "center", width: 12 },
+  stepDot: { borderRadius: radii.full, height: 10, marginTop: 5, width: 10 },
+  stepLine: { backgroundColor: theme.divider, flex: 1, marginTop: spacing.xs, width: 2 },
+  stepBody: { flex: 1, gap: 2, minWidth: 0, paddingBottom: spacing.lg },
   logLine: {
     color: theme.muted,
     fontSize: 12,

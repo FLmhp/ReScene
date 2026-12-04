@@ -19,7 +19,7 @@ import { apiBaseUrl, changeSessionPassword, currentQueueOwner, isQueueOwnerCurre
 import { useAppearance } from "../appearance";
 import { hasLegacyQueue } from "../queue";
 import { spacing } from "../theme";
-import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { Badge, Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
 
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
 const CODE = /^\d{6}$/;
@@ -291,6 +291,7 @@ export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin, 
 
   return <Screen
     backLabel={backLabel}
+    description="管理账户、通知、外观与协议。"
     navigation={<View style={styles.stripWrap}>
       <ScrollView
         accessibilityLabel="设置分类"
@@ -440,7 +441,7 @@ export function PasswordSettingsScreen({ backLabel = "返回账户与安全", on
     }
   }
 
-  return <Screen backLabel={backLabel} onBack={onBack} scroll title="修改密码">
+  return <Screen backLabel={backLabel} description="修改后其他设备上的会话将退出登录。" onBack={onBack} scroll title="修改密码">
     <Card style={FORM_WIDTH}>
       <Field label="当前密码" value={currentPassword} onChangeText={setCurrentPassword} secureTextEntry autoComplete="current-password" />
       <Field label="新密码（至少 12 位）" value={newPassword} onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" />
@@ -590,8 +591,7 @@ export function NotificationSettingsScreen({ backLabel = "返回设置", onBack 
     }
   }
 
-  return <Screen backLabel={backLabel} onBack={onBack} scroll title="通知偏好">
-    <Text style={textStyles.muted}>所有设备 · 邮箱验证和邮件订阅会同步到所有设备。</Text>
+  return <Screen backLabel={backLabel} description="邮箱验证和邮件订阅会同步到所有设备。" onBack={onBack} scroll title="通知偏好">
     {loading ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>正在加载通知偏好…</Text> : null}
     {loadError ? <Card>
       <ErrorText>{loadError}</ErrorText>
@@ -603,9 +603,12 @@ export function NotificationSettingsScreen({ backLabel = "返回设置", onBack 
       <Card>
         <Text accessibilityRole="header" style={textStyles.heading}>收件邮箱</Text>
         <Text style={textStyles.body}>{email ?? "账户邮箱"}</Text>
-        <Text style={{ color: preferences.email_verified ? theme.success : theme.muted, fontSize: 16 }}>
-          {preferences.email_verified ? "邮箱已验证" : "邮箱未验证"}
-        </Text>
+        <Badge
+          dot
+          label={preferences.email_verified ? "邮箱已验证" : "邮箱未验证"}
+          tone={preferences.email_verified ? theme.success : theme.muted}
+          variant="secondary"
+        />
       </Card>
       <Card>
         <Text accessibilityRole="header" style={textStyles.heading}>验证收件邮箱</Text>
@@ -650,14 +653,13 @@ export function LegalScreen({ backLabel = "返回设置", onBack, onOpen }: {
   onBack: () => void;
   onOpen: (id: LegalDocumentId) => void;
 }) {
-  const { theme } = useAppearance();
   const textStyles = useTextStyles();
 
   return <Screen backLabel={backLabel} onBack={onBack} scroll title="协议与许可">
     <Text style={textStyles.muted}>以下内容随应用离线提供。用户协议与隐私说明为审核稿，尚未生效。</Text>
     {legalDocuments.map((legalDocument) => <Card key={legalDocument.id}>
       <Text accessibilityRole="header" style={textStyles.heading}>{legalDocument.title}</Text>
-      {legalDocument.status ? <Text style={{ color: theme.danger, fontSize: 16, fontWeight: "600" }}>{legalDocument.status}</Text> : null}
+      {legalDocument.status ? <Badge label={legalDocument.status} variant="destructive" /> : null}
       <Text style={textStyles.muted}>{legalDocument.paragraphs.length} 段</Text>
       <Button label={`阅读${legalDocument.title}`} tone="ghost" onPress={() => onOpen(legalDocument.id)} />
     </Card>)}
@@ -669,7 +671,6 @@ export function LegalDocumentScreen({ documentId, backLabel = "返回协议与�
   backLabel?: string;
   onBack: () => void;
 }) {
-  const { theme } = useAppearance();
   const textStyles = useTextStyles();
   const legalDocument = legalDocuments.find((item) => item.id === documentId);
 
@@ -680,12 +681,12 @@ export function LegalDocumentScreen({ documentId, backLabel = "返回协议与�
   }
 
   return <Screen backLabel={backLabel} onBack={onBack} scroll title={legalDocument.title}>
-    {legalDocument.status ? <Card>
-      <Text accessibilityRole="header" style={{ color: theme.danger, fontSize: 18, fontWeight: "600" }}>{legalDocument.status}</Text>
-    </Card> : null}
-    <View style={{ gap: 16, maxWidth: 720, width: "100%", alignSelf: "center" }}>
+    {legalDocument.status ? <View style={{ maxWidth: 720, width: "100%", alignSelf: "center" }}>
+      <Badge label={legalDocument.status} variant="destructive" />
+    </View> : null}
+    <Card style={{ gap: spacing.lg, maxWidth: 720, width: "100%", alignSelf: "center" }}>
       {legalDocument.paragraphs.map((paragraph, index) => <Text key={index} selectable style={textStyles.body}>{paragraph}</Text>)}
-    </View>
+    </Card>
   </Screen>;
 }
 
@@ -701,7 +702,7 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  stripWrap: { borderTopWidth: 1, borderTopColor: theme.divider },
+  stripWrap: { borderBottomWidth: 1, borderBottomColor: theme.divider },
   stripContent: { paddingHorizontal: spacing.lg, gap: spacing.lg, alignItems: "center" },
   stripTab: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
   stripTabActive: { borderBottomColor: theme.accent },

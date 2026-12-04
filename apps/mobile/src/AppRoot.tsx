@@ -43,13 +43,14 @@ import {
 import { ViewerScreen } from "./screens/ViewerScreen";
 import { AppearanceProvider, useAppearance } from "./appearance";
 import { StartupSplash } from "./StartupSplash";
-import { AppearanceScreen, Busy, Button, ErrorText, ScaledText as Text, Screen, useTextStyles } from "./ui";
+import { AppearanceScreen, BottomNav, Busy, Button, ErrorText, ScaledText as Text, Screen, useTextStyles, type BottomNavItem } from "./ui";
 
 type RootPage = "projects" | "new-project" | "claim-invite" | "notifications";
 type SettingsPage = "settings" | "settings-account" | "settings-password" | "settings-notifications" | "settings-legal";
 type JobPage = "job-logs" | "result" | "downloads" | "shares";
 type Route =
-  | { name: RootPage | SettingsPage | "configure" | "project-management" | JobPage }
+  | { name: RootPage | SettingsPage | "configure" | JobPage }
+  | { name: "project-management"; section?: "members" | "settings" }
   | { name: "settings-appearance"; section?: AppearanceSectionId }
   | { name: "settings-legal-document"; documentId: LegalDocumentId }
   | { name: "project"; id: string; label: string; draft?: ProjectDraft }
@@ -123,15 +124,18 @@ function OfflineSession({ notice, onRetry, onForget }: { notice: string; onRetry
   );
 }
 
-type AppearanceFrameProps = PropsWithChildren<{ onLayout?: (event: LayoutChangeEvent) => void }>;
+type AppearanceFrameProps = PropsWithChildren<{ auth?: boolean; onLayout?: (event: LayoutChangeEvent) => void }>;
 
-function AppearanceFrame({ children, onLayout }: AppearanceFrameProps) {
+function AppearanceFrame({ children, auth = false, onLayout }: AppearanceFrameProps) {
   const { theme, dark } = useAppearance();
+  // The anonymous auth route sits on the deeper muted surface; every other
+  // state, including restoring and offline, keeps the established background.
+  const background = auth ? theme.bgDeep : theme.bg;
   return (
-    <SafeAreaView onLayout={onLayout} style={{ flex: 1, backgroundColor: theme.bg }}>
+    <SafeAreaView onLayout={onLayout} style={{ flex: 1, backgroundColor: background }}>
       <StatusBar barStyle={dark ? "light-content" : "dark-content"} />
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
-        <View style={{ backgroundColor: theme.bg, flex: 1 }}>{children}</View>
+        <View style={{ backgroundColor: background, flex: 1 }}>{children}</View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -145,6 +149,7 @@ export function AppRoot() {
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const [materialsRequest, setMaterialsRequest] = useState(0);
+  const [isAdmin, setIsAdmin] = useState(false);
   const route = routes[routes.length - 1]!;
   const sessionRef = useRef<Session>("loading");
   sessionRef.current = session;
@@ -231,6 +236,19 @@ export function AppRoot() {
   }, [session, settingsStackOpen]);
 
   useEffect(() => onSessionExpired(() => resetToLogin("会话已失效，请重新登录。")), [resetToLogin]);
+
+  // The admin tab only exists for administrators; a failed probe simply hides it.
+  useEffect(() => {
+    if (session !== "signed-in") {
+      setIsAdmin(false);
+      return;
+    }
+    let active = true;
+    void client.getMe()
+      .then((user) => { if (active) setIsAdmin(user.is_admin); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [session, revision]);
 
   const bootstrap = useCallback(async () => {
     setSession("loading");
@@ -484,11 +502,12 @@ export function AppRoot() {
       {project && <ProjectScreen
         key={project.id}
         page={projectPage}
+        managementSection={route.name === "project-management" ? route.section : undefined}
         backLabel={projectBackLabel}
         materialsRequest={materialsRequest}
         onBack={back}
         onConfigure={() => push({ name: "configure" })}
-        onManagement={() => push({ name: "project-management" })}
+        onManagement={(section) => push({ name: "project-management", section })}
         onNavigateRoot={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
         onJob={(id, draft, entry) => setRoutes((current) => {
           const index = current.findIndex((item) => item.name === "project" && item.id === project.id);
@@ -550,9 +569,43 @@ export function AppRoot() {
     </>;
   }
 
+  const rootTab = route.name === "projects" ? "projects"
+    : route.name === "notifications" ? "notifications"
+      : route.name === "settings" ? "settings"
+        : route.name === "admin" ? "admin"
+          : null;
+  const navItems: BottomNavItem[] = [
+    { value: "projects", label: "项目" },
+    { value: "notifications", label: "通知" },
+    { value: "settings", label: "设置" },
+    ...(isAdmin ? [{ value: "admin", label: "管理员" }] : []),
+  ];
+  const selectRootTab = (next: string) => {
+    setSettingsQuery("");
+    if (next === "projects") {
+      if (routes.some((item) => item.name === "project")) backToProject();
+      else setRoutes([{ name: "projects" }]);
+      return;
+    }
+    if (next === "notifications") {
+      setRoutes([{ name: "projects" }, { name: "notifications" }]);
+      return;
+    }
+    if (next === "settings") {
+      setRoutes([{ name: "projects" }, { name: "settings" }]);
+      return;
+    }
+    if (next === "admin" && isAdmin) {
+      setRoutes([{ name: "projects" }, { name: "settings" }, { name: "admin" }]);
+    }
+  };
+
   return (
     <AppearanceProvider active={session === "signed-in"}>
-      <AppearanceFrame onLayout={handleFrameLayout}>{content}</AppearanceFrame>
+      <AppearanceFrame auth={session === "signed-out"} onLayout={handleFrameLayout}>
+        <View style={{ flex: 1 }}>{content}</View>
+        {session === "signed-in" && rootTab ? <BottomNav items={navItems} onChange={selectRootTab} value={rootTab} /> : null}
+      </AppearanceFrame>
     </AppearanceProvider>
   );
 }

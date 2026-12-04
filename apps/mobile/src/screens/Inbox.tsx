@@ -11,7 +11,7 @@ import { AppState, Pressable, StyleSheet, View } from "react-native";
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { useAppearance } from "../appearance";
 import { spacing } from "../theme";
-import { Button, Card, ErrorText, ScaledText as Text, Segmented, useTextStyles } from "../ui";
+import { Badge, Button, Card, EmptyState, ErrorText, ScaledText as Text, Segmented, useTextStyles } from "../ui";
 
 const PAGE_SIZE = 20;
 
@@ -168,19 +168,18 @@ export function Inbox({
   }
 
   if (detail) {
-    const levelLabel = detail.announcement_level
-      ? ` · ${ANNOUNCEMENT_LEVEL_LABELS[detail.announcement_level]}`
-      : "";
     return (
-      <View style={{ gap: 12 }}>
-        <Button label="返回通知列表" tone="ghost" onPress={() => { setError(""); setDetail(null); }} />
+      <View style={{ gap: spacing.md }}>
+        <View style={{ alignSelf: "flex-start" }}>
+          <Button label="返回通知列表" variant="outline" onPress={() => { setError(""); setDetail(null); }} />
+        </View>
         <Card style={[styles.detailCard, !detail.read_at && styles.unreadBorder]}>
-          <Text style={textStyles.body}>
-            {detail.read_at ? "" : "未读 · "}
-            {NOTIFICATION_KIND_LABELS[detail.kind as NotificationKind] ?? detail.kind}
-            {levelLabel}
-          </Text>
-          <Text style={textStyles.heading}>{detail.title}</Text>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+            {!detail.read_at ? <Badge label="未读" variant="default" /> : <Badge label="已读" variant="outline" />}
+            <Badge label={NOTIFICATION_KIND_LABELS[detail.kind as NotificationKind] ?? detail.kind} variant="secondary" />
+            {detail.announcement_level ? <Badge label={ANNOUNCEMENT_LEVEL_LABELS[detail.announcement_level]} variant="outline" /> : null}
+          </View>
+          <Text style={[textStyles.heading, { fontSize: 18, lineHeight: 24 }]}>{detail.title}</Text>
           {detail.body ? <Text style={textStyles.body}>{detail.body}</Text> : null}
           <Text style={[textStyles.muted, textStyles.numeric]}>
             {new Date(detail.created_at).toLocaleString()}
@@ -199,8 +198,8 @@ export function Inbox({
   }
 
   return (
-    <View style={{ gap: 12 }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+    <View style={{ gap: spacing.md }}>
+      <Card style={{ gap: spacing.md }}>
         <Segmented<ReadFilter>
           value={readFilter}
           onChange={(value) => selectFilters(value, kindFilter)}
@@ -211,17 +210,16 @@ export function Inbox({
           onChange={(value) => selectFilters(readFilter, value)}
           options={KIND_FILTERS}
         />
-      </View>
-
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <Text style={textStyles.muted}>{unread > 0 ? `${unread} 条未读` : "暂无未读通知"}</Text>
-        <Button
-          label="标记所有可见未读"
-          tone="ghost"
-          disabled={loading || marking || unread === 0}
-          onPress={() => void mark()}
-        />
-      </View>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" }}>
+          <Text style={[textStyles.muted, { flex: 1, minWidth: 120 }]}>{unread > 0 ? `${unread} 条未读` : "暂无未读通知"}</Text>
+          <Button
+            label="标记所有可见未读"
+            variant="outline"
+            disabled={loading || marking || unread === 0}
+            onPress={() => void mark()}
+          />
+        </View>
+      </Card>
 
       {loading && items.length > 0 ? (
         <Text accessibilityLiveRegion="polite" style={textStyles.muted}>
@@ -236,7 +234,9 @@ export function Inbox({
         </View>
       ) : null}
 
-      {!error && !loading && items.length === 0 ? <Text style={textStyles.muted}>暂无通知。</Text> : null}
+      {!error && !loading && items.length === 0 ? <Card style={{ padding: 0 }}>
+        <EmptyState description="公告和任务结果会显示在这里。" title="暂无通知" />
+      </Card> : null}
 
       {items.length > 0 ? <Card style={styles.list}>
         {items.map((item, index) => {

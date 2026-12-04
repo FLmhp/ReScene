@@ -23,11 +23,13 @@ import {
   type ModeColors,
   type Palette,
 } from "@rescene/design-tokens";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
+  KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   RefreshControl,
@@ -46,6 +48,7 @@ import {
   type TextProps,
   type ViewStyle,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAppearance } from "./appearance";
 import { radii, spacing } from "./theme";
@@ -75,11 +78,13 @@ export function LogText({ style, ...props }: TextProps) {
 }
 
 export function Screen({
-  children, title, scroll = false, footer, onBack, backLabel = "返回", navigation, toolbar, scrollReset, scrollToY,
+  children, title, description, scroll = false, footer, onBack, backLabel = "返回", navigation, toolbar, scrollReset, scrollToY,
   refreshing, onRefresh, onScroll,
 }: {
   children: ReactNode;
   title: string;
+  /** One line of supporting copy under the page title, like a shadcn dashboard page. */
+  description?: string;
   scroll?: boolean;
   footer?: ReactNode;
   onBack?: () => void;
@@ -121,7 +126,10 @@ export function Screen({
         onPress={onBack}
         style={styles.backButton}
       ><Text style={styles.backText}>{backLabel}</Text></Pressable> : <Image accessible={false} source={require("../assets/icon.png")} style={styles.brand} />}
-      <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text>
+      <View style={styles.titleBlock}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.title}>{title}</Text>
+        {description ? <Text numberOfLines={2} style={styles.description}>{description}</Text> : null}
+      </View>
     </View>
     {navigation}
     {toolbar}
@@ -143,35 +151,72 @@ export function Screen({
         scrollEventThrottle={onScroll ? 16 : undefined}
         style={styles.scroll}
       >{children}</ScrollView> : <View style={styles.screen}>{children}</View>}
-      {footer ? <ChromeSurface>{footer}</ChromeSurface> : null}
+      {footer ? <ChromeSurface footer>{footer}</ChromeSurface> : null}
     </View>
   );
 }
 
-/** Flat application chrome: panel surface with 1px hairlines, never glass. */
-function ChromeSurface({ children }: { children: ReactNode }) {
+/** Flat application chrome: panel surface with one 1px hairline, never glass. */
+function ChromeSurface({ children, footer = false }: { children: ReactNode; footer?: boolean }) {
   const { theme, display } = useAppearance();
   return <View style={{
     backgroundColor: display.surface === "solid" ? theme.panel : theme.panelAlt,
-    borderColor: theme.divider,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
+    borderColor: theme.border,
+    borderTopWidth: footer ? 1 : 0,
+    borderBottomWidth: footer ? 0 : 1,
   }}>{children}</View>;
 }
 
-const chipStyles = StyleSheet.create({
-  chip: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 24, paddingHorizontal: 8, borderRadius: radii.full, alignSelf: "flex-start" },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  text: { fontSize: 12, lineHeight: 16, fontWeight: "600" },
+const badgeStyles = StyleSheet.create({
+  badge: {
+    alignSelf: "flex-start",
+    alignItems: "center",
+    borderRadius: radii.full,
+    borderWidth: 1,
+    flexDirection: "row",
+    gap: 6,
+    minHeight: 22,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  dot: { width: 6, height: 6, borderRadius: 3 },
+  text: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
 });
 
-export function Chip({ label, color, dot = false }: { label: string; color?: string; dot?: boolean }) {
+export type BadgeVariant = "default" | "secondary" | "outline" | "destructive" | "success" | "warning";
+
+/**
+ * shadcn badge: 22 high, full radius, 12/500. A text variant always accompanies
+ * colour, so status is never conveyed by hue alone.
+ */
+export function Badge({
+  label, variant = "secondary", dot = false, tone,
+}: {
+  label: string;
+  variant?: BadgeVariant;
+  dot?: boolean;
+  /** Explicit foreground (also paints the dot); defaults to the variant colour. */
+  tone?: string;
+}) {
   const { theme } = useAppearance();
-  const tone = color ?? theme.muted;
-  return <View style={[chipStyles.chip, { backgroundColor: theme.panelAlt }]}>
-    {dot ? <View style={[chipStyles.dot, { backgroundColor: tone }]} /> : null}
-    <Text style={[chipStyles.text, { color: tone }]}>{label}</Text>
+  const variants: Record<BadgeVariant, { background: string; border: string; text: string }> = {
+    default: { background: theme.accent, border: theme.accent, text: theme.onAccent },
+    secondary: { background: theme.bgDeep, border: theme.divider, text: theme.fg },
+    outline: { background: "transparent", border: theme.border, text: theme.fg },
+    destructive: { background: theme.danger, border: theme.danger, text: theme.bg },
+    success: { background: theme.bgDeep, border: theme.divider, text: theme.success },
+    warning: { background: theme.bgDeep, border: theme.divider, text: theme.warning },
+  };
+  const palette = variants[variant];
+  const foreground = tone ?? palette.text;
+  return <View style={[badgeStyles.badge, { backgroundColor: palette.background, borderColor: palette.border }]}>
+    {dot ? <View style={[badgeStyles.dot, { backgroundColor: foreground }]} /> : null}
+    <Text numberOfLines={1} style={[badgeStyles.text, { color: foreground }]}>{label}</Text>
   </View>;
+}
+
+export function Chip({ label, color, dot = false }: { label: string; color?: string; dot?: boolean }) {
+  return <Badge label={label} tone={color} dot={dot} variant="secondary" />;
 }
 
 function jobTone(theme: Palette, status: string) {
@@ -184,7 +229,12 @@ function jobTone(theme: Palette, status: string) {
 
 export function StatusChip({ status, label }: { status: string; label: string }) {
   const { theme } = useAppearance();
-  return <Chip color={jobTone(theme, status)} dot label={label} />;
+  return <Badge
+    dot
+    label={label}
+    tone={jobTone(theme, status)}
+    variant={status === "FAILED" ? "outline" : "secondary"}
+  />;
 }
 
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -208,6 +258,10 @@ export function Field({
   multiline,
   hint,
   accessibilityHint,
+  variant,
+  labelAction,
+  inputRef,
+  submitBehavior,
 }: {
   label: string;
   value: string;
@@ -224,13 +278,26 @@ export function Field({
   /** Persistent helper copy shown below the control, outside the input. */
   hint?: string;
   accessibilityHint?: string;
+  /** Auth-only compact form treatment; existing screens keep the default look. */
+  variant?: "auth";
+  /** Optional control aligned with the label, such as a password recovery link. */
+  labelAction?: ReactNode;
+  inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  submitBehavior?: TextInputProps["submitBehavior"];
 }) {
   const { theme, scale } = useAppearance();
   const styles = stylesFor(theme);
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [inputFocused, setInputFocused] = useState(false);
+  const auth = variant === "auth";
   return (
-    <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.field, auth && styles.fieldAuth]}>
+      {auth ? (
+        <View style={styles.labelRow}>
+          <Text style={styles.labelAuth}>{label}</Text>
+          {labelAction}
+        </View>
+      ) : <Text style={styles.label}>{label}</Text>}
       <View>
         <TextInput
           accessibilityHint={accessibilityHint}
@@ -241,13 +308,24 @@ export function Field({
           autoFocus={autoFocus}
           keyboardType={keyboardType}
           multiline={multiline}
+          onBlur={() => setInputFocused(false)}
           onChangeText={onChangeText}
+          onFocus={() => setInputFocused(true)}
           onSubmitEditing={onSubmitEditing}
           placeholder={placeholder}
           placeholderTextColor={theme.muted}
+          ref={inputRef}
           returnKeyType={returnKeyType}
           secureTextEntry={secureTextEntry && !passwordVisible}
-          style={[styles.input, { fontSize: 16 * scale, lineHeight: 22 * scale }, multiline && styles.inputMultiline, secureTextEntry && { paddingRight: 64 }]}
+          style={[
+            styles.input,
+            auth && styles.inputAuth,
+            { fontSize: (auth ? 14 : 16) * scale, lineHeight: (auth ? 20 : 22) * scale },
+            inputFocused && styles.inputFocused,
+            multiline && styles.inputMultiline,
+            secureTextEntry && { paddingRight: 64 },
+          ]}
+          submitBehavior={submitBehavior}
           textContentType={textContentType}
           value={value}
         />
@@ -255,9 +333,9 @@ export function Field({
           accessibilityRole="button"
           accessibilityLabel={passwordVisible ? `隐藏${label}` : `显示${label}`}
           onPress={() => setPasswordVisible(!passwordVisible)}
-          style={styles.passwordToggle}
+          style={[styles.passwordToggle, auth && styles.passwordToggleAuth]}
         >
-          <Text style={styles.passwordToggleText}>{passwordVisible ? "隐藏" : "显示"}</Text>
+          <EyeIcon color={theme.muted} off={passwordVisible} />
         </Pressable> : null}
       </View>
       {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
@@ -265,39 +343,213 @@ export function Field({
   );
 }
 
+/** Pointed eye: a square with two opposite rounded corners, turned 45 degrees; no icon or SVG dependency. */
+function EyeIcon({ color, off }: { color: string; off: boolean }) {
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
+      <View style={{ width: 16, height: 16, borderWidth: 1.75, borderColor: color, borderTopLeftRadius: 16, borderBottomRightRadius: 16, transform: [{ rotate: "45deg" }] }} />
+      <View style={{ position: "absolute", width: 6, height: 6, borderRadius: 3, borderWidth: 1.75, borderColor: color }} />
+      {off ? <View style={{ position: "absolute", width: 24, height: 1.75, backgroundColor: color, transform: [{ rotate: "45deg" }] }} /> : null}
+    </View>
+  );
+}
+
+export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive";
+
 export function Button({
   label,
   accessibilityLabel,
   onPress,
   disabled,
+  busy = false,
   tone = "primary",
+  variant,
 }: {
   label: string;
   accessibilityLabel?: string;
   onPress: () => void;
   disabled?: boolean;
+  /** Shows an inline spinner and blocks presses while an action is in flight. */
+  busy?: boolean;
   tone?: "primary" | "ghost";
+  /** shadcn button variant; legacy `tone` maps to default/outline. `auth` keeps the compact login form. */
+  variant?: ButtonVariant | "auth";
 }) {
   const { theme } = useAppearance();
   const styles = stylesFor(theme);
+  const auth = variant === "auth";
+  const appearance: ButtonVariant = variant && variant !== "auth"
+    ? variant
+    : tone === "ghost" ? "outline" : "default";
+  const blocked = disabled === true || busy;
+  const appearanceStyle = appearance === "default" ? styles.primary
+    : appearance === "secondary" ? styles.secondary
+      : appearance === "destructive" ? styles.destructive
+        : appearance === "ghost" ? styles.ghost
+          : styles.outline;
+  const textStyle = appearance === "default" ? styles.primaryText
+    : appearance === "destructive" ? styles.destructiveText
+      : styles.outlineText;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: disabled === true, busy: false }}
-      disabled={disabled}
+      accessibilityState={{ disabled: blocked, busy }}
+      disabled={blocked}
       hitSlop={8}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        tone === "primary" ? styles.primary : styles.ghost,
-        disabled && styles.buttonDisabled,
+        auth && styles.buttonAuth,
+        appearanceStyle,
+        auth && appearance === "outline" && styles.ghostAuth,
+        blocked && styles.buttonDisabled,
         pressed && styles.buttonPressed,
       ]}
     >
-      <Text style={tone === "primary" ? styles.primaryText : styles.ghostText}>{label}</Text>
+      {busy ? <ActivityIndicator color={appearance === "default" || appearance === "destructive" ? theme.onAccent : theme.fg} size="small" /> : null}
+      <Text style={[
+        textStyle,
+        auth && styles.buttonTextAuth,
+      ]}>{label}</Text>
     </Pressable>
   );
+}
+
+/** Centered empty/error state: one sentence plus at most one primary action. */
+export function EmptyState({ title, description, actionLabel, onAction }: {
+  title: string;
+  description?: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  const { theme } = useAppearance();
+  return <View style={{ alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingVertical: spacing["2xl"] }}>
+    <View style={{
+      alignItems: "center",
+      borderColor: theme.border,
+      borderRadius: radii.full,
+      borderWidth: 1,
+      height: 40,
+      justifyContent: "center",
+      width: 40,
+    }}>
+      <View style={{ backgroundColor: theme.muted, borderRadius: 2, height: 2, width: 16 }} />
+      <View style={{ backgroundColor: theme.muted, borderRadius: 2, height: 2, marginTop: 4, width: 10 }} />
+    </View>
+    <Text style={{ color: theme.fg, fontSize: 16, fontWeight: "600", lineHeight: 22, textAlign: "center" }}>{title}</Text>
+    {description ? <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{description}</Text> : null}
+    {actionLabel && onAction ? <View style={{ marginTop: spacing.sm, minWidth: 160 }}>
+      <Button label={actionLabel} onPress={onAction} />
+    </View> : null}
+  </View>;
+}
+
+/**
+ * Bottom sheet for secondary dialogs (admin confirmations, option pickers).
+ * Rendered as a native Modal so the Android back button closes it.
+ */
+export function Sheet({ visible, title, onClose, children, footer }: {
+  visible: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  const { theme, dark, reduceMotion } = useAppearance();
+  const insets = useSafeAreaInsets();
+  return <Modal
+    animationType={reduceMotion ? "none" : "fade"}
+    onRequestClose={onClose}
+    statusBarTranslucent
+    transparent
+    visible={visible}
+  >
+    <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
+      <Pressable accessibilityLabel={`关闭${title}`} accessibilityRole="button" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }]} />
+      <View
+        accessibilityViewIsModal
+        style={{
+          backgroundColor: theme.panel,
+          borderColor: theme.border,
+          borderTopLeftRadius: radii.lg,
+          borderTopRightRadius: radii.lg,
+          borderTopWidth: 1,
+          maxHeight: "88%",
+          paddingBottom: spacing.lg + insets.bottom,
+        }}
+      >
+        <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
+          <View style={{ backgroundColor: theme.border, borderRadius: radii.full, height: 4, width: 36 }} />
+        </View>
+        <View style={{
+          alignItems: "center",
+          flexDirection: "row",
+          gap: spacing.md,
+          minHeight: 52,
+          paddingHorizontal: spacing.lg,
+        }}>
+          <Text accessibilityRole="header" style={{ color: theme.fg, flex: 1, fontSize: 18, fontWeight: "600", lineHeight: 24 }}>{title}</Text>
+          <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={8} onPress={onClose} style={{ alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 44 }}>
+            <Text style={{ color: theme.accent, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>关闭</Text>
+          </Pressable>
+        </View>
+        <ScrollView
+          contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.lg }}
+          keyboardShouldPersistTaps="handled"
+          style={{ flexGrow: 0, flexShrink: 1 }}
+        >
+          {children}
+        </ScrollView>
+        {footer ? <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>{footer}</View> : null}
+      </View>
+    </KeyboardAvoidingView>
+  </Modal>;
+}
+
+export type BottomNavItem = { value: string; label: string; badge?: number };
+
+/** Label-first tab bar for the four signed-in roots. Safe-area padding is owned by the frame. */
+export function BottomNav({ value, items, onChange }: {
+  value: string | null;
+  items: readonly BottomNavItem[];
+  onChange: (value: string) => void;
+}) {
+  const { theme } = useAppearance();
+  return <View accessibilityRole="tablist" style={{
+    backgroundColor: theme.panel,
+    borderColor: theme.border,
+    borderTopWidth: 1,
+    flexDirection: "row",
+    minHeight: 56,
+  }}>
+    {items.map((item) => {
+      const selected = item.value === value;
+      const label = item.badge ? `${item.label}，${item.badge} 条未读` : item.label;
+      return <Pressable
+        accessibilityLabel={label}
+        accessibilityRole="tab"
+        accessibilityState={{ selected }}
+        key={item.value}
+        onPress={() => onChange(item.value)}
+        style={{ alignItems: "center", flex: 1, gap: 2, justifyContent: "center", minHeight: 56, paddingHorizontal: 4, paddingVertical: spacing.sm }}
+      >
+        {selected ? <View style={{ backgroundColor: theme.accent, borderRadius: radii.full, height: 2, position: "absolute", top: 0, width: 28 }} /> : null}
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 4 }}>
+          <Text style={{ color: selected ? theme.fg : theme.muted, fontSize: 12, fontWeight: selected ? "600" : "500", lineHeight: 16 }}>{item.label}</Text>
+          {item.badge ? <View style={{
+            alignItems: "center",
+            backgroundColor: theme.bgDeep,
+            borderRadius: radii.full,
+            justifyContent: "center",
+            minWidth: 18,
+            paddingHorizontal: 5,
+            paddingVertical: 1,
+          }}><Text style={{ color: theme.fg, fontSize: 11, fontWeight: "600", lineHeight: 14 }}>{item.badge > 99 ? "99+" : item.badge}</Text></View> : null}
+        </View>
+      </Pressable>;
+    })}
+  </View>;
 }
 
 export function Busy({ label }: { label: string }) {
@@ -357,9 +609,11 @@ function AppearanceGroup({ title, onLayout, children }: {
   children: ReactNode;
 }) {
   const { theme } = useAppearance();
-  return <View onLayout={onLayout} style={{ width: "100%", maxWidth: 560, alignSelf: "center", gap: spacing.md }}>
-    <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" }}>{title}</Text>
-    {children}
+  return <View onLayout={onLayout} style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
+    <Card style={{ gap: spacing.md }}>
+      <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>{title}</Text>
+      {children}
+    </Card>
   </View>;
 }
 
@@ -721,55 +975,87 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  titleBlock: { flex: 1, minWidth: 0, gap: 2 },
   backButton: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", paddingHorizontal: 2, flexShrink: 0 },
-  backText: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  brand: { width: 32, height: 32, borderRadius: radii.md, flexShrink: 0 },
+  backText: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  brand: { width: 28, height: 28, borderRadius: radii.sm, flexShrink: 0 },
   stage: { flex: 1, backgroundColor: theme.bg },
   scroll: { flex: 1, backgroundColor: "transparent" },
   scrollContent: { flexGrow: 1, width: "100%", maxWidth: 1120, alignSelf: "center", padding: spacing.lg, gap: spacing.lg },
   screen: { flex: 1, width: "100%", maxWidth: 1120, alignSelf: "center", padding: spacing.lg, gap: spacing.lg },
-  title: { flex: 1, minWidth: 0, color: theme.fg, fontSize: 24, fontWeight: "600", lineHeight: 30 },
+  title: { color: theme.fg, fontSize: 22, fontWeight: "600", lineHeight: 28 },
+  description: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   card: {
-    backgroundColor: theme.panel,
-    borderColor: theme.divider,
-    borderWidth: 1,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
-  },
-  field: { gap: spacing.xs },
-  label: { color: theme.muted, fontSize: 13, lineHeight: 18, fontWeight: "500" },
-  fieldHint: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  input: {
     backgroundColor: theme.panel,
     borderColor: theme.border,
     borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
+    elevation: 1,
+    gap: spacing.lg,
+    padding: spacing.lg,
+    shadowOffset: { height: 1, width: 0 },
+    shadowOpacity: 0.04,
+    shadowRadius: 3,
+  },
+  field: { gap: spacing.xs },
+  fieldAuth: { gap: spacing.sm },
+  labelRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between", minHeight: 20 },
+  label: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  labelAuth: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  fieldHint: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+  input: {
+    backgroundColor: theme.bgSoft,
+    borderColor: theme.border,
+    borderWidth: 1,
+    borderRadius: radii.sm,
     color: theme.fg,
     fontSize: 16,
     lineHeight: 22,
-    minHeight: 48,
+    minHeight: 44,
     paddingHorizontal: spacing.md,
-    paddingVertical: 12,
+    paddingVertical: spacing.sm,
   },
+  inputAuth: {
+    backgroundColor: theme.bgSoft,
+    borderColor: theme.border,
+    borderRadius: radii.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  inputFocused: { borderColor: theme.ring, borderWidth: 2 },
   inputMultiline: { minHeight: 108, paddingTop: 12, textAlignVertical: "top" },
-  passwordToggle: { position: "absolute", right: 4, top: 2, minHeight: 44, minWidth: 52, alignItems: "center", justifyContent: "center" },
-  passwordToggleText: { color: theme.accent, fontSize: 16, lineHeight: 22 },
+  passwordToggle: { position: "absolute", right: 0, top: 0, minHeight: 44, minWidth: 48, alignItems: "center", justifyContent: "center" },
+  passwordToggleAuth: { top: 0 },
   button: {
-    borderRadius: radii.md,
-    minHeight: 48,
-    justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 12,
+    borderRadius: radii.sm,
+    flexDirection: "row",
+    gap: spacing.sm,
+    justifyContent: "center",
+    minHeight: 44,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  buttonAuth: {
+    borderRadius: radii.sm,
+    minHeight: 44,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
   },
   primary: { backgroundColor: theme.accent },
-  ghost: { borderColor: theme.border, borderWidth: 1, backgroundColor: theme.panel },
-  primaryText: { color: theme.onAccent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  ghostText: { color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  secondary: { backgroundColor: theme.bgDeep },
+  outline: { backgroundColor: "transparent", borderColor: theme.border, borderWidth: 1 },
+  ghost: { backgroundColor: "transparent" },
+  destructive: { backgroundColor: theme.danger },
+  ghostAuth: { borderColor: theme.border, backgroundColor: "transparent" },
+  primaryText: { color: theme.onAccent, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
+  outlineText: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
+  destructiveText: { color: theme.bg, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
+  buttonTextAuth: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
   buttonDisabled: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.85 },
+  buttonPressed: { opacity: 0.7 },
   muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   busy: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: spacing.md },
   segmented: {
@@ -779,8 +1065,8 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     padding: 4,
     borderWidth: 1,
     borderColor: theme.divider,
-    borderRadius: radii.md,
-    backgroundColor: theme.panelAlt,
+    borderRadius: radii.sm,
+    backgroundColor: theme.bgDeep,
   },
   segment: {
     flexGrow: 1,
@@ -795,16 +1081,16 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     borderColor: "transparent",
     borderRadius: radii.sm,
   },
-  segmentActive: { backgroundColor: theme.panel, borderColor: theme.borderSoft },
+  segmentActive: { backgroundColor: theme.panel, borderColor: theme.border },
   segmentText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
   segmentTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
 }));
 
 const textStylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  heading: { color: theme.fg, fontSize: 18, lineHeight: 24, fontWeight: "600" },
-  body: { color: theme.fg, fontSize: 16, lineHeight: 22 },
+  heading: { color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  body: { color: theme.fg, fontSize: 14, lineHeight: 20 },
   muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  error: { color: theme.danger, fontSize: 13, lineHeight: 18 },
+  error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
   numeric: { fontVariant: ["tabular-nums"] },
 }));
 

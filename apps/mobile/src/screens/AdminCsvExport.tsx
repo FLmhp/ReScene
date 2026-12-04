@@ -61,7 +61,7 @@ export function AdminCsvExport({ params, disabled }: {
       <Button
         label={busy ? "正在保存…" : "保存 CSV"}
         disabled={disabled || busy}
-        tone="ghost"
+        variant="outline"
         onPress={() => void save()}
       />
       {error ? <ErrorText>{error}</ErrorText> : null}

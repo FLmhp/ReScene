@@ -6,7 +6,7 @@ import {
 import type { Asset, AssetFilter, MemberRole, Profile, ProjectSection, ProjectWorkspace, ProjectMember } from "@rescene/schemas";
 import * as DocumentPicker from "expo-document-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Alert, AppState, Pressable, StyleSheet, View } from "react-native";
+import { AccessibilityInfo, Alert, AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
@@ -28,15 +28,17 @@ type PageRequest = { kind: "assets" | "jobs"; stack: string[]; projectId: string
 
 export type ProjectDraft = { assets: Asset[]; profile: Profile; section: ProjectSection; assetPages: string[]; jobPages: string[] };
 
-export function ProjectScreen({ project, draft, page, backLabel = "返回项目列表", onJob, onBack, onConfigure, onManagement, onNavigateRoot, materialsRequest }: {
+export function ProjectScreen({ project, draft, page, managementSection, backLabel = "返回项目列表", onJob, onBack, onConfigure, onManagement, onNavigateRoot, materialsRequest }: {
   project: { id: string; name: string };
   draft?: ProjectDraft;
   page: "project" | "configure" | "project-management" | null;
+  /** Which management card the project tabs opened; undefined shows both. */
+  managementSection?: "members" | "settings";
   backLabel?: string;
   onJob: (jobId: string, draft: ProjectDraft, entry: "job" | "result") => void;
   onBack: () => void;
   onConfigure: () => void;
-  onManagement: () => void;
+  onManagement: (section?: "members" | "settings") => void;
   onNavigateRoot: (page: "projects" | "notifications" | "settings") => void;
   materialsRequest?: number;
 }) {
@@ -457,17 +459,29 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
     </View>;
   };
 
+  const managementTitle = managementSection === "members" ? "成员" : managementSection === "settings" ? "项目设置" : detail && !canManage ? "成员" : "项目管理";
   return (
-    <Screen scroll scrollReset={scrollReset} title={page === "configure" ? "配置重建" : page === "project-management" ? (detail && !canManage ? "成员" : "项目管理") : detail?.name ?? project.name}
+    <Screen scroll scrollReset={scrollReset} title={page === "configure" ? "配置重建" : page === "project-management" ? managementTitle : detail?.name ?? project.name}
       onBack={onBack} onRefresh={page === "project" ? refreshProject : undefined}
       refreshing={refreshing}
       backLabel={page === "configure" ? "返回素材" : page === "project" ? backLabel : "返回项目"}
       navigation={page === "project" ? <View style={styles.navRow}>
-        <Button tone="ghost" label="项目列表" onPress={() => onNavigateRoot("projects")} />
-        <Button tone="ghost" label="通知" onPress={() => onNavigateRoot("notifications")} />
-        <Button tone="ghost" label="设置" onPress={() => onNavigateRoot("settings")} />
+        <Button variant="outline" label="项目列表" onPress={() => onNavigateRoot("projects")} />
+        <Button variant="outline" label="通知" onPress={() => onNavigateRoot("notifications")} />
+        <Button variant="outline" label="设置" onPress={() => onNavigateRoot("settings")} />
       </View> : undefined}
-      toolbar={page === "project" ? <View style={styles.tabs}>{PROJECT_SECTIONS.map((item) => <Pressable key={item.value} accessibilityLabel={item.label} accessibilityRole="tab" accessibilityState={{ selected: section === item.value }} style={[styles.tab, section === item.value && styles.tabActive]} onPress={() => setSection(item.value)}><Text style={section === item.value ? styles.tabTextActive : styles.tabText}>{item.label}</Text></Pressable>)}</View> : undefined}
+      toolbar={page === "project" ? <ScrollView
+        accessibilityLabel="项目分区"
+        accessibilityRole="tablist"
+        contentContainerStyle={styles.tabs}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={styles.tabsScroll}
+      >
+        {PROJECT_SECTIONS.map((item) => <Pressable key={item.value} accessibilityLabel={item.label} accessibilityRole="tab" accessibilityState={{ selected: section === item.value }} style={[styles.tab, section === item.value && styles.tabActive]} onPress={() => setSection(item.value)}><Text style={section === item.value ? styles.tabTextActive : styles.tabText}>{item.label}</Text></Pressable>)}
+        <Pressable accessibilityLabel="成员" accessibilityRole="tab" accessibilityState={{ selected: false }} style={styles.tab} onPress={() => onManagement("members")}><Text style={styles.tabText}>成员</Text></Pressable>
+        {canManage ? <Pressable accessibilityLabel="项目设置" accessibilityRole="tab" accessibilityState={{ selected: false }} style={styles.tab} onPress={() => onManagement("settings")}><Text style={styles.tabText}>设置</Text></Pressable> : null}
+      </ScrollView> : undefined}
       footer={page === "project" && section === "materials" && canWrite ? <View style={styles.selectionBar}>
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <Text accessibilityLiveRegion="polite" style={textStyles.body}>已选 {selected.length} 个</Text>
@@ -484,20 +498,23 @@ export function ProjectScreen({ project, draft, page, backLabel = "返回项目�
             <Chip label={ROLE_LABEL[detail.effective_role]} />
             <Text style={textStyles.muted}>{detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
           </View>
-          <Pressable accessibilityRole="button" style={styles.action} onPress={onManagement}>
+          <Pressable accessibilityRole="button" style={styles.action} onPress={() => onManagement()}>
             <Text style={styles.link}>{canManage ? "项目管理" : "查看成员"}</Text>
           </Pressable>
         </View> : !detail && !errorVisible ? <Text style={textStyles.muted}>加载中…</Text> : null}
-        {page === "project-management" && canManage ? <Card style={FORM_WIDTH}>
+        {page === "project-management" && canManage && managementSection !== "members" ? <Card style={FORM_WIDTH}>
+          <Text accessibilityRole="header" style={textStyles.heading}>项目设置</Text>
+          <Text style={textStyles.muted}>名称会在所有成员的设备上同步。</Text>
           <Field label="项目名称" value={name} onChangeText={setName} />
           <Button disabled={busy || !name.trim() || name.trim() === detail?.name} label="保存名称" onPress={() => void mutate(async () => { await client.updateProject(project.id, name.trim()); await load(); })} />
-          <Button disabled={busy} label="删除项目" tone="ghost" onPress={() => Alert.alert("删除项目", "确定删除此项目？此操作无法撤销。", [
+          <Button disabled={busy} label="删除项目" variant="destructive" onPress={() => Alert.alert("删除项目", "确定删除此项目？此操作无法撤销。", [
             { text: "取消", style: "cancel" },
             { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteProject(project.id); onNavigateRoot("projects"); }) },
           ])} />
         </Card> : null}
-        {page === "project-management" && detail ? <Card style={FORM_WIDTH}>
+        {page === "project-management" && detail && managementSection !== "settings" ? <Card style={FORM_WIDTH}>
           <Text accessibilityRole="header" style={textStyles.heading}>成员</Text>
+          <Text style={textStyles.muted}>所有成员的权限与邀请状态。</Text>
           {membersError ? <><ErrorText>{membersError}</ErrorText><Button tone="ghost" label="重试加载成员" onPress={() => void loadMembers()} /></> : null}
           {members.map((member) => <View key={member.user_id} style={{ paddingVertical: 8 }}>
             <Text style={textStyles.body}>{member.email} · {member.role}</Text>
@@ -638,8 +655,9 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   navRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
+  tabsScroll: { borderBottomColor: theme.divider, borderBottomWidth: 1 },
   tabs: { flexDirection: "row", gap: spacing.xl, paddingHorizontal: spacing.lg },
-  tab: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: theme.accent },
   tabText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
   tabTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
