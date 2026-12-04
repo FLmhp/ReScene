@@ -9,6 +9,7 @@ from textual.widgets import Static
 
 from rescene import __version__
 from rescene.tui.app import COMMANDS, CommandMenu, Composer, ReSceneTui
+from rescene.tui.logo import LOGO_WIDTH
 from rescene.tui.process import CliResult
 
 
@@ -437,11 +438,13 @@ async def case_intro_and_responsive_layout() -> None:
         assert not app._compact
         assert welcome.display
         assert not brand_bar.display
-        intro = static_text(welcome)
-        assert intro.splitlines()[0] == "ReScene"
-        assert intro.splitlines()[1] == f"v{__version__}"
-        assert intro.splitlines()[2] == "输入 / 搜索命令 · Tab 补全"
+        lines = static_text(welcome).splitlines()
+        assert len(lines) == 6
+        assert {cell_len(line) for line in lines[:4]} == {LOGO_WIDTH}
+        assert lines[4] == f"v{__version__}"
+        assert lines[5] == "输入 / 搜索命令 · Tab 补全"
         assert welcome.content.spans[-1].style == "#94A3B8"
+        assert len({str(span.style) for span in welcome.content.spans[:-2]}) > 8
         assert status_cwd.display
         assert static_text(status_cwd)
         assert not header_cwd.display
@@ -523,20 +526,15 @@ async def case_welcome_lines_are_centered() -> None:
                 html.unescape(match.group(3)).replace("\xa0", " "),
             )
 
-        _, mark_length, mark = line_text(0)
+        _, mark_length, mark = line_text(4)
         cell_width = mark_length / cell_len(mark)
 
-        expected = [
-            "ReScene",
-            f"v{__version__}",
-            "输入 / 搜索命令 · Tab 补全",
-        ]
-        for line, text in enumerate(expected):
-            x, _, rendered = line_text(line)
-            assert rendered == text
+        expected = [(0, LOGO_WIDTH), (4, cell_len(f"v{__version__}")), (5, cell_len("输入 / 搜索命令 · Tab 补全"))]
+        for line, width in expected:
+            x, _, _ = line_text(line)
             start = round(x / cell_width)
-            assert start == welcome.styles.padding.left + (welcome.content_size.width - cell_len(text)) // 2
-            assert abs((start + cell_len(text) / 2) - app.size.width / 2) <= 0.5
+            assert start == welcome.styles.padding.left + (welcome.content_size.width - width) // 2
+            assert abs((start + width / 2) - app.size.width / 2) <= 0.5
 
 
 async def case_live_menu_filters_and_direct_commands() -> None:
