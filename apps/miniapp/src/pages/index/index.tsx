@@ -9,7 +9,7 @@ import {
   projectState, QUICK_ACTION_COPY, quickActionMatches, type Project, type ProjectFilter,
   type ProjectSummary, type ProjectView, type QuickActionDestination, type User,
 } from "@rescene/schemas";
-import { Button, Image, Input, Picker, Text, View } from "@tarojs/components";
+import { Button, Image, Input, Label, Picker, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -34,8 +34,16 @@ const AUTH_TITLES: Record<AuthMode, string> = {
   login: "登录",
   code: "验证码登录",
   reset: "重置密码",
-  register: "注册",
+  register: "创建账号",
 };
+const AUTH_DESCRIPTIONS: Record<AuthMode, string> = {
+  login: "登录后可查看项目和重建结果。",
+  code: "使用邮箱收到的 6 位验证码登录。",
+  reset: "验证邮箱后设置新密码。",
+  register: "此邮箱用于登录和找回密码。",
+};
+type CodePurpose = "login" | "reset";
+type CodeFeedback = { purpose: CodePurpose; address: string; tone: "status" | "error"; text: string };
 const ROLE_LABEL: Record<Project["effective_role"], string> = {
   owner: "所有者",
   admin: "管理员",
@@ -54,6 +62,14 @@ const PROJECT_STATE_TONE: Record<Exclude<ProjectFilter, "all">, string> = {
   failed: "status-failed",
   idle: "",
 };
+
+function normalizeEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+
+function codePurpose(mode: AuthMode): CodePurpose {
+  return mode === "reset" ? "reset" : "login";
+}
 
 function serverLabel(): string {
   if (!apiBaseUrl) return "未配置（请设置 TARO_APP_API_URL）";
@@ -141,6 +157,7 @@ function ProjectTile({ project, view, owner, onError, onStale }: {
 export default function IndexPage() {
   const [projectPage, setProjectPage] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [recovering, setRecovering] = useState(hasToken());
   const startup = useLaunchStartup(recovering);
@@ -156,6 +173,7 @@ export default function IndexPage() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [codePending, setCodePending] = useState(false);
+  const [codeFeedback, setCodeFeedback] = useState<CodeFeedback | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [legacyQueue] = useState(hasLegacyQueue);
@@ -171,6 +189,11 @@ export default function IndexPage() {
   const recoveryLock = useRef(false);
   const booted = useRef(false);
   const codeRequest = useRef(0);
+  const codePendingRef = useRef(false);
+  const cooldownUntil = useRef(0);
+  const emailRef = useRef("");
+  const emailEditVersion = useRef(0);
+  const modeRef = useRef<AuthMode>("login");
   // Projects belong to the exact queue owner that loaded them; a stale owner
   // or generation is hidden even before state cleanup finishes.
   const projectsOwner = useRef<QueueOwner | null>(null);
@@ -216,6 +239,10 @@ export default function IndexPage() {
       setProjectPage(0);
       setNotice("");
       setRecovering(false);
+      setCodeFeedback(null);
+      setCodePending(false);
+      codePendingRef.current = false;
+      codeRequest.current += 1;
       setError(EXPIRED_NOTICE);
     });
   }, []);
@@ -312,7 +339,7 @@ export default function IndexPage() {
   }
 
   async function login() {
-    if (authLock.current) return;
+    if (authLock.current || codePendingRef.current) return;
     if (!identifier.trim()) return setError("请输入邮箱或用户名。");
     if (!password) return setError("请输入密码。");
     authLock.current = true;
@@ -337,7 +364,7 @@ export default function IndexPage() {
   }
 
   async function register() {
-    if (authLock.current) return;
+    if (authLock.current || codePendingRef.current) return;
     const address = email.trim();
     if (!EMAIL_PATTERN.test(address)) {
       setError("请输入有效的邮箱地址。");
@@ -374,30 +401,48 @@ export default function IndexPage() {
   }
 
   async function sendCode() {
-    if (codeCooldown > 0 || codePending) return;
-    const address = email.trim();
+    if (authLock.current || codePendingRef.current || codeCooldown > 0 || Date.now() < cooldownUntil.current) return;
+    const address = emailRef.current.trim();
     if (!EMAIL_PATTERN.test(address)) {
       setError("请输入有效的邮箱地址。");
       return;
     }
+    const purpose = codePurpose(modeRef.current);
+    const normalized = normalizeEmail(address);
+    const editVersion = emailEditVersion.current;
     const request = ++codeRequest.current;
+    codePendingRef.current = true;
     setCodePending(true);
     setError("");
     setNotice("");
+    setCodeFeedback(null);
     try {
-      await sendEmailCode(address, mode === "reset" ? "reset" : "login");
-      if (codeRequest.current !== request) return;
+      await sendEmailCode(address, purpose);
+      cooldownUntil.current = Date.now() + 60_000;
       setCodeCooldown(60);
-      setNotice("验证码已发送，请检查邮箱");
+      if (codeRequest.current === request
+        && emailEditVersion.current === editVersion
+        && codePurpose(modeRef.current) === purpose
+        && normalizeEmail(emailRef.current) === normalized) {
+        setCodeFeedback({ purpose, address: normalized, tone: "status", text: "验证码请求已受理。" });
+      }
     } catch (reason) {
-      if (codeRequest.current === request) setError(codeError(reason, "验证码发送失败，请重试。"));
+      if (codeRequest.current === request
+        && emailEditVersion.current === editVersion
+        && codePurpose(modeRef.current) === purpose
+        && normalizeEmail(emailRef.current) === normalized) {
+        setCodeFeedback({ purpose, address: normalized, tone: "error", text: codeError(reason, "验证码发送失败，请重试。") });
+      }
     } finally {
-      if (codeRequest.current === request) setCodePending(false);
+      if (codeRequest.current === request) {
+        codePendingRef.current = false;
+        setCodePending(false);
+      }
     }
   }
 
   async function loginWithCode() {
-    if (authLock.current) return;
+    if (authLock.current || codePendingRef.current) return;
     const address = email.trim();
     const value = code.trim();
     if (!EMAIL_PATTERN.test(address)) {
@@ -426,7 +471,7 @@ export default function IndexPage() {
   }
 
   async function resetPassword() {
-    if (authLock.current) return;
+    if (authLock.current || codePendingRef.current) return;
     const address = email.trim();
     const value = code.trim();
     if (!EMAIL_PATTERN.test(address)) {
@@ -526,13 +571,15 @@ export default function IndexPage() {
   }
 
   function switchMode(next: AuthMode) {
+    if (authLock.current || codePendingRef.current) return;
+    modeRef.current = next;
     setMode(next);
     setCode("");
     setPassword("");
     setConfirm("");
     setShowPassword(false);
-    setCodeCooldown(0);
-    setCodePending(false);
+    setShowConfirm(false);
+    setCodeFeedback(null);
     codeRequest.current += 1;
     setError("");
     setNotice("");
@@ -547,6 +594,12 @@ export default function IndexPage() {
   }
 
   if (!user && !currentQueueOwner()) {
+    const authBusy = busy || codePending;
+    const codeFeedbackVisible = codeFeedback
+      && codeFeedback.purpose === codePurpose(mode)
+      && codeFeedback.address === normalizeEmail(email)
+      ? codeFeedback
+      : null;
     return (
       <Screen>
         <View className="card auth-card">
@@ -554,82 +607,139 @@ export default function IndexPage() {
             <Image className="brand-icon" src={icon} mode="aspectFit" />
             <Text className="brand-name">ReScene</Text>
           </View>
-          <Text className="auth-title">{AUTH_TITLES[mode]}</Text>
-          {mode === "login" ? (
-            <>
-              <Text className="label">邮箱或用户名</Text>
-              <Input className="input" placeholder="邮箱或用户名" value={identifier} onInput={(event) => setIdentifier(event.detail.value)} />
-            </>
-          ) : (
-            <>
-              <Text className="label">邮箱</Text>
-              <Input className="input" placeholder="name@example.com" value={email} onInput={(event) => setEmail(event.detail.value)} />
-            </>
-          )}
-          {mode === "login" || mode === "register" ? (
-            <>
-              <Text className="label">{mode === "login" ? "密码" : "密码（至少 12 位）"}</Text>
-              <Input className="input" password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
-              <Button className="button ghost compact" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "隐藏密码" : "显示密码"}</Button>
-              {mode === "register" ? (
-                <>
-                  <Text className="label">确认密码</Text>
-                  <Input className="input" password value={confirm} onInput={(event) => setConfirm(event.detail.value)} />
-                </>
-              ) : null}
-            </>
-          ) : null}
-          {mode === "code" || mode === "reset" ? (
-            <>
-              <Text className="label">验证码</Text>
-              <View className="code-row">
-                <Input className="input" type="number" maxlength={6} placeholder="6 位验证码" value={code} onInput={(event) => setCode(event.detail.value)} />
-                <Button className="button ghost compact" loading={codePending} disabled={codePending || codeCooldown > 0} onClick={() => void sendCode()}>
-                  {codeCooldown > 0 ? `${codeCooldown} 秒后重发` : codePending ? "发送中…" : "发送验证码"}
-                </Button>
+          <View className="auth-heading">
+            <Text className="auth-title">{AUTH_TITLES[mode]}</Text>
+            <Text className="auth-description">{AUTH_DESCRIPTIONS[mode]}</Text>
+          </View>
+          <View className="auth-fields">
+            {mode === "login" ? (
+              <View className="field">
+                <Label className="label" for="auth-identifier">邮箱或用户名</Label>
+                <Input id="auth-identifier" className="input" aria-label="邮箱或用户名" placeholder="邮箱或用户名"
+                  value={identifier} onInput={(event) => setIdentifier(event.detail.value)} />
               </View>
-            </>
-          ) : null}
-          {mode === "reset" ? (
-            <>
-              <Text className="label">新密码（至少 12 位）</Text>
-              <Input className="input" password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
-              <Text className="label">确认新密码</Text>
-              <Input className="input" password={!showPassword} value={confirm} onInput={(event) => setConfirm(event.detail.value)} />
-              <Button className="button ghost compact" onClick={() => setShowPassword(!showPassword)}>{showPassword ? "隐藏密码" : "显示密码"}</Button>
-            </>
-          ) : null}
+            ) : (
+              <View className="field">
+                <Label className="label" for="auth-email">邮箱</Label>
+                <Input id="auth-email" className="input" aria-label="邮箱" placeholder="name@example.com"
+                  value={email} onInput={(event) => {
+                    const value = event.detail.value;
+                    const nextAddress = normalizeEmail(value);
+                    if (nextAddress !== normalizeEmail(emailRef.current)) emailEditVersion.current += 1;
+                    emailRef.current = value;
+                    setEmail(value);
+                    setCodeFeedback(current => current && current.address !== nextAddress ? null : current);
+                  }} />
+              </View>
+            )}
+            {mode === "login" || mode === "register" ? (
+              <View className="field">
+                <Label className="label" for="auth-password">密码</Label>
+                <View className="input-group">
+                  <Input id="auth-password" className="input input-group-field" aria-label="密码"
+                    password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
+                  <Button className="button ghost compact input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                    onClick={() => setShowPassword(!showPassword)}>{showPassword ? "隐藏密码" : "显示密码"}</Button>
+                </View>
+                {mode === "register" ? <Text className="field-hint">至少 12 位。</Text> : null}
+              </View>
+            ) : null}
+            {mode === "register" ? (
+              <View className="field">
+                <Label className="label" for="auth-confirm">确认密码</Label>
+                <View className="input-group">
+                  <Input id="auth-confirm" className="input input-group-field" aria-label="确认密码"
+                    password={!showConfirm} value={confirm} onInput={(event) => setConfirm(event.detail.value)} />
+                  <Button className="button ghost compact input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
+                    onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? "隐藏密码" : "显示密码"}</Button>
+                </View>
+              </View>
+            ) : null}
+            {mode === "code" || mode === "reset" ? (
+              <View className="field">
+                <Label className="label" for="auth-code">验证码</Label>
+                <View className="code-row">
+                  <Input id="auth-code" className="input" type="number" maxlength={6} aria-label="6 位验证码"
+                    placeholder="6 位验证码" value={code} onInput={(event) => setCode(event.detail.value)} />
+                  <Button className="button ghost compact code-send" loading={codePending}
+                    disabled={codePending || busy || codeCooldown > 0} onClick={() => void sendCode()}>
+                    {codeCooldown > 0 ? `${codeCooldown} 秒后重发` : codePending ? "发送中…" : "发送验证码"}
+                  </Button>
+                </View>
+                {codeFeedbackVisible ? (
+                  <Text className={`field-hint${codeFeedbackVisible.tone === "error" ? " error" : " success-state"}`}
+                    aria-role={codeFeedbackVisible.tone === "error" ? "alert" : "status"}
+                    aria-live={codeFeedbackVisible.tone === "error" ? "assertive" : "polite"}>
+                    {codeFeedbackVisible.text}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {mode === "reset" ? (
+              <>
+                <View className="field">
+                  <Label className="label" for="auth-new-password">新密码</Label>
+                  <View className="input-group">
+                    <Input id="auth-new-password" className="input input-group-field" aria-label="新密码"
+                      password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
+                    <Button className="button ghost compact input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                      onClick={() => setShowPassword(!showPassword)}>{showPassword ? "隐藏密码" : "显示密码"}</Button>
+                  </View>
+                  <Text className="field-hint">至少 12 位。</Text>
+                </View>
+                <View className="field">
+                  <Label className="label" for="auth-new-confirm">确认新密码</Label>
+                  <View className="input-group">
+                    <Input id="auth-new-confirm" className="input input-group-field" aria-label="确认新密码"
+                      password={!showConfirm} value={confirm} onInput={(event) => setConfirm(event.detail.value)} />
+                    <Button className="button ghost compact input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
+                      onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? "隐藏密码" : "显示密码"}</Button>
+                  </View>
+                </View>
+              </>
+            ) : null}
+          </View>
+          {error ? <Text className="error auth-feedback" aria-role="alert" aria-live="assertive">{error} · {serverLabel()}</Text> : null}
+          {notice ? <Text className="success-state auth-feedback" aria-role="status" aria-live="polite">{notice}</Text> : null}
           {mode === "login" ? (
             <>
-              <Button className="button" loading={busy} disabled={busy} onClick={() => void login()}>{busy ? "正在登录…" : "登录"}</Button>
+              <Button className="button" loading={busy} disabled={authBusy} onClick={() => void login()}>{busy ? "正在登录…" : "登录"}</Button>
               <View className="auth-actions">
-                <Button className="button ghost compact" onClick={() => switchMode("code")}>使用邮箱验证码登录</Button>
-                <Button className="button ghost compact" onClick={() => switchMode("reset")}>忘记密码</Button>
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("code")}>使用邮箱验证码登录</Button>
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("reset")}>忘记密码</Button>
               </View>
-              <Button className="button ghost" onClick={() => switchMode("register")}>注册账号</Button>
+              <View className="auth-switch">
+                <Text className="muted">还没有账号？</Text>
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("register")}>注册账号</Button>
+              </View>
             </>
           ) : null}
           {mode === "code" ? (
             <>
-              <Button className="button" loading={busy} disabled={busy} onClick={() => void loginWithCode()}>{busy ? "正在登录…" : "登录"}</Button>
-              <Button className="button ghost" onClick={() => switchMode("login")}>使用密码登录</Button>
+              <Button className="button" loading={busy} disabled={authBusy} onClick={() => void loginWithCode()}>{busy ? "正在登录…" : "登录"}</Button>
+              <View className="auth-actions">
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("login")}>使用密码登录</Button>
+              </View>
             </>
           ) : null}
           {mode === "reset" ? (
             <>
-              <Button className="button" loading={busy} disabled={busy} onClick={() => void resetPassword()}>{busy ? "正在重置…" : "重置并登录"}</Button>
-              <Button className="button ghost" onClick={() => switchMode("login")}>返回登录</Button>
+              <Button className="button" loading={busy} disabled={authBusy} onClick={() => void resetPassword()}>{busy ? "正在重置…" : "重置并登录"}</Button>
+              <View className="auth-actions">
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button>
+              </View>
             </>
           ) : null}
           {mode === "register" ? (
             <>
-              <Button className="button" loading={busy} disabled={busy} onClick={() => void register()}>{busy ? "正在注册…" : "注册"}</Button>
-              <Button className="button ghost" onClick={() => switchMode("login")}>已有账号，登录</Button>
+              <Button className="button" loading={busy} disabled={authBusy} onClick={() => void register()}>{busy ? "正在创建…" : "创建账号"}</Button>
+              <View className="auth-switch">
+                <Text className="muted">已有账号？</Text>
+                <Button className="button ghost compact" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button>
+              </View>
             </>
           ) : null}
-          {hasToken() ? <Button className="button ghost" onClick={() => void recover()}>重试恢复登录</Button> : null}
-          {error ? <Text className="error">{error} · {serverLabel()}</Text> : null}
-          {notice ? <Text className="success-state">{notice}</Text> : null}
+          {hasToken() ? <Button className="button ghost compact auth-recover" disabled={authBusy} onClick={() => void recover()}>重试恢复登录</Button> : null}
         </View>
         {hasToken() ? <Text className="muted">{QUEUE_PAUSED}</Text> : null}
       </Screen>

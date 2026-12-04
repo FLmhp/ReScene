@@ -148,7 +148,14 @@ function useSystemDark(): boolean {
 }
 
 type AuthMode = "login" | "code" | "reset" | "register";
-const AUTH_TITLES: Record<AuthMode, string> = { login: "登录", code: "验证码登录", reset: "重置密码", register: "注册" };
+type CodeFeedback = { tone: "accepted"; purpose: "login" | "reset"; email: string } | { tone: "failed"; purpose: "login" | "reset"; email: string; message: string };
+const AUTH_TITLES: Record<AuthMode, string> = { login: "登录", code: "验证码登录", reset: "重置密码", register: "创建账号" };
+const AUTH_DESCRIPTIONS: Record<AuthMode, string> = {
+  login: "登录后可查看项目和重建结果。",
+  code: "使用邮箱收到的 6 位验证码登录。",
+  reset: "验证邮箱后设置新密码。",
+  register: "此邮箱用于登录和找回密码。",
+};
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const PANES = [{ key: "materials", label: "素材" }, { key: "tasks", label: "任务" }, { key: "results", label: "结果" }] as const;
 const NOTIFY_PAGE_SIZE = 20;
@@ -269,7 +276,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [authPassword, setAuthPassword] = useState("");
   const [authConfirm, setAuthConfirm] = useState("");
   const [authCode, setAuthCode] = useState("");
-  const [codeSent, setCodeSent] = useState(false);
+  const [codeFeedback, setCodeFeedback] = useState<CodeFeedback | null>(null);
   const [codePending, setCodePending] = useState(false);
   const [codeCooldown, setCodeCooldown] = useState(0);
   const [libraryPage, setLibraryPage] = useState(0);
@@ -311,6 +318,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [detailFetchedAt, setDetailFetchedAt] = useState<number | null>(null);
   const [libraryError, setLibraryError] = useState("");
   const [authPending, setAuthPending] = useState(false);
+  const authBusyRef = useRef(false);
+  const codeBusyRef = useRef(false);
+  const authEmailRef = useRef("");
+  const authEmailRevisionRef = useRef(0);
+  const authHeadingRef = useRef<HTMLHeadingElement>(null);
+  const focusAuthHeadingRef = useRef(false);
   const [materialError, setMaterialError] = useState("");
   const assetHeadingRef = useRef<HTMLHeadingElement>(null);
   const jobHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -1189,22 +1202,24 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   }
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (authPending) return;
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
     const form = new FormData(event.currentTarget);
     setAuthPending(true);
     try {
       const result = await client.login(String(form.get("identifier") ?? "").trim(), String(form.get("password") ?? ""));
       tokenStore.set(TOKEN_KEY, result.access_token);
       setToken(result.access_token);
-      setPage(""); setAuthIdentifier(""); setAuthPassword(""); setMessage("");
+      setPage(""); setAuthIdentifier(""); setAuthPassword(""); setCodeFeedback(null); setMessage("");
     } catch (error) {
       if (error instanceof ResceneApiError && (error.status === 401 || error.status === 403)) setMessage("邮箱、用户名或密码不正确。");
       else setMessage(error instanceof Error ? error.message : "登录失败");
-    } finally { setAuthPending(false); }
+    } finally { authBusyRef.current = false; setAuthPending(false); }
   }
   async function register(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (authPending) return;
+    if (authBusyRef.current) return;
+    authBusyRef.current = true;
     const form = new FormData(event.currentTarget);
     setAuthPending(true);
     const email = String(form.get("email") ?? "").trim();
@@ -1223,42 +1238,62 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     } catch (error) {
       if (error instanceof ResceneApiError && error.status === 409) setMessage("该邮箱已注册，请直接登录。");
       else setMessage(error instanceof Error ? error.message : "注册失败");
-    } finally { setAuthPending(false); }
+    } finally { authBusyRef.current = false; setAuthPending(false); }
   }
   useEffect(() => {
     if (codeCooldown <= 0) return;
     const timer = window.setTimeout(() => setCodeCooldown((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearTimeout(timer);
   }, [codeCooldown]);
+  useEffect(() => {
+    if (!focusAuthHeadingRef.current) return;
+    focusAuthHeadingRef.current = false;
+    authHeadingRef.current?.focus();
+  }, [authMode]);
+  function changeAuthEmail(value: string) {
+    setAuthEmail(value);
+    authEmailRef.current = value;
+    authEmailRevisionRef.current += 1;
+    setCodeFeedback((feedback) => (feedback && feedback.email !== value.trim() ? null : feedback));
+  }
   function switchAuthMode(next: AuthMode) {
+    if (authBusyRef.current || codeBusyRef.current) return;
+    focusAuthHeadingRef.current = true;
     setAuthMode(next);
     setAuthPassword("");
     setAuthConfirm("");
     setAuthCode("");
+    setCodeFeedback(null);
     setShowPassword(false);
     setMessage("");
   }
   async function sendAuthCode() {
-    if (codePending || codeCooldown > 0) return;
+    if (authBusyRef.current || codeBusyRef.current || codeCooldown > 0) return;
     const email = authEmail.trim();
     if (!EMAIL_PATTERN.test(email)) { setMessage("请输入有效的邮箱地址。"); return; }
+    const purpose = authMode === "reset" ? "reset" : "login";
+    const emailRevision = authEmailRevisionRef.current;
+    const stillCurrent = () => authEmailRevisionRef.current === emailRevision && authEmailRef.current.trim() === email;
+    codeBusyRef.current = true;
     setCodePending(true);
     setMessage("");
+    setCodeFeedback(null);
     try {
-      await client.requestEmailCode(email, authMode === "reset" ? "reset" : "login");
-      setCodeSent(true);
+      await client.requestEmailCode(email, purpose);
       setCodeCooldown(60);
+      if (stillCurrent()) setCodeFeedback({ tone: "accepted", purpose, email });
     } catch (error) {
-      setMessage(explainError(error, "验证码发送失败，请稍后重试。"));
-    } finally { setCodePending(false); }
+      if (stillCurrent()) setCodeFeedback({ tone: "failed", purpose, email, message: explainError(error, "验证码发送失败，请稍后重试。") });
+    } finally { codeBusyRef.current = false; setCodePending(false); }
   }
   async function loginWithCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (authPending) return;
+    if (authBusyRef.current || codeBusyRef.current) return;
     const email = authEmail.trim();
     const code = authCode.trim();
     if (!EMAIL_PATTERN.test(email)) { setMessage("请输入有效的邮箱地址。"); return; }
     if (!/^\d{6}$/.test(code)) { setMessage("请输入 6 位验证码。"); return; }
+    authBusyRef.current = true;
     setAuthPending(true);
     setMessage("");
     try {
@@ -1267,21 +1302,23 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setToken(result.access_token);
       setPage("");
       setAuthCode("");
+      setCodeFeedback(null);
     } catch (error) {
       if (error instanceof ResceneApiError && error.status === 401) setMessage("验证码无效或已过期，请重新获取。");
       else if (error instanceof ResceneApiError && error.status === 429) setMessage("操作过于频繁，请稍后再试。");
       else setMessage(explainError(error, "登录失败"));
-    } finally { setAuthPending(false); }
+    } finally { authBusyRef.current = false; setAuthPending(false); }
   }
   async function resetPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (authPending) return;
+    if (authBusyRef.current || codeBusyRef.current) return;
     const email = authEmail.trim();
     const code = authCode.trim();
     if (!EMAIL_PATTERN.test(email)) { setMessage("请输入有效的邮箱地址。"); return; }
     if (!/^\d{6}$/.test(code)) { setMessage("请输入 6 位验证码。"); return; }
     if (authPassword.length < 12) { setMessage("密码至少 12 位。"); return; }
     if (authPassword !== authConfirm) { setMessage("两次输入的密码不一致。"); return; }
+    authBusyRef.current = true;
     setAuthPending(true);
     setMessage("");
     try {
@@ -1292,14 +1329,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setAuthCode("");
       setAuthPassword("");
       setAuthConfirm("");
+      setCodeFeedback(null);
       setAuthMode("login");
     } catch (error) {
       if (error instanceof ResceneApiError && error.status === 401) setMessage("验证码无效或已过期，请重新获取。");
       else if (error instanceof ResceneApiError && error.status === 429) setMessage("操作过于频繁，请稍后再试。");
       else setMessage(explainError(error, "重置密码失败"));
-    } finally { setAuthPending(false); }
+    } finally { authBusyRef.current = false; setAuthPending(false); }
   }
-  async function signOut() { let failed = false; try { await client.logout(); } catch { failed = true; } finally { clearStoredSelections(); client.setToken(null); tokenStore.remove(TOKEN_KEY); tokenStore.remove(PROJECT_KEY); tokenStore.remove(JOB_KEY); setToken(""); setMe(null); setSessionAppearance(null); setSelected(""); setPage(""); setRootPage("projects"); setSettingsCategory("account"); setAuthIdentifier(""); setAuthEmail(""); setAuthPassword(""); setAuthConfirm(""); setMessage(failed ? "已在本设备退出，但无法确认其他设备的会话已撤销；请重新登录后重试。" : ""); } }
+  async function signOut() { let failed = false; try { await client.logout(); } catch { failed = true; } finally { clearStoredSelections(); client.setToken(null); tokenStore.remove(TOKEN_KEY); tokenStore.remove(PROJECT_KEY); tokenStore.remove(JOB_KEY); setToken(""); setMe(null); setSessionAppearance(null); setSelected(""); setPage(""); setRootPage("projects"); setSettingsCategory("account"); setAuthIdentifier(""); setAuthEmail(""); authEmailRef.current = ""; setAuthPassword(""); setAuthConfirm(""); setCodeFeedback(null); setMessage(failed ? "已在本设备退出，但无法确认其他设备的会话已撤销；请重新登录后重试。" : ""); } }
   function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -1509,73 +1547,89 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   if (!sessionReady) return platform === "web" ? <StartupSplash /> : null;
 
   if (!token) {
-    const feedback = message ? <p className="error" role="alert">{message}</p> : null;
-    const codeHint = codeSent ? <p className="auth-hint" role="status">验证码已发送，请检查邮箱</p> : null;
+    const codePurpose = authMode === "reset" ? "reset" : "login";
+    const visibleCodeFeedback = codeFeedback && codeFeedback.email === authEmail.trim() && codeFeedback.purpose === codePurpose ? codeFeedback : null;
+    const codeHint = visibleCodeFeedback && visibleCodeFeedback.tone === "accepted"
+      ? <p className="auth-hint" role="status">验证码请求已受理，请留意邮箱。</p>
+      : null;
+    const sendFailure = visibleCodeFeedback && visibleCodeFeedback.tone === "failed" ? visibleCodeFeedback.message : "";
+    const feedbackText = sendFailure || message;
+    const feedback = feedbackText ? <p className="error auth-feedback" role="alert">{feedbackText}</p> : null;
     const sendLabel = codePending ? "发送中…" : codeCooldown > 0 ? `${codeCooldown} 秒后重发` : "发送验证码";
+    const authBusy = authPending || codePending;
+    const authSubmit = authMode === "login" ? login : authMode === "code" ? loginWithCode : authMode === "reset" ? resetPassword : register;
+    const submitLabel = authMode === "reset" ? "重置并登录" : authMode === "register" ? "创建账号" : "登录";
+    const passwordLabel = authMode === "reset" ? "新密码" : "密码";
+    const confirmLabel = authMode === "reset" ? "确认新密码" : "确认密码";
     // The send button stays outside the label so the input's accessible name is just 验证码.
     const codeField = (
-      <div className="code-field">
+      <div className="auth-field code-field">
         <label htmlFor="auth-code">验证码</label>
         <div className="code-row">
           <input id="auth-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required placeholder="6 位数字" value={authCode} onChange={(event) => setAuthCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
           <button type="button" className="code-send" disabled={codePending || codeCooldown > 0 || authPending} onClick={() => { void sendAuthCode(); }}>{sendLabel}</button>
         </div>
+        {codeHint}
       </div>
     );
-    const emailField = <label>邮箱<input name="email" type="email" required autoComplete="email" value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} /></label>;
-    const passwordToggle = <label className="password-toggle"><input type="checkbox" checked={showPassword} onChange={(event) => setShowPassword(event.target.checked)} />显示密码</label>;
+    const emailField = (
+      <div className="auth-field">
+        <label htmlFor="auth-email">邮箱</label>
+        <input id="auth-email" name="email" type="email" required autoComplete="email" value={authEmail} onChange={(event) => changeAuthEmail(event.target.value)} />
+      </div>
+    );
+    const passwordField = (label: string, autoComplete: "current-password" | "new-password", requireLength: boolean) => (
+      <div className="auth-field">
+        <label htmlFor="auth-password">{label}</label>
+        <div className="password-input">
+          <input id="auth-password" name="password" type={showPassword ? "text" : "password"} required minLength={requireLength ? 12 : undefined} autoComplete={autoComplete} aria-describedby={requireLength ? "auth-password-hint" : undefined} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} />
+          <button type="button" className="password-toggle-btn" aria-controls="auth-password" onClick={() => setShowPassword((value) => !value)}>{showPassword ? "隐藏密码" : "显示密码"}</button>
+        </div>
+        {requireLength && <p id="auth-password-hint" className="field-hint">至少 12 位。</p>}
+      </div>
+    );
+    const confirmField = (label: string) => (
+      <div className="auth-field">
+        <label htmlFor="auth-confirm">{label}</label>
+        <input id="auth-confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} />
+      </div>
+    );
     return (
       <main className="login-shell">
         <section className="login-card">
-          <div className="login-head">
-            <div className="brand login-brand"><span className="mark"><BrandMark size={28} /></span><strong>ReScene</strong></div>
+          <div className="brand login-brand"><span className="mark"><BrandMark size={28} /></span><strong>ReScene</strong></div>
+          <h1 ref={authHeadingRef} tabIndex={-1}>{AUTH_TITLES[authMode]}</h1>
+          <p className="auth-description">{AUTH_DESCRIPTIONS[authMode]}</p>
+          <form onSubmit={authSubmit}>
+            <div className="auth-fields">
+              {authMode === "login" ? (
+                <div className="auth-field">
+                  <label htmlFor="auth-identifier">邮箱或用户名</label>
+                  <input id="auth-identifier" name="identifier" type="text" required autoComplete="username" autoCapitalize="off" autoCorrect="off" value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} />
+                </div>
+              ) : emailField}
+              {authMode === "code" || authMode === "reset" ? codeField : null}
+              {authMode !== "code" ? passwordField(passwordLabel, authMode === "login" ? "current-password" : "new-password", authMode !== "login") : null}
+              {authMode === "reset" || authMode === "register" ? confirmField(confirmLabel) : null}
+            </div>
+            {feedback}
+            <button type="submit" disabled={authBusy}>{authPending ? "请稍候…" : submitLabel}</button>
+          </form>
+          {authMode === "login" ? (
+            <div className="auth-secondary">
+              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("code")}>使用邮箱验证码登录</button>
+              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("reset")}>忘记密码</button>
+            </div>
+          ) : null}
+          <div className="auth-switch">
+            {authMode === "login" ? (
+              <><span>还没有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("register")}>注册账号</button></>
+            ) : authMode === "register" ? (
+              <><span>已有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>返回登录</button></>
+            ) : (
+              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>{authMode === "code" ? "使用密码登录" : "返回登录"}</button>
+            )}
           </div>
-          <h1>{AUTH_TITLES[authMode]}</h1>
-          {authMode === "login" ? <>
-              <form onSubmit={login}>
-                <label>邮箱或用户名<input name="identifier" type="text" required autoComplete="username" autoCapitalize="off" autoCorrect="off" value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} /></label>
-                <label>密码<input name="password" type={showPassword ? "text" : "password"} required autoComplete="current-password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} /></label>
-                {passwordToggle}
-                <button type="submit" disabled={authPending}>{authPending ? "请稍候…" : "登录"}</button>
-              </form>
-              {feedback}
-              <div className="auth-links">
-                <button type="button" className="text-action" onClick={() => switchAuthMode("code")}>使用邮箱验证码登录</button>
-                <button type="button" className="text-action" onClick={() => switchAuthMode("reset")}>忘记密码</button>
-              </div>
-              <button type="button" className="text-action auth-switch" onClick={() => switchAuthMode("register")}>注册账号</button>
-            </> : authMode === "code" ? <>
-              <form onSubmit={loginWithCode}>
-                {emailField}
-                {codeField}
-                <button type="submit" disabled={authPending || codePending}>{authPending ? "请稍候…" : "登录"}</button>
-              </form>
-              {codeHint}
-              {feedback}
-              <button type="button" className="text-action auth-switch" onClick={() => switchAuthMode("login")}>使用密码登录</button>
-            </> : authMode === "reset" ? <>
-              <form onSubmit={resetPassword}>
-                {emailField}
-                {codeField}
-                <label>新密码<input name="password" type={showPassword ? "text" : "password"} required minLength={12} autoComplete="new-password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} /></label>
-                <label>确认新密码<input name="confirm" type="password" required minLength={12} autoComplete="new-password" value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} /></label>
-                {passwordToggle}
-                <button type="submit" disabled={authPending}>{authPending ? "请稍候…" : "重置并登录"}</button>
-              </form>
-              {codeHint}
-              {feedback}
-              <button type="button" className="text-action auth-switch" onClick={() => switchAuthMode("login")}>返回登录</button>
-            </> : <>
-              <form onSubmit={register}>
-                {emailField}
-                <label>密码<input name="password" type={showPassword ? "text" : "password"} required minLength={12} autoComplete="new-password" value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} /></label>
-                <label>确认密码<input name="confirm" type="password" required minLength={12} autoComplete="new-password" value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} /></label>
-                {passwordToggle}
-                <button type="submit" disabled={authPending}>{authPending ? "请稍候…" : "注册"}</button>
-              </form>
-              {feedback}
-              <button type="button" className="text-action auth-switch" onClick={() => switchAuthMode("login")}>返回登录</button>
-            </>}
         </section>
         <div className="login-visual" aria-hidden="true">
           {loginArt && <img className="login-visual-image" src="/login-visual.jpg" alt="" width={1600} height={1000} loading="lazy" decoding="async" />}

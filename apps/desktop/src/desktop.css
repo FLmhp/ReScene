@@ -34,7 +34,8 @@
 }
 
 .desktop-viewer button {
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 12px;
   color: #F1F5F9;
   background: rgba(255, 255, 255, 0.08);

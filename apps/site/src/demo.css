@@ -82,10 +82,6 @@
   max-width: min(100% - 32px, 32rem);
 }
 
-.demo-stage .viewer-keyhint {
-  font-size: 12px;
-}
-
 .demo-credit {
   display: flex;
   flex-direction: column;
@@ -167,16 +163,18 @@
     aspect-ratio: 4 / 5;
   }
 
+  .demo-stage .viewer-bottom {
+    inset: auto 12px 12px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .demo-stage .viewer-keyhint {
-    inset: auto 12px 66px 12px;
-    max-width: none;
-    font-size: 12px;
     text-align: center;
   }
 
   .demo-stage .viewer-controls {
-    inset: auto 12px 12px 12px;
-    justify-content: stretch;
+    margin-inline-start: 0;
   }
 
   .demo-stage .viewer-controls button {
