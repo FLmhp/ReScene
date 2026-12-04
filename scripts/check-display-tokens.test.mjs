@@ -191,3 +191,21 @@ test("standalone viewer and share still honor their independent appearance param
   assert.equal(share.root.dataset.primary, "#AA405C");
   assert.equal(share.root.dataset.colorway, "custom");
 });
+
+test("site and viewer controls keep a 44px touch target", () => {
+  const css = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  // Every block that sizes the control must reach 44px, so a base rule cannot hide behind a coarse-pointer override.
+  const sizes = (source, selector) => [...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(match => match[1].split(",").some(part => part.trim().split("\n").pop().trim() === selector))
+    .flatMap(match => [...match[2].matchAll(/(?:^|[;\s])(width|height|min-width|min-height)\s*:\s*(\d+)px/g)].map(size => [size[1], Number(size[2])]));
+  const controls = [
+    ["apps/site/src/tokens.css", ".theme-switch"],
+    ["apps/site/src/index.css", ".hero-toolbar button"],
+    ["apps/site/src/index.css", ".nav__link"],
+  ];
+  for (const [file, selector] of controls) {
+    const found = sizes(css(file), selector);
+    assert.ok(found.length > 0, `${file} ${selector} declares no size`);
+    for (const [property, value] of found) assert.ok(value >= 44, `${file} ${selector} ${property}: ${value}px`);
+  }
+});
