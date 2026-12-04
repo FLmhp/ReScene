@@ -22,11 +22,17 @@
 .viewer canvas { display: block; }
 .viewer[tabindex]:focus-visible { outline: 2px solid #F1F5F9; outline-offset: -4px; }
 
-.viewer-keyhint {
+.viewer-bottom {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
-  max-width: calc(100% - 32px);
+  inset: auto 16px 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-sm, 8px);
+  pointer-events: none;
+}
+
+.viewer-keyhint {
   margin: 0;
   padding: 4px 8px;
   color: #F1F5F9;
@@ -35,7 +41,6 @@
   border-radius: var(--radius-sm, 6px);
   font-size: 12px;
   line-height: 1.4;
-  pointer-events: none;
 }
 
 .viewer-poster {
@@ -64,20 +69,16 @@
 }
 
 .viewer-controls {
-  position: absolute;
-  bottom: 16px;
-  right: 16px;
-  left: auto;
+  margin-inline-start: auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--space-sm, 8px);
-  max-width: calc(100% - 32px);
-  pointer-events: none;
+  max-width: 100%;
 }
 .viewer-controls button {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 6px 10px;
   color: #F1F5F9;
   background: rgba(255, 255, 255, 0.08);
@@ -95,10 +96,6 @@
 .viewer-controls button:active { transform: scale(0.98); }
 .viewer-controls button:focus-visible,
 .viewer-message button:focus-visible { outline: 2px solid #F1F5F9; outline-offset: 2px; }
-
-@media (pointer: coarse) {
-  .viewer-controls button { min-width: 44px; min-height: 44px; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .viewer-controls button { transition: none; }

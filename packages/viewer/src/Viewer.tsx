@@ -406,21 +406,27 @@ export const Viewer = forwardRef<ViewerHandle, ViewerProps>(function Viewer({
         aria-describedby={keyboardControls ? hintId : undefined}
       />
       {status ? <p className="viewer-message" role={failed ? "alert" : "status"}>{status}</p> : null}
-      {keyboardControls ? <p className="viewer-keyhint" id={hintId}>方向键旋转 · + / − 缩放 · Home 还原</p> : null}
-      <div className="viewer-controls">
-        {showControls ? (
-          <>
-            <button type="button" onClick={() => controlsRef.current?.reset()} aria-label="将相机恢复到初始视角">重置视角</button>
-            <button type="button" onClick={toggleFullscreen} aria-pressed={fullscreen || expanded}>
-              {fullscreen || expanded ? "退出全屏" : "全屏"}
-            </button>
-          </>
-        ) : null}
-        {failed ? <button type="button" onClick={() => {
-          onRetry?.();
-          setAttempt((value) => value + 1);
-        }}>重试</button> : null}
-      </div>
+      {keyboardControls || showControls || failed ? (
+        <div className="viewer-bottom">
+          {keyboardControls ? <p className="viewer-keyhint" id={hintId}>方向键旋转 · + / − 缩放 · Home 还原</p> : null}
+          {showControls || failed ? (
+            <div className="viewer-controls">
+              {showControls ? (
+                <>
+                  <button type="button" onClick={() => controlsRef.current?.reset()} aria-label="将相机恢复到初始视角">重置视角</button>
+                  <button type="button" onClick={toggleFullscreen} aria-pressed={fullscreen || expanded}>
+                    {fullscreen || expanded ? "退出全屏" : "全屏"}
+                  </button>
+                </>
+              ) : null}
+              {failed ? <button type="button" onClick={() => {
+                onRetry?.();
+                setAttempt((value) => value + 1);
+              }}>重试</button> : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 });
