@@ -140,10 +140,22 @@
 }
 
 .footer__legal a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--fg);
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
+}
+
+.nav__logo,
+.nav__link {
+  min-height: 44px;
+}
+
+.nav__link {
+  height: 44px;
 }
 
 .footer__legal a:hover {

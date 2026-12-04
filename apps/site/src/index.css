@@ -288,7 +288,7 @@ a.hero-load:hover {
 }
 
 .hero-toolbar button {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--r-sm);
@@ -1156,6 +1156,46 @@ a.hero-load:hover {
 
 .footer__legal-links a:hover {
   color: var(--action);
+}
+
+/* ---------------------------------------------------------------- touch targets
+   The kit sizes the bar's links, the logo and the text links below 44px. Every
+   control a visitor can press keeps the 44px minimum on every viewport. */
+.nav__logo,
+.nav__link,
+.link,
+.footer__mark {
+  min-height: 44px;
+}
+
+.nav__link {
+  height: 44px;
+}
+
+/* The kit gives the footer lists and legal row 44px targets on a phone only. */
+.footer ul:has(> li > a) {
+  gap: 0;
+}
+
+.footer ul:has(> li > a) > li:not(:has(> a)) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+:is(.footer ul, .footer__legal, .footer__nav, .footer__legal-links) a:not(.btn),
+.credits a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.credits > summary {
+  display: block;
+  min-height: 44px;
+  padding-block: 12px;
+  line-height: 20px;
 }
 
 .closing__cta.close--type {
