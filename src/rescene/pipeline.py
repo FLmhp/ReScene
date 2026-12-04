@@ -28,6 +28,7 @@ from rescene.backends import (
     vggt_command,
 )
 from rescene.config import ProfileConfig, profile_config
+from rescene.gpu_gate import gpu_stage
 from rescene.metrics import (
     collect_metrics,
     final_ply_path,
@@ -475,7 +476,11 @@ def _run_reuse_comparison(
     _write_json(run_dir / "environment.json", _environment(root))
     logs = run_dir / "logs"
     stages = StageStore(run_dir / "stages")
-    with _timed(timings, stage), stages.running(stage, stage=stage, reuse_manifest_sha256=bundle_sha256):
+    with (
+        _timed(timings, stage),
+        gpu_stage(stage, log_path=logs / f"{stage}.log"),
+        stages.running(stage, stage=stage, reuse_manifest_sha256=bundle_sha256),
+    ):
         if stage == "training":
             _ensure_downsampled_images(run_dir, config.gsplat_data_factor)
             run_command(
@@ -612,7 +617,11 @@ def run_pipeline(
     )
     if not (resume and stages.complete("geometry", sparse_outputs)):
         geometry_log = logs / "geometry.log"
-        with _timed(timings, "geometry"), stages.running("geometry", stage="geometry", backend=config.geometry_backend):
+        with (
+            _timed(timings, "geometry"),
+            gpu_stage("geometry", log_path=geometry_log),
+            stages.running("geometry", stage="geometry", backend=config.geometry_backend),
+        ):
             sequential = classify_input(input_path) == "video"
             geometry_config = config
             command = (
@@ -827,6 +836,7 @@ def run_pipeline(
             _write_json(run_dir / "degradation.json", degraded)
         with (
             _timed(timings, "training"),
+            gpu_stage("training", log_path=training_log),
             stages.running("training", stage="training", steps=training_config.gsplat_steps),
         ):
             _ensure_downsampled_images(run_dir, training_config.gsplat_data_factor)

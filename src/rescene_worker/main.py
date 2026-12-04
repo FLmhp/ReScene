@@ -20,7 +20,8 @@ from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from threading import Event, Thread
+from queue import Empty, Queue
+from threading import Event, Lock, Thread
 
 import imageio_ffmpeg
 import oss2
@@ -38,6 +39,31 @@ from rescene.preprocess import (
 )
 from rescene_worker.logs import LogShipper
 
+DEFAULT_DRAIN_FILE = "/root/autodl-tmp/rescene/state/drain"
+PROC_ROOT = Path("/proc")
+
+# Set by SIGTERM; attempts observe it through check_lease and unwind normally.
+_shutdown = Event()
+
+
+def _env_int(name: str, default: int, maximum: int | None = None) -> int:
+    value = max(1, int(os.environ.get(name, str(default))))
+    return min(value, maximum) if maximum is not None else value
+
+
+def _read_gpu_budget(stage_slots: int) -> int | None:
+    name = "RESCENE_WORKER_GPU_VRAM_BUDGET_MB"
+    raw = os.environ.get(name, "").strip()
+    if not raw and stage_slots == 1:
+        return None
+    try:
+        budget = int(raw)
+    except ValueError as error:
+        raise ValueError(f"{name} must be a positive integer (required for multiple GPU stage slots)") from error
+    if budget <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+    return budget
+
 
 @dataclass(frozen=True)
 class WorkerConfig:
@@ -46,10 +72,15 @@ class WorkerConfig:
     token: str
     work_root: Path
     poll_seconds: int = 5
+    slots: int = 1
+    gpu_stage_slots: int = 1
+    gpu_vram_budget_mb: int | None = None
 
 
 def load_config() -> WorkerConfig:
     worker_fast_geometry_backend()
+    gpu_stage_slots = _env_int("RESCENE_WORKER_GPU_STAGE_SLOTS", 1)
+    gpu_vram_budget_mb = _read_gpu_budget(gpu_stage_slots)
     token_file = Path(os.environ["RESCENE_WORKER_TOKEN_FILE"])
     return WorkerConfig(
         api_url=os.environ["RESCENE_API_URL"].rstrip("/"),
@@ -57,7 +88,21 @@ def load_config() -> WorkerConfig:
         token=token_file.read_text(encoding="utf-8").strip(),
         work_root=Path(os.environ.get("RESCENE_WORK_ROOT", "/root/autodl-tmp/rescene/jobs")).resolve(),
         poll_seconds=int(os.environ.get("RESCENE_WORKER_POLL_SECONDS", "5")),
+        slots=_env_int("RESCENE_WORKER_SLOTS", 1, maximum=8),
+        gpu_stage_slots=gpu_stage_slots,
+        gpu_vram_budget_mb=gpu_vram_budget_mb,
     )
+
+
+def gate_environment(config: WorkerConfig, gate_dir: Path) -> dict[str, str]:
+    """Environment that lets every engine child share this worker's GPU gate."""
+    environment = {
+        "RESCENE_GPU_GATE_DIR": str(gate_dir),
+        "RESCENE_GPU_GATE_SLOTS": str(config.gpu_stage_slots),
+    }
+    if config.gpu_vram_budget_mb is not None:
+        environment["RESCENE_GPU_VRAM_BUDGET_MB"] = str(config.gpu_vram_budget_mb)
+    return environment
 
 
 class Api:
@@ -98,14 +143,19 @@ class Api:
 
 
 _last_gpu_probe_warning: float | None = None
+_gpu_probe_lock = Lock()
+_engine_pids: set[int] = set()
+_engine_pids_lock = Lock()
 
 
 def warn_gpu_probe(message: str) -> None:
     global _last_gpu_probe_warning
-    now = time.monotonic()
-    if _last_gpu_probe_warning is None or now - _last_gpu_probe_warning >= 60:
-        print(f"worker GPU probe: {message}", file=sys.stderr, flush=True)
+    with _gpu_probe_lock:
+        now = time.monotonic()
+        if _last_gpu_probe_warning is not None and now - _last_gpu_probe_warning < 60:
+            return
         _last_gpu_probe_warning = now
+    print(f"worker GPU probe: {message}", file=sys.stderr, flush=True)
 
 
 def gpu_name() -> str:
@@ -123,7 +173,51 @@ def gpu_name() -> str:
     return result.stdout.strip().splitlines()[0] if result.returncode == 0 and result.stdout.strip() else "unknown"
 
 
+@contextmanager
+def track_engine_process(pid: int) -> Iterator[None]:
+    """Expose an engine process group as ours to the foreign-compute probe."""
+    with _engine_pids_lock:
+        _engine_pids.add(pid)
+    try:
+        yield
+    finally:
+        with _engine_pids_lock:
+            _engine_pids.discard(pid)
+
+
+def own_engine_pids() -> set[int]:
+    with _engine_pids_lock:
+        return set(_engine_pids)
+
+
+def _proc_stat(pid: int) -> tuple[int, int] | None:
+    """Return (parent pid, process group) for a live process, if readable."""
+    try:
+        fields = (PROC_ROOT / str(pid) / "stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+        return int(fields[1]), int(fields[2])
+    except (OSError, IndexError, ValueError):
+        return None
+
+
+def _pid_is_own(pid: int, engine_pids: set[int]) -> bool:
+    """Whether a compute pid is an engine process or one of its descendants."""
+    for _ in range(64):
+        if pid in engine_pids:
+            return True
+        stat = _proc_stat(pid)
+        if stat is None:
+            return False
+        parent, group = stat
+        if group in engine_pids:
+            return True
+        if parent <= 1 or parent == pid:
+            return False
+        pid = parent
+    return False
+
+
 def gpu_has_compute_process() -> bool:
+    """Whether a compute process outside this worker's attempts is using the GPU."""
     try:
         result = subprocess.run(
             ["nvidia-smi", "--query-compute-apps=pid", "--format=csv,noheader,nounits"],
@@ -138,22 +232,81 @@ def gpu_has_compute_process() -> bool:
     if result.returncode != 0:
         warn_gpu_probe("compute process query failed; skipping lease")
         return True
-    return bool(result.stdout.strip())
+    compute_pids: set[int] = set()
+    for line in result.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            compute_pids.add(int(line))
+        except ValueError:
+            # Unknown output cannot be proven to belong to us.
+            return True
+    if not compute_pids:
+        return False
+    engine_pids = own_engine_pids()
+    return any(not _pid_is_own(pid, engine_pids) for pid in compute_pids)
 
 
-@contextmanager
-def gpu_slot() -> Iterator[int | None]:
-    """Use the same GPU lock as SSH benchmark and reconstruction launchers."""
+def try_lock(lock) -> bool:
     import fcntl
 
-    root = Path(os.environ.get("RESCENE_ROOT", str(Path.cwd())))
-    with (root / ".gpu.lock").open("a", encoding="utf-8") as lock:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            yield None
-        else:
-            yield lock.fileno()
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
+def unlock_file(lock) -> None:
+    import fcntl
+
+    fcntl.flock(lock, fcntl.LOCK_UN)
+
+
+class GpuLock:
+    """Hold RESCENE_ROOT/.gpu.lock exclusively while any attempt is active.
+
+    External benchmark and reconstruction launchers take the same exclusive
+    lock, so a shared lock is not enough. Concurrent attempts reuse one open
+    file description and the last attempt releases it.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.path = root / ".gpu.lock"
+        self._mutex = Lock()
+        self._file = None
+        self._holders = 0
+
+    def acquire(self) -> int | None:
+        with self._mutex:
+            if self._file is not None:
+                self._holders += 1
+                return self._file.fileno()
+            lock = self.path.open("a", encoding="utf-8")
+            try:
+                if not try_lock(lock):
+                    lock.close()
+                    return None
+            except BaseException:
+                lock.close()
+                raise
+            self._file = lock
+            self._holders = 1
+            return lock.fileno()
+
+    def release(self) -> None:
+        with self._mutex:
+            if self._holders == 0 or self._file is None:
+                raise RuntimeError("GPU lock released without an active attempt")
+            self._holders -= 1
+            if self._holders:
+                return
+            lock, self._file = self._file, None
+            try:
+                unlock_file(lock)
+            finally:
+                lock.close()
 
 
 class JobCredentials(CredentialsProvider):
@@ -367,7 +520,9 @@ def lease_watch(api: Api, endpoint: str) -> Iterator[tuple[Event, Event]]:
 
 
 def check_lease(events: tuple[Event, Event]) -> None:
-    """Stop before publishing on cancellation or after lease loss."""
+    """Stop before publishing on cancellation, lease loss or worker shutdown."""
+    if _shutdown.is_set():
+        raise SystemExit
     cancelled, lost = events
     if lost.is_set():
         raise LeaseLost("Worker lease lost")
@@ -587,7 +742,14 @@ def download_inputs(
 
 
 def execute_attempt(
-    api: Api, endpoint: str, job: dict, job_dir: Path, events: tuple[Event, Event], lock_fd: int
+    api: Api,
+    endpoint: str,
+    job: dict,
+    job_dir: Path,
+    events: tuple[Event, Event],
+    lock_fd: int,
+    *,
+    gate_env: dict[str, str] | None = None,
 ) -> None:
     """Restore inputs and stages, run the engine, then publish validated artifacts."""
     input_dir = job_dir / "input"
@@ -634,6 +796,7 @@ def execute_attempt(
     )
     log_path = job_dir / "worker.log"
     command = [sys.executable, "-m", "rescene", "run-job", "--job-spec", str(spec), "--output", str(output_dir)]
+    environment = {**os.environ, **gate_env} if gate_env else None
     with log_path.open("a", encoding="utf-8") as log:
         process = subprocess.Popen(
             command,
@@ -641,21 +804,23 @@ def execute_attempt(
             stderr=subprocess.STDOUT,
             start_new_session=True,
             pass_fds=(lock_fd,),
+            env=environment,
         )
-        shipper = LogShipper(
-            api,
-            endpoint,
-            job["attempt"],
-            lambda: [log_path, *sorted((output_dir / "logs").glob("*.log"))],
-        )
-        shipper.start()
-        try:
-            monitor_job(api, endpoint, job, process, output_dir, bucket, events)
-        except BaseException:
-            terminate_job_group(process)
-            raise
-        finally:
-            shipper.stop()
+        with track_engine_process(process.pid):
+            shipper = LogShipper(
+                api,
+                endpoint,
+                job["attempt"],
+                lambda: [log_path, *sorted((output_dir / "logs").glob("*.log"))],
+            )
+            shipper.start()
+            try:
+                monitor_job(api, endpoint, job, process, output_dir, bucket, events)
+            except BaseException:
+                terminate_job_group(process)
+                raise
+            finally:
+                shipper.stop()
     for stage_log in (log_path, *(output_dir / "logs").glob("*.log")):
         with suppress(oss2.exceptions.OssError, OSError):
             if stage_log.stat().st_size:
@@ -680,7 +845,7 @@ def execute_attempt(
     api.post(f"{endpoint}/complete", {"artifacts": published, "quality_score": metrics.get("psnr")})
 
 
-def execute(config: WorkerConfig, job: dict, lock_fd: int) -> None:
+def execute(config: WorkerConfig, job: dict, lock_fd: int, *, gate_env: dict[str, str] | None = None) -> None:
     """Execute one fenced attempt and remove only that attempt's work files."""
     job_id = str(job["job_id"])
     attempt = int(job["attempt"])
@@ -693,7 +858,7 @@ def execute(config: WorkerConfig, job: dict, lock_fd: int) -> None:
     try:
         with lease_watch(api, endpoint) as events:
             try:
-                execute_attempt(api, endpoint, job, job_dir, events, lock_fd)
+                execute_attempt(api, endpoint, job, job_dir, events, lock_fd, gate_env=gate_env)
             except LeaseLost:
                 raise
             except Exception as error:
@@ -729,13 +894,55 @@ def execute(config: WorkerConfig, job: dict, lock_fd: int) -> None:
         safe_cleanup(job_dir, config.work_root)
 
 
+def execute_slot(
+    config: WorkerConfig,
+    job: dict,
+    lock_fd: int,
+    gate_env: dict[str, str],
+    gpu_lock: GpuLock,
+    finished: Queue[int],
+    token: int,
+) -> None:
+    """Run one attempt on its own thread without letting a failure stop the worker."""
+    job_id = str(job.get("job_id"))
+    attempt = job.get("attempt")
+    try:
+        execute(config, job, lock_fd, gate_env=gate_env)
+    except SystemExit:
+        pass
+    except BaseException as error:  # noqa: BLE001 - a slot failure must not stop the worker
+        print(f"worker error: {type(error).__name__} (job {job_id} attempt {attempt})", file=sys.stderr, flush=True)
+        traceback.print_exc()
+    finally:
+        gpu_lock.release()
+        finished.put(token)
+
+
 def run_forever() -> None:
     config = load_config()
     config.work_root.mkdir(parents=True, exist_ok=True)
-    drain_file = Path(os.environ.get("RESCENE_DRAIN_FILE", "/root/autodl-tmp/rescene/state/drain"))
+    drain_file = Path(os.environ.get("RESCENE_DRAIN_FILE", DEFAULT_DRAIN_FILE))
+    gate_dir = (drain_file.parent / "gpu-gate").resolve()
+    gate_dir.mkdir(parents=True, exist_ok=True)
+    gate_env = gate_environment(config, gate_dir)
     api = Api(config)
+    gpu_lock = GpuLock(Path(os.environ.get("RESCENE_ROOT", str(Path.cwd()))))
+    finished: Queue[int] = Queue()
+    attempts: dict[int, Thread] = {}
+    completed: set[int] = set()
+    token = 0
     idle_note = ""
-    while True:
+    while not _shutdown.is_set():
+        while True:
+            try:
+                completed.add(finished.get_nowait())
+            except Empty:
+                break
+        for attempt_token, thread in list(attempts.items()):
+            if attempt_token in completed or not thread.is_alive():
+                thread.join()
+                completed.discard(attempt_token)
+                del attempts[attempt_token]
         try:
             if drain_file.exists():
                 if idle_note != "drain":
@@ -743,33 +950,53 @@ def run_forever() -> None:
                     idle_note = "drain"
                 time.sleep(config.poll_seconds)
                 continue
-            with gpu_slot() as lock_fd:
-                if lock_fd is None:
-                    if idle_note != "lock":
-                        print("worker idle: GPU lock is held by another process", file=sys.stderr, flush=True)
-                        idle_note = "lock"
-                    time.sleep(config.poll_seconds)
-                    continue
+            if len(attempts) >= config.slots:
+                idle_note = ""
+                with suppress(Empty):
+                    completed.add(finished.get(timeout=config.poll_seconds))
+                continue
+            lock_fd = gpu_lock.acquire()
+            if lock_fd is None:
+                if idle_note != "lock":
+                    print("worker idle: GPU lock is held by another process", file=sys.stderr, flush=True)
+                    idle_note = "lock"
+                time.sleep(config.poll_seconds)
+                continue
+            leased = False
+            try:
                 if gpu_has_compute_process():
                     if idle_note != "compute":
                         print("worker idle: GPU compute process detected", file=sys.stderr, flush=True)
                         idle_note = "compute"
-                    time.sleep(config.poll_seconds)
-                    continue
-                idle_note = ""
-                job = api.post("/v1/worker/lease").get("job")
-                if job:
-                    execute(config, job, lock_fd)
-                    continue
-            time.sleep(config.poll_seconds)
+                else:
+                    idle_note = ""
+                    job = api.post("/v1/worker/lease").get("job")
+                    if job:
+                        thread = Thread(
+                            target=execute_slot,
+                            args=(config, job, lock_fd, gate_env, gpu_lock, finished, token),
+                            name=f"attempt-{job.get('job_id')}",
+                            daemon=True,
+                        )
+                        thread.start()
+                        leased = True
+                        attempts[token] = thread
+                        token += 1
+            finally:
+                if not leased:
+                    gpu_lock.release()
+            if not leased:
+                time.sleep(config.poll_seconds)
         except Exception as error:  # noqa: BLE001 - the only worker must never die
             traceback.print_exc()
             print(f"worker error: {type(error).__name__}", file=sys.stderr, flush=True)
             time.sleep(max(10, config.poll_seconds))
+    for thread in attempts.values():
+        thread.join()
 
 
 def run() -> None:
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGTERM, lambda *_: _shutdown.set())
     run_forever()
 
 

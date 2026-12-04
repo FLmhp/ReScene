@@ -1,12 +1,14 @@
 import errno
 import hashlib
 import json
+import os
 import shutil
 import tarfile
+import time
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock, Thread
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
 
@@ -28,6 +30,7 @@ from rescene_worker.main import (
     download_inputs,
     execute,
     execute_attempt,
+    gate_environment,
     is_resumed_stage,
     load_config,
     monitor_job,
@@ -127,30 +130,32 @@ def test_gpu_compute_probe_results(monkeypatch, returncode, stdout, busy):
 
 def test_gpu_timeout_releases_slot_and_next_idle_poll_leases(tmp_path, monkeypatch):
     import subprocess
-    from contextlib import contextmanager
 
     import rescene_worker.main as worker
 
-    config = SimpleNamespace(work_root=tmp_path, poll_seconds=1)
+    config = SimpleNamespace(work_root=tmp_path, poll_seconds=1, slots=1, gpu_stage_slots=1, gpu_vram_budget_mb=None)
     api = Mock()
     api.post.return_value = {"job": None}
     monkeypatch.setattr(worker, "load_config", lambda: config)
     monkeypatch.setattr(worker, "Api", lambda _config: api)
     monkeypatch.setenv("RESCENE_DRAIN_FILE", str(tmp_path / "drain"))
+    (tmp_path / "root").mkdir()
+    monkeypatch.setenv("RESCENE_ROOT", str(tmp_path / "root"))
     state = {"held": False, "released": 0}
 
-    @contextmanager
-    def slot():
+    def take(_lock):
         assert not state["held"]
         state["held"] = True
-        try:
-            yield 7
-        finally:
-            state["held"] = False
-            state["released"] += 1
+        return True
+
+    def drop(_lock):
+        assert state["held"]
+        state["held"] = False
+        state["released"] += 1
 
     run = Mock(side_effect=[subprocess.TimeoutExpired("nvidia-smi", 10), SimpleNamespace(returncode=0, stdout="")])
-    monkeypatch.setattr(worker, "gpu_slot", slot)
+    monkeypatch.setattr(worker, "try_lock", take)
+    monkeypatch.setattr(worker, "unlock_file", drop)
     monkeypatch.setattr(worker.subprocess, "run", run)
 
     def sleep(_seconds):
@@ -165,6 +170,386 @@ def test_gpu_timeout_releases_slot_and_next_idle_poll_leases(tmp_path, monkeypat
         worker.run_forever()
     assert state["released"] == 2
     api.post.assert_called_once_with("/v1/worker/lease")
+
+
+@pytest.fixture
+def shutdown_event(monkeypatch):
+    import rescene_worker.main as worker
+
+    event = Event()
+    monkeypatch.setattr(worker, "_shutdown", event)
+    return event
+
+
+def _worker_config(tmp_path, slots, poll_seconds=0.01):
+    return SimpleNamespace(
+        work_root=tmp_path,
+        poll_seconds=poll_seconds,
+        slots=slots,
+        gpu_stage_slots=1,
+        gpu_vram_budget_mb=None,
+    )
+
+
+def _start_worker(monkeypatch, tmp_path, jobs, run_attempt, slots=1, probe=None, gpu_lock=None):
+    import rescene_worker.main as worker
+
+    config = _worker_config(tmp_path, slots)
+    remaining = list(jobs)
+    api = Mock()
+    api.post.side_effect = lambda _path, _payload=None: {"job": remaining.pop(0) if remaining else None}
+    monkeypatch.setattr(worker, "load_config", lambda: config)
+    monkeypatch.setattr(worker, "Api", lambda _config: api)
+    monkeypatch.setattr(worker, "execute", run_attempt)
+    monkeypatch.setattr(worker, "gpu_has_compute_process", probe or (lambda: False))
+    if gpu_lock is None:
+        monkeypatch.setattr(worker, "try_lock", lambda _lock: True)
+        monkeypatch.setattr(worker, "unlock_file", lambda _lock: None)
+    else:
+        monkeypatch.setattr(worker, "GpuLock", lambda _root: gpu_lock)
+    monkeypatch.setenv("RESCENE_DRAIN_FILE", str(tmp_path / "drain"))
+    (tmp_path / "root").mkdir()
+    monkeypatch.setenv("RESCENE_ROOT", str(tmp_path / "root"))
+    thread = Thread(target=worker.run_forever, daemon=True)
+    thread.start()
+    return worker, api, thread
+
+
+def _stop_worker(shutdown, thread):
+    shutdown.set()
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+
+
+def test_worker_single_slot_leases_one_attempt_at_a_time(tmp_path, monkeypatch, shutdown_event):
+    started = Event()
+    allow_first = Event()
+    done = Event()
+    order = []
+
+    def run_attempt(_config, job, _lock_fd, *, gate_env=None):
+        order.append(("start", job["job_id"]))
+        if job["job_id"] == "j0":
+            started.set()
+            assert allow_first.wait(5)
+        order.append(("end", job["job_id"]))
+        if job["job_id"] == "j1":
+            done.set()
+
+    _worker, api, thread = _start_worker(monkeypatch, tmp_path, [{"job_id": "j0"}, {"job_id": "j1"}], run_attempt)
+    try:
+        assert started.wait(5)
+        assert order == [("start", "j0")]
+        assert api.post.call_count == 1
+        allow_first.set()
+        assert done.wait(5)
+    finally:
+        _stop_worker(shutdown_event, thread)
+    assert order == [("start", "j0"), ("end", "j0"), ("start", "j1"), ("end", "j1")]
+
+
+def test_worker_slots_run_two_attempts_without_leasing_a_third(tmp_path, monkeypatch, shutdown_event):
+    both_started = Event()
+    release = Event()
+    gate_environments = []
+    started = []
+
+    def run_attempt(_config, job, _lock_fd, *, gate_env=None):
+        gate_environments.append(gate_env)
+        started.append(job["job_id"])
+        if len(started) == 2:
+            both_started.set()
+        assert release.wait(5)
+
+    jobs = [{"job_id": "j0"}, {"job_id": "j1"}, {"job_id": "j2"}]
+    _worker, api, thread = _start_worker(monkeypatch, tmp_path, jobs, run_attempt, slots=2)
+    try:
+        assert both_started.wait(5)
+        assert sorted(started) == ["j0", "j1"]
+        assert api.post.call_count == 2
+        assert gate_environments[0] == {
+            "RESCENE_GPU_GATE_DIR": str((tmp_path / "gpu-gate").resolve()),
+            "RESCENE_GPU_GATE_SLOTS": "1",
+        }
+        assert (tmp_path / "gpu-gate").is_dir()
+    finally:
+        shutdown_event.set()
+        release.set()
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+    assert sorted(started) == ["j0", "j1"]
+    assert api.post.call_count == 2
+
+
+def test_worker_slot_exception_does_not_stop_the_loop(tmp_path, monkeypatch, shutdown_event, capsys):
+    started = []
+    second_started = Event()
+    release_second = Event()
+    second_done = Event()
+
+    def run_attempt(_config, job, _lock_fd, *, gate_env=None):
+        started.append(job["job_id"])
+        if job["job_id"] == "j0":
+            raise RuntimeError("slot exploded")
+        second_started.set()
+        assert release_second.wait(5)
+        second_done.set()
+
+    jobs = [{"job_id": "j0"}, {"job_id": "j1"}]
+    _worker, _api, thread = _start_worker(monkeypatch, tmp_path, jobs, run_attempt, slots=2)
+    try:
+        assert second_started.wait(5)
+        assert not second_done.is_set()
+        release_second.set()
+        assert second_done.wait(5)
+    finally:
+        release_second.set()
+        _stop_worker(shutdown_event, thread)
+    assert sorted(started) == ["j0", "j1"]
+    assert "worker error: RuntimeError (job j0 attempt None)" in capsys.readouterr().err
+
+
+def test_worker_drain_finishes_active_attempt_and_stops_leasing(tmp_path, monkeypatch, shutdown_event):
+    started = Event()
+    release = Event()
+    finished = Event()
+    real_sleep = time.sleep
+    drain_sleep = Event()
+
+    def run_attempt(_config, job, _lock_fd, *, gate_env=None):
+        started.set()
+        assert release.wait(5)
+        finished.set()
+
+    def sleep(_seconds):
+        drain_sleep.set()
+        real_sleep(0.005)
+
+    jobs = [{"job_id": "j0"}, {"job_id": "j1"}]
+    monkeypatch.setattr("rescene_worker.main.time.sleep", sleep)
+    _worker, api, thread = _start_worker(monkeypatch, tmp_path, jobs, run_attempt, slots=1)
+    try:
+        assert started.wait(5)
+        (tmp_path / "drain").touch()
+        release.set()
+        assert finished.wait(5)
+        assert drain_sleep.wait(5)
+        assert api.post.call_count == 1
+    finally:
+        _stop_worker(shutdown_event, thread)
+
+
+def test_worker_foreign_compute_process_blocks_lease_until_clear(tmp_path, monkeypatch, shutdown_event):
+    busy = [True]
+    probes = []
+    blocked = Event()
+    executed = Event()
+    real_sleep = time.sleep
+
+    def probe():
+        probes.append(busy[0])
+        return busy[0]
+
+    def run_attempt(_config, _job, _lock_fd, *, gate_env=None):
+        executed.set()
+
+    def sleep(_seconds):
+        blocked.set()
+        real_sleep(0.005)
+
+    _worker, api, thread = _start_worker(monkeypatch, tmp_path, [{"job_id": "j0"}], run_attempt, probe=probe)
+    monkeypatch.setattr("rescene_worker.main.time.sleep", sleep)
+    try:
+        assert blocked.wait(5)
+        assert api.post.call_count == 0
+        busy[0] = False
+        assert executed.wait(5)
+    finally:
+        _stop_worker(shutdown_event, thread)
+    assert probes[0] is True
+    assert api.post.call_count >= 1
+
+
+def test_worker_lock_is_released_only_after_the_last_attempt(tmp_path, monkeypatch, shutdown_event):
+    import rescene_worker.main as worker
+
+    events = []
+    event_lock = Lock()
+    first_started, second_started = Event(), Event()
+    first_release, second_release = Event(), Event()
+    first_ended, second_ended = Event(), Event()
+
+    def record(event):
+        with event_lock:
+            events.append(event)
+
+    monkeypatch.setattr(worker, "try_lock", lambda _lock: True)
+    monkeypatch.setattr(worker, "unlock_file", lambda _lock: record("unlock"))
+    gpu_lock = worker.GpuLock(tmp_path)
+    acquire, release = gpu_lock.acquire, gpu_lock.release
+
+    def tracked_acquire():
+        result = acquire()
+        record("acquire")
+        return result
+
+    def tracked_release():
+        record("release")
+        release()
+
+    gpu_lock.acquire = tracked_acquire
+    gpu_lock.release = tracked_release
+
+    def run_attempt(_config, job, _lock_fd, *, gate_env=None):
+        if job["job_id"] == "j0":
+            first_started.set()
+            assert first_release.wait(5)
+            first_ended.set()
+            record("end:j0")
+        else:
+            second_started.set()
+            assert second_release.wait(5)
+            second_ended.set()
+            record("end:j1")
+
+    _worker, _api, thread = _start_worker(
+        monkeypatch,
+        tmp_path,
+        [{"job_id": "j0"}, {"job_id": "j1"}],
+        run_attempt,
+        slots=2,
+        gpu_lock=gpu_lock,
+    )
+    try:
+        assert first_started.wait(5) and second_started.wait(5)
+        first_release.set()
+        assert first_ended.wait(5)
+        with event_lock:
+            assert "unlock" not in events
+        shutdown_event.set()
+        second_release.set()
+        thread.join(timeout=5)
+        assert not thread.is_alive()
+    finally:
+        second_release.set()
+        _stop_worker(shutdown_event, thread)
+    with event_lock:
+        assert second_ended.is_set()
+        assert events.index("unlock") > events.index("end:j1")
+    assert gpu_lock._holders == 0
+    assert gpu_lock._file is None
+
+
+def test_gpu_probe_ignores_own_engine_processes_and_their_descendants(tmp_path, monkeypatch):
+    import rescene_worker.main as worker
+
+    proc = tmp_path / "proc"
+    stats = {
+        100: (1, 100, "engine"),
+        101: (100, 101, "engine-child"),
+        102: (101, 100, "engine-grandchild"),
+        200: (1, 200, "foreign"),
+    }
+    for pid, (parent, group, name) in stats.items():
+        directory = proc / str(pid)
+        directory.mkdir(parents=True)
+        (directory / "stat").write_text(f"{pid} ({name}) S {parent} {group} 1 1 1 0", encoding="utf-8")
+    monkeypatch.setattr(worker, "PROC_ROOT", proc)
+    run = Mock(return_value=SimpleNamespace(returncode=0, stdout="100\n101\n102\n"))
+    monkeypatch.setattr(worker.subprocess, "run", run)
+
+    with worker.track_engine_process(100):
+        assert not worker.gpu_has_compute_process()
+
+    run.return_value = SimpleNamespace(returncode=0, stdout="200\n")
+    with worker.track_engine_process(100):
+        assert worker.gpu_has_compute_process()
+
+    run.return_value = SimpleNamespace(returncode=0, stdout="999\n")
+    with worker.track_engine_process(100):
+        assert worker.gpu_has_compute_process()
+
+
+def test_gpu_lock_refcounts_concurrent_attempts(tmp_path, monkeypatch):
+    import rescene_worker.main as worker
+
+    unlocked = []
+    monkeypatch.setattr(worker, "try_lock", lambda _lock: True)
+    monkeypatch.setattr(worker, "unlock_file", lambda lock: unlocked.append(lock))
+    gpu_lock = worker.GpuLock(tmp_path)
+
+    assert gpu_lock.acquire() == gpu_lock.acquire()
+    gpu_lock.release()
+    assert not unlocked
+    gpu_lock.release()
+    assert len(unlocked) == 1
+
+
+def test_gpu_lock_uses_the_external_exclusive_lock(monkeypatch):
+    import sys
+
+    import rescene_worker.main as worker
+
+    calls = []
+
+    def flock(_handle, operation):
+        calls.append(operation)
+
+    fake = SimpleNamespace(LOCK_EX=1, LOCK_NB=2, LOCK_UN=4, flock=flock)
+    monkeypatch.setitem(sys.modules, "fcntl", fake)
+
+    handle = Mock()
+    assert worker.try_lock(handle)
+    worker.unlock_file(handle)
+    assert calls == [3, 4]
+
+
+def test_gpu_lock_respects_an_external_holder(tmp_path, monkeypatch):
+    import rescene_worker.main as worker
+
+    monkeypatch.setattr(worker, "try_lock", lambda _lock: False)
+    assert worker.GpuLock(tmp_path).acquire() is None
+
+
+def test_worker_config_reads_parallel_limits(tmp_path, monkeypatch):
+    _worker_env(monkeypatch, tmp_path, "vggt")
+    monkeypatch.delenv("RESCENE_WORKER_SLOTS", raising=False)
+    monkeypatch.delenv("RESCENE_WORKER_GPU_STAGE_SLOTS", raising=False)
+    monkeypatch.delenv("RESCENE_WORKER_GPU_VRAM_BUDGET_MB", raising=False)
+
+    config = load_config()
+    assert (config.slots, config.gpu_stage_slots, config.gpu_vram_budget_mb) == (1, 1, None)
+
+    monkeypatch.setenv("RESCENE_WORKER_SLOTS", "99")
+    monkeypatch.setenv("RESCENE_WORKER_GPU_STAGE_SLOTS", "3")
+    monkeypatch.setenv("RESCENE_WORKER_GPU_VRAM_BUDGET_MB", "20480")
+
+    config = load_config()
+    assert config.slots == 8
+    assert config.gpu_stage_slots == 3
+    assert config.gpu_vram_budget_mb == 20480
+    assert gate_environment(config, tmp_path / "gpu-gate") == {
+        "RESCENE_GPU_GATE_DIR": str(tmp_path / "gpu-gate"),
+        "RESCENE_GPU_GATE_SLOTS": "3",
+        "RESCENE_GPU_VRAM_BUDGET_MB": "20480",
+    }
+
+
+@pytest.mark.parametrize("budget", [None, "0", "-1", "invalid"])
+def test_worker_never_leases_without_a_valid_parallel_gpu_budget(tmp_path, monkeypatch, budget):
+    _worker_env(monkeypatch, tmp_path, "vggt")
+    monkeypatch.setenv("RESCENE_WORKER_GPU_STAGE_SLOTS", "2")
+    if budget is None:
+        monkeypatch.delenv("RESCENE_WORKER_GPU_VRAM_BUDGET_MB", raising=False)
+    else:
+        monkeypatch.setenv("RESCENE_WORKER_GPU_VRAM_BUDGET_MB", budget)
+    api = Mock()
+    monkeypatch.setattr("rescene_worker.main.Api", lambda *args, **kwargs: api)
+
+    with pytest.raises(ValueError, match="RESCENE_WORKER_GPU_VRAM_BUDGET_MB"):
+        run_forever()
+
+    api.post.assert_not_called()
 
 
 def _worker_env(monkeypatch, tmp_path, rollout):
@@ -461,7 +846,7 @@ def test_execute_attempt_restarts_corrupt_checkpoint_when_lease_allows(tmp_path,
 
     bucket.get_object_to_file.side_effect = download_checkpoint
     open_bucket = Mock(return_value=bucket)
-    start_engine = Mock(return_value=SimpleNamespace(returncode=0))
+    start_engine = Mock(return_value=SimpleNamespace(returncode=0, pid=43210))
     monitor = Mock()
     published = [{"kind": "spz"}]
     inputs = Mock(side_effect=download_input)
@@ -541,7 +926,7 @@ def test_checkpoint_download_error_retries_without_losing_key(tmp_path, monkeypa
     bucket.get_object_to_file.side_effect = download
     monkeypatch.setattr("rescene_worker.main.oss2.Bucket", Mock(return_value=bucket))
     monkeypatch.setattr("rescene_worker.main.download_inputs", Mock(return_value=tmp_path / "input.mp4"))
-    engine = Mock(return_value=SimpleNamespace(returncode=0))
+    engine = Mock(return_value=SimpleNamespace(returncode=0, pid=43210))
     monkeypatch.setattr("rescene_worker.main.subprocess.Popen", engine)
     monkeypatch.setattr("rescene_worker.main.LogShipper", Mock())
     monitor = Mock()
@@ -603,7 +988,9 @@ def test_execute_attempt_does_not_complete_after_upload_lease_loss(tmp_path, mon
     bucket = Mock()
     monkeypatch.setattr("rescene_worker.main.oss2.Bucket", Mock(return_value=bucket))
     monkeypatch.setattr("rescene_worker.main.download_inputs", Mock(return_value=tmp_path / "input.mp4"))
-    monkeypatch.setattr("rescene_worker.main.subprocess.Popen", Mock(return_value=SimpleNamespace(returncode=0)))
+    monkeypatch.setattr(
+        "rescene_worker.main.subprocess.Popen", Mock(return_value=SimpleNamespace(returncode=0, pid=43210))
+    )
     monkeypatch.setattr("rescene_worker.main.LogShipper", Mock())
     monkeypatch.setattr("rescene_worker.main.monitor_job", Mock())
 
@@ -624,6 +1011,34 @@ def test_execute_attempt_does_not_complete_after_upload_lease_loss(tmp_path, mon
     with pytest.raises(LeaseLost):
         execute_attempt(api, "/first", job, tmp_path / "job", events, lock_fd=7)
     api.post.assert_not_called()
+
+
+def test_execute_attempt_passes_gate_environment_to_engine(tmp_path, monkeypatch):
+    events = (Event(), Event())
+    bucket = Mock()
+    monkeypatch.setattr("rescene_worker.main.oss2.Bucket", Mock(return_value=bucket))
+    monkeypatch.setattr("rescene_worker.main.download_inputs", Mock(return_value=tmp_path / "input.mp4"))
+    engine = Mock(return_value=SimpleNamespace(returncode=0, pid=43210))
+    monkeypatch.setattr("rescene_worker.main.subprocess.Popen", engine)
+    monkeypatch.setattr("rescene_worker.main.LogShipper", Mock())
+    monkeypatch.setattr("rescene_worker.main.monitor_job", Mock())
+    monkeypatch.setattr("rescene_worker.main.artifacts", Mock(return_value=[{"kind": "spz"}]))
+    job = {
+        "job_id": "first",
+        "profile": "fast",
+        "attempt": 1,
+        "assets": [],
+        "output_prefix": "job/",
+        "oss": {"endpoint": "oss.example", "bucket": "fixture"},
+    }
+    gate_env = {"RESCENE_GPU_GATE_DIR": "/state/gpu-gate", "RESCENE_GPU_GATE_SLOTS": "2"}
+
+    execute_attempt(Mock(), "/first", job, tmp_path / "job", events, lock_fd=7, gate_env=gate_env)
+
+    kwargs = engine.call_args.kwargs
+    assert kwargs["pass_fds"] == (7,)
+    assert {key: kwargs["env"][key] for key in gate_env} == gate_env
+    assert kwargs["env"]["PATH"] == os.environ["PATH"]
 
 
 def test_failed_oss_archive_does_not_publish_a_resume_key(tmp_path, monkeypatch):
@@ -901,7 +1316,7 @@ def test_execute_attempt_cleanly_restarts_structural_checkpoint_damage(tmp_path,
         "rescene_worker.main.download_inputs",
         Mock(side_effect=lambda _bucket, _assets, input_dir, _events: input_dir / "input.mp4"),
     )
-    start_engine = Mock(return_value=SimpleNamespace(returncode=0))
+    start_engine = Mock(return_value=SimpleNamespace(returncode=0, pid=43210))
     monkeypatch.setattr("rescene_worker.main.subprocess.Popen", start_engine)
     monkeypatch.setattr("rescene_worker.main.LogShipper", Mock())
     monkeypatch.setattr("rescene_worker.main.monitor_job", Mock())
