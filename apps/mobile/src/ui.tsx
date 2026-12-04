@@ -206,6 +206,8 @@ export function Field({
   placeholder,
   autoFocus,
   multiline,
+  hint,
+  accessibilityHint,
 }: {
   label: string;
   value: string;
@@ -219,6 +221,9 @@ export function Field({
   onSubmitEditing?: TextInputProps["onSubmitEditing"];
   placeholder?: string;
   autoFocus?: boolean;
+  /** Persistent helper copy shown below the control, outside the input. */
+  hint?: string;
+  accessibilityHint?: string;
 }) {
   const { theme, scale } = useAppearance();
   const styles = stylesFor(theme);
@@ -228,6 +233,7 @@ export function Field({
       <Text style={styles.label}>{label}</Text>
       <View>
         <TextInput
+          accessibilityHint={accessibilityHint}
           accessibilityLabel={label}
           autoCapitalize="none"
           autoComplete={autoComplete}
@@ -254,6 +260,7 @@ export function Field({
           <Text style={styles.passwordToggleText}>{passwordVisible ? "隐藏" : "显示"}</Text>
         </Pressable> : null}
       </View>
+      {hint ? <Text style={styles.fieldHint}>{hint}</Text> : null}
     </View>
   );
 }
@@ -733,6 +740,7 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   },
   field: { gap: spacing.xs },
   label: { color: theme.muted, fontSize: 13, lineHeight: 18, fontWeight: "500" },
+  fieldHint: { color: theme.muted, fontSize: 14, lineHeight: 20 },
   input: {
     backgroundColor: theme.panel,
     borderColor: theme.border,

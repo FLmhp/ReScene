@@ -260,10 +260,11 @@ describe("session gate", () => {
     const store = renderWorkbench();
 
     await userEvent.click(screen.getByRole("button", { name: "注册账号" }));
+    expect(screen.getByRole("heading", { name: "创建账号" })).toBeTruthy();
     await userEvent.type(screen.getByLabelText("邮箱"), "new@example.com");
     await userEvent.type(screen.getByLabelText("密码"), "correct-horse-1");
     await userEvent.type(screen.getByLabelText("确认密码"), "correct-horse-1");
-    await userEvent.click(screen.getByRole("button", { name: "注册" }));
+    await userEvent.click(screen.getByRole("button", { name: "创建账号" }));
 
     await waitFor(() => expect(store.data.get("rescene-token")).toBe("token-2"));
     await waitFor(() => expect(screen.getByRole("button", { name: "项目列表" })).toBeTruthy());
@@ -283,7 +284,7 @@ describe("session gate", () => {
     await userEvent.type(screen.getByLabelText("邮箱"), "ops@example.com");
     await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
 
-    expect(await screen.findByText("验证码已发送，请检查邮箱")).toBeTruthy();
+    expect(await screen.findByText("验证码请求已受理，请留意邮箱。")).toBeTruthy();
     const resend = screen.getByRole("button", { name: /秒后重发$/ }) as HTMLButtonElement;
     expect(resend.disabled).toBe(true);
     await userEvent.type(screen.getByLabelText("验证码"), "123456");
@@ -330,6 +331,146 @@ describe("session gate", () => {
     await userEvent.click(screen.getByRole("button", { name: "重置并登录" }));
 
     await waitFor(() => expect(store.data.get("rescene-token")).toBe("token-reset"));
+  });
+
+  it("keeps the initial login unfocused and focuses the heading after an explicit switch", async () => {
+    stubFetch(routeTable());
+    renderWorkbench();
+
+    const loginHeading = screen.getByRole("heading", { name: "登录" });
+    expect(screen.getByText("登录后可查看项目和重建结果。")).toBeTruthy();
+    expect(document.activeElement).not.toBe(loginHeading);
+
+    await userEvent.click(screen.getByRole("button", { name: "注册账号" }));
+    const registerHeading = screen.getByRole("heading", { name: "创建账号" });
+    expect(document.activeElement).toBe(registerHeading);
+    expect(registerHeading.getAttribute("tabindex")).toBe("-1");
+    expect(screen.getByText("此邮箱用于登录和找回密码。")).toBeTruthy();
+  });
+
+  it("shows only the adjacent password while confirmation stays masked", async () => {
+    stubFetch(routeTable());
+    renderWorkbench();
+
+    await userEvent.click(screen.getByRole("button", { name: "注册账号" }));
+    const password = screen.getByLabelText("密码") as HTMLInputElement;
+    const confirm = screen.getByLabelText("确认密码") as HTMLInputElement;
+    expect(password.type).toBe("password");
+    expect(confirm.type).toBe("password");
+    expect(screen.getByText("至少 12 位。")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "显示密码" }));
+    expect(password.type).toBe("text");
+    expect(confirm.type).toBe("password");
+    expect(screen.getByRole("button", { name: "隐藏密码" }).getAttribute("aria-controls")).toBe("auth-password");
+
+    await userEvent.click(screen.getByRole("button", { name: "隐藏密码" }));
+    expect(password.type).toBe("password");
+  });
+
+  it("drops code acceptance feedback after the email changes and keeps the cooldown", async () => {
+    stubFetch(routeTable({ "POST /v1/auth/email-code": { status: "accepted" } }));
+    renderWorkbench();
+
+    await userEvent.click(screen.getByRole("button", { name: "使用邮箱验证码登录" }));
+    await userEvent.type(screen.getByLabelText("邮箱"), "ops@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
+    expect(await screen.findByText("验证码请求已受理，请留意邮箱。")).toBeTruthy();
+
+    const email = screen.getByLabelText("邮箱");
+    await userEvent.clear(email);
+    await userEvent.type(email, "other@example.com");
+    expect(screen.queryByText("验证码请求已受理，请留意邮箱。")).toBeNull();
+    expect((screen.getByRole("button", { name: /秒后重发$/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("clears a code send failure when the address changes and never restores it", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example");
+    vi.spyOn(client, "requestEmailCode").mockRejectedValue(new ResceneApiError(500, "boom"));
+    renderWorkbench(client);
+
+    await userEvent.click(screen.getByRole("button", { name: "使用邮箱验证码登录" }));
+    const email = screen.getByLabelText("邮箱");
+    await userEvent.type(email, "ops@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("boom");
+
+    await userEvent.clear(email);
+    await userEvent.type(email, "other@example.com");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await userEvent.clear(email);
+    await userEvent.type(email, "ops@example.com");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("discards a pending code send failure after the address was edited and restored", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example");
+    const pending = Promise.withResolvers<void>();
+    const request = vi.spyOn(client, "requestEmailCode").mockReturnValue(pending.promise);
+    renderWorkbench(client);
+
+    await userEvent.click(screen.getByRole("button", { name: "使用邮箱验证码登录" }));
+    const email = screen.getByLabelText("邮箱");
+    await userEvent.type(email, "ops@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+
+    await userEvent.clear(email);
+    await userEvent.type(email, "other@example.com");
+    await userEvent.clear(email);
+    await userEvent.type(email, "ops@example.com");
+
+    await act(async () => {
+      pending.reject(new ResceneApiError(500, "boom"));
+      await pending.promise.catch(() => undefined);
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+    await waitFor(() => expect((screen.getByRole("button", { name: "发送验证码" }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it("disables the reset submit while a code request is in flight", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example");
+    const pending = Promise.withResolvers<void>();
+    const request = vi.spyOn(client, "requestEmailCode").mockReturnValue(pending.promise);
+    renderWorkbench(client);
+
+    await userEvent.click(screen.getByRole("button", { name: "忘记密码" }));
+    await userEvent.type(screen.getByLabelText("邮箱"), "ops@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect((screen.getByRole("button", { name: "重置并登录" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "返回登录" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+  });
+
+  it("blocks mode switches while a code request is in flight", async () => {
+    stubFetch(routeTable());
+    const client = new ResceneClient("https://api.example");
+    const pending = Promise.withResolvers<void>();
+    const request = vi.spyOn(client, "requestEmailCode").mockReturnValue(pending.promise);
+    renderWorkbench(client);
+
+    await userEvent.click(screen.getByRole("button", { name: "使用邮箱验证码登录" }));
+    await userEvent.type(screen.getByLabelText("邮箱"), "ops@example.com");
+    await userEvent.click(screen.getByRole("button", { name: "发送验证码" }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect((screen.getByRole("button", { name: "使用密码登录" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "登录" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "发送中…" }) as HTMLButtonElement).disabled).toBe(true);
+
+    await act(async () => {
+      pending.resolve();
+      await pending.promise;
+    });
+    expect(await screen.findByText("验证码请求已受理，请留意邮箱。")).toBeTruthy();
   });
 
   it("stores the access token and shows the signed-in account", async () => {
@@ -1288,7 +1429,7 @@ describe("appearance", () => {
     expect(screen.queryByRole("button", { name: "外观" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "返回登录" }));
     await userEvent.click(screen.getByRole("button", { name: "注册账号" }));
-    expect(screen.getByRole("heading", { name: "注册" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "创建账号" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "外观" })).toBeNull();
   });
 

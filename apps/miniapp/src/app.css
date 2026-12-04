@@ -123,20 +123,21 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 
 .brand-lockup {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
 }
 
 .brand-icon {
-  width: 96px;
-  height: 96px;
-  border-radius: 24px;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
 }
 
 .brand-name {
   color: var(--fg);
-  font-size: var(--mini-font-44);
+  font-size: var(--mini-font-36);
   font-weight: 700;
   letter-spacing: -1px;
   line-height: 1.1;
@@ -149,41 +150,160 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   gap: 24px;
 }
 
+.auth-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
 .auth-title {
   color: var(--fg);
-  font-size: var(--mini-font-36);
+  font-size: var(--mini-font-44);
   font-weight: 700;
   line-height: 1.2;
   text-align: left;
 }
 
+.auth-description {
+  color: var(--muted);
+  font-size: var(--mini-font-28);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.auth-card .input {
+  height: 48PX;
+  min-height: 48PX;
+}
+
+.auth-card .input-group-field {
+  flex: 1;
+  min-width: 0;
+  height: 48PX;
+  min-height: 48PX;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.field-hint {
+  color: var(--muted);
+  font-size: var(--mini-font-26);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.field-hint.error {
+  color: var(--danger);
+}
+
+.field-hint.success-state {
+  color: var(--success);
+}
+
+.input-group {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  background: var(--panel);
+  border: 1PX solid var(--border);
+  border-radius: 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.auth-card .input-group .button {
+  align-self: center;
+  flex: 0 0 auto;
+  min-width: 44PX;
+  min-height: 44PX;
+  margin: 0 2PX;
+  padding: 0 10PX;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: var(--mini-font-26);
+}
+
+.auth-card .button {
+  min-height: 48PX;
+}
+
+.auth-card .button.compact {
+  min-width: 44PX;
+  min-height: 44PX;
+}
+
 .auth-actions {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
 }
 
 .auth-actions .button {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+}
+
+.auth-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-top: 20px;
+  border-top: 1PX solid var(--divider);
+}
+
+.auth-switch .muted {
+  font-size: var(--mini-font-28);
+}
+
+.auth-switch .button {
+  flex: 0 0 auto;
+}
+
+.auth-feedback {
+  display: block;
+  line-height: 1.5;
 }
 
 .code-row {
   display: flex;
   align-items: stretch;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
 .code-row .input {
-  flex: 1;
+  flex: 1 1 150PX;
   min-width: 0;
 }
 
 .code-row .button {
   flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
 }
 
-.auth-card .success-state {
-  text-align: left;
+@media (max-width: 360PX) {
+  .code-row {
+    flex-direction: column;
+  }
+
+  .code-row .input,
+  .code-row .button {
+    flex: 0 0 auto;
+    width: 100%;
+  }
 }
 
 .label {
