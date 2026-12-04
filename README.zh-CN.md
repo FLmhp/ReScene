@@ -67,10 +67,10 @@ COLMAP 和 Splatfacto 都是自带查看器与导出能力的成熟引擎；ReSc
 | 客户端 | 当前状态 |
 |---|---|
 | Web 工作台 | <https://app.rescene.xyz/> |
-| Windows | [Releases](https://github.com/FLmhp/ReScene/releases) 中的 `ReScene_0.7.6_x64-setup.exe`；CI 构建，未做代码签名；0.7.2 安装包曾在本机安装并核验版本，0.7.6 尚未安装实测 |
-| Linux | Releases 中的 `ReScene_0.7.6_amd64.deb` 与 `ReScene_0.7.6_amd64.AppImage`；CI 构建，未记录安装实测 |
-| macOS | Releases 中的 `ReScene_0.7.6_universal.dmg`；CI 构建，未签名、未公证 |
-| Android | Releases 中的 `app-release.apk`；已用发布 keystore 签名，versionCode 16；0.7.2 曾在 BKY-W10 安装核验，0.7.6 尚未实测；不通过应用商店分发 |
+| Windows | [Releases](https://github.com/FLmhp/ReScene/releases) 中的 `ReScene_0.8.2_x64-setup.exe`；CI 构建，未做代码签名；0.7.2 安装包曾在本机安装并核验版本，0.8.2 尚未安装实测 |
+| Linux | Releases 中的 `ReScene_0.8.2_amd64.deb` 与 `ReScene_0.8.2_amd64.AppImage`；CI 构建，未记录安装实测 |
+| macOS | Releases 中的 `ReScene_0.8.2_universal.dmg`；CI 构建，未签名、未公证 |
+| Android | Releases 中的 `app-release.apk`；已用发布 keystore 签名，versionCode 19；0.7.2 曾在 BKY-W10 安装核验，0.8.2 的界面已在 Android 模拟器验证，真机尚未安装实测；不通过应用商店分发 |
 | 微信小程序 | 已上架体验版 |
 
 Web 工作台、Tauri 桌面、Android 和微信小程序在首次启动的等待期间可播放一次 RS Logo 扫描。应用就绪后立即切换；减少动态效果时显示静态 Logo。独立官网、独立 Viewer、分享页和原命令行不播放开场动效。
