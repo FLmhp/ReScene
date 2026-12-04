@@ -13,6 +13,7 @@ import Taro, { useDidHide, useDidShow, usePageScroll } from "@tarojs/taro";
 import { newIdempotencyKey, type QueueOwner } from "@rescene/uploader";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { currentQueueOwner, isQueueOwnerCurrent, onSessionExpired, queueClient } from "../../api";
+import { BottomNav } from "../../bottom-nav";
 import { Screen, WorkspaceEntry } from "../../screen";
 import { AvatarThumbnail, removeAvatarTemp, writeAvatarTemp } from "../../avatar-profile";
 
@@ -496,16 +497,24 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
     : loading;
 
   if (!visible || !isQueueOwnerCurrent(owner)) return null;
-  if (permission !== "admin") return <Screen>
+  if (permission !== "admin") return <Screen withNav>
+    <View className="page-head">
+      <View className="page-head-copy"><Text className="title">管理控制台</Text></View>
+    </View>
     <Button className="button ghost" onClick={leaveAdmin}>返回设置</Button>
     {permission === "checking" ? loading : <Text className="error">
       {permission === "denied" ? "仅平台管理员可进入管理控制台。" : "无法确认管理员权限，请重试。"}
     </Text>}
     {permission === "failed" && <Button className="button ghost" onClick={() => setPermissionRetry((value) => value + 1)}>重试</Button>}
     {reports}
+    <BottomNav current="admin" />
   </Screen>;
 
-  if (view.kind !== "list") return <Screen>
+  const viewTitle = view.kind === "user" ? "账号详情" : view.kind === "reset" ? "重置密码" : view.kind === "create" ? "创建账号" : view.kind === "edit" ? "发布公告" : view.kind === "preview" ? "发布预览" : view.kind === "audit" ? "审计详情" : "管理控制台";
+  if (view.kind !== "list") return <Screen withNav>
+    <View className="page-head">
+      <View className="page-head-copy"><Text className="title">{viewTitle}</Text></View>
+    </View>
     <Button className="button ghost" disabled={Boolean(busy)} onClick={back}>
       {view.kind === "preview" ? "返回编辑" : view.kind === "reset" ? "返回账号详情" : "返回列表"}
     </Button>
@@ -516,7 +525,10 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         <View className="avatar-meta">
           <Text className="section-heading">{detail.username ?? detail.email}</Text>
           <Text className="muted">{detail.email}</Text>
-          <Text>{userRole(detail.is_admin)} · {userStatus(detail.active)}</Text>
+          <View className="admin-badges">
+            <Text className={`status-chip${detail.is_admin ? " status-running" : ""}`}>{userRole(detail.is_admin)}</Text>
+            <Text className={`status-chip ${detail.active ? "status-succeeded" : "status-failed"}`}>{userStatus(detail.active)}</Text>
+          </View>
         </View>
       </View>
       {avatarError && <View>
@@ -593,10 +605,19 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Text className="label">附加数据</Text>
       <Text selectable style={BODY_STYLE}>{JSON.stringify(view.entry.metadata, null, 2)}</Text>
     </View>}
+    <BottomNav current="admin" includeAdmin />
   </Screen>;
 
-  return <Screen>
-    <Button className="button ghost" disabled={Boolean(busy)} onClick={leaveAdmin}>返回设置</Button>
+  return <Screen withNav>
+    <View className="page-head">
+      <View className="page-head-copy">
+        <Text className="title">管理控制台</Text>
+        <Text className="page-description">用户、公告与审计日志管理。</Text>
+      </View>
+      <View className="page-actions">
+        <Button className="button ghost" disabled={Boolean(busy)} onClick={leaveAdmin}>返回设置</Button>
+      </View>
+    </View>
     <View className="admin-layout">
       <View className="segmented admin-nav">
         {TABS.map(([id, label]) => <Button key={id} className={`button tab${tab === id ? " active" : ""}`}
@@ -638,7 +659,11 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
                 <View className="avatar-row">
                   <AvatarThumbnail user={item} size="small" />
                   <View className="avatar-meta"><Text className="label">{item.username ?? item.email}</Text>
-                    <Text className="muted">{item.email}</Text><Text>{userRole(item.is_admin)} · {userStatus(item.active)}</Text>
+                    <Text className="muted">{item.email}</Text>
+                    <View className="admin-badges">
+                      <Text className={`status-chip${item.is_admin ? " status-running" : ""}`}>{userRole(item.is_admin)}</Text>
+                      <Text className={`status-chip ${item.active ? "status-succeeded" : "status-failed"}`}>{userStatus(item.active)}</Text>
+                    </View>
                   </View>
                 </View>
               </Button>)}
@@ -647,10 +672,16 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
           </> : loadFeedback}
         </>}
         {tab === "announcements" && (loaded?.kind === "announcements" ? <>
-          {!loaded.value.length && <Text className="muted">暂无公告。</Text>}
+          {!loaded.value.length && <View className="empty-state">
+            <Text>暂无公告。</Text>
+            <Button className="button" disabled={Boolean(busy)} onClick={() => { if (readyToNavigate()) open({ kind: "edit" }); }}>发布公告</Button>
+          </View>}
           {loaded.value.map((item) => <View key={item.id} className="card">
-            <Text className="label">{item.title}</Text>
-            <Text className="muted">{ANNOUNCEMENT_LEVEL_LABELS[item.level]} · {new Date(item.created_at).toLocaleString()}</Text>
+            <View className="job-title-row">
+              <Text className="section-heading">{item.title}</Text>
+              <Text className={`status-chip${item.level === "critical" ? " status-failed" : item.level === "warning" ? " status-queued" : ""}`}>{ANNOUNCEMENT_LEVEL_LABELS[item.level]}</Text>
+            </View>
+            <Text className="muted">{new Date(item.created_at).toLocaleString()}</Text>
             <Text style={BODY_STYLE}>{item.body}</Text>
             <View className="row"><Text>站内接收 {item.recipient_count ?? "—"}</Text><Text>站内已读 {item.read_count ?? "—"}</Text></View>
             <Text className="muted">邮件：待处理 {item.mail_pending ?? "—"} · 服务器已接受 {item.mail_accepted ?? "—"} · 失败 {item.mail_failed ?? "—"} · 状态不明 {item.mail_unknown ?? "—"}</Text>
@@ -692,5 +723,6 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         </>}
       </View>
     </View>
+    <BottomNav current="admin" includeAdmin />
   </Screen>;
 }

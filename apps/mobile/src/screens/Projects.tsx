@@ -6,17 +6,16 @@ import {
 } from "@rescene/schemas";
 import type { Palette } from "@rescene/design-tokens";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
-import { CollectionEmpty, CollectionFooter, CollectionToolbar, PROJECT_STATE_LABELS, useProjectPrefs } from "../collection";
+import { CollectionFooter, CollectionToolbar, PROJECT_STATE_LABELS, useProjectPrefs } from "../collection";
 import { Inbox } from "./Inbox";
 import { enqueue, replayQueued } from "../queue";
 import { useAppearance } from "../appearance";
 import { radii, spacing } from "../theme";
-import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { Button, Card, Chip, ErrorText, EmptyState, Field, ScaledText as Text, Screen, Sheet, useTextStyles } from "../ui";
 
 type ProjectsPage = "projects" | "new-project" | "claim-invite" | "notifications";
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
@@ -32,7 +31,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   onOpen: (project: { id: string; name: string }) => void;
   onJob?: (jobId: string) => void;
 }) {
-  const { theme, density, reduceMotion } = useAppearance();
+  const { theme, density } = useAppearance();
   const textStyles = useTextStyles();
   const styles = stylesFor(theme);
   const [projectPage, setProjectPage] = useState(0);
@@ -246,29 +245,19 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
       <Screen
       scroll
       title={titles[page]}
+      description={page === "projects" ? "管理项目、素材与重建任务。" : page === "notifications" ? (unread > 0 ? `${unread} 条未读通知。` : "公告和任务结果更新。") : page === "new-project" ? "为素材集合命名，创建后即可上传。" : "输入邀请码，加入已有项目。"}
       onBack={rootPage ? (returnToProject ? onReturnToProject ?? onBack : undefined) : onBack}
       onRefresh={page === "projects" ? refreshProjects : undefined}
       refreshing={refreshing}
       backLabel={returnToProject && rootPage ? "返回项目" : "返回"}
-      navigation={page === "notifications" ? <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap", paddingHorizontal: 16, paddingBottom: 12 }}>
-        <Button label="项目列表" tone="ghost" onPress={() => onNavigate("projects")} />
-        <Button label="设置" tone="ghost" onPress={onSettings} />
-      </View> : undefined}
     >
       {error ? <ErrorText>{error}</ErrorText> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{notice}</Text> : null}
       {page === "projects" ? <>
-        <Button accessibilityLabel={QUICK_ACTION_COPY.title} label={QUICK_ACTION_COPY.title} tone="ghost" onPress={openQuick} />
-        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap", alignItems: "center" }}>
+        <View style={{ flexDirection: "row", gap: spacing.sm, flexWrap: "wrap", alignItems: "center" }}>
           <Button label="新建项目" onPress={() => onNavigate("new-project")} />
-          <Pressable accessibilityRole="button" onPress={() => onNavigate("claim-invite")}
-            style={{ justifyContent: "center", minHeight: 44, paddingHorizontal: 4 }}>
-            <Text style={{ color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>领取邀请</Text>
-          </Pressable>
-        </View>
-        <View style={{ flexDirection: "row", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-          <Button accessibilityLabel="通知" label={unread ? `通知（${unread}）` : "通知"} tone="ghost" onPress={() => onNavigate("notifications")} />
-          <Button label="设置" tone="ghost" onPress={onSettings} />
+          <Button label="领取邀请" onPress={() => onNavigate("claim-invite")} variant="outline" />
+          <Button accessibilityLabel={QUICK_ACTION_COPY.title} label={QUICK_ACTION_COPY.title} onPress={openQuick} variant="outline" />
         </View>
         <CollectionToolbar
           direction={prefs.direction}
@@ -290,7 +279,14 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         {saveError ? <Text accessibilityRole="alert" style={textStyles.error}>{saveError}</Text> : null}
         {loading ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>正在加载项目…</Text> : null}
         {listError ? <Card><ErrorText>{listError}</ErrorText><Button label="重新加载" onPress={() => void load()} tone="ghost" /></Card> : null}
-        {!loading && !listError && arranged.length === 0 ? <CollectionEmpty empty="还没有项目。创建第一个项目开始上传素材。" filtered={filtered} onClear={clearFilters} /> : null}
+        {!loading && !listError && arranged.length === 0 ? <Card style={{ padding: 0 }}>
+          <EmptyState
+            actionLabel={filtered ? "清除筛选" : "新建项目"}
+            description={filtered ? "调整搜索或筛选条件后再试。" : "创建第一个项目开始上传素材。"}
+            onAction={filtered ? clearFilters : () => onNavigate("new-project")}
+            title={filtered ? "没有匹配的项目" : "还没有项目"}
+          />
+        </Card> : null}
         {!listError && arranged.length > 0 ? (prefs.view === "tiles" ? <View style={styles.tiles}>
           {Array.from({ length: Math.ceil(library.items.length / 2) }, (_, row) => library.items.slice(row * 2, row * 2 + 2)).map((pair, row) => (
             <View key={row} style={styles.tileRow}>
@@ -378,62 +374,41 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         <Inbox projects={projects} onJob={onJob} onOpen={onOpen} onUnreadChange={setUnread} />
       ) : null}
       </Screen>
-      {page === "projects" ? <Modal
-        animationType={reduceMotion ? "none" : "fade"}
-        onRequestClose={closeQuick}
-        statusBarTranslucent
+      {page === "projects" ? <Sheet
+        onClose={closeQuick}
+        title={QUICK_ACTION_COPY.title}
         visible={quickOpen}
       >
-        <SafeAreaView accessibilityViewIsModal style={styles.quickScreen}>
-          <View style={styles.quickHeader}>
-            <Text accessibilityRole="header" style={textStyles.heading}>{QUICK_ACTION_COPY.title}</Text>
-            <Pressable
-              accessibilityLabel="关闭快速操作"
-              accessibilityRole="button"
-              hitSlop={8}
-              onPress={closeQuick}
-              style={styles.quickClose}
-            >
-              <Text style={styles.quickCloseText}>关闭</Text>
-            </Pressable>
-          </View>
-          <ScrollView
-            contentContainerStyle={styles.quickContent}
-            keyboardShouldPersistTaps="handled"
-            style={styles.quickScroll}
+        <Field
+          label="搜索"
+          value={quickQuery}
+          onChangeText={setQuickQuery}
+          placeholder={QUICK_ACTION_COPY.search}
+        />
+        {quickMatches.actions.length > 0 || quickMatches.projects.length > 0 ? <Card style={styles.quickGroup}>
+          {quickMatches.actions.map((action, index) => <Pressable
+            accessibilityLabel={action.label}
+            accessibilityRole="button"
+            key={action.id}
+            onPress={() => runQuickAction(action.id)}
+            style={[styles.quickRow, { paddingVertical: rowPadding }, index === quickMatches.actions.length - 1 && quickMatches.projects.length === 0 && styles.quickRowLast]}
           >
-            <Field
-              label="搜索"
-              value={quickQuery}
-              onChangeText={setQuickQuery}
-              placeholder={QUICK_ACTION_COPY.search}
-            />
-            {quickMatches.actions.length > 0 || quickMatches.projects.length > 0 ? <Card style={styles.quickGroup}>
-              {quickMatches.actions.map((action, index) => <Pressable
-                accessibilityLabel={action.label}
-                accessibilityRole="button"
-                key={action.id}
-                onPress={() => runQuickAction(action.id)}
-                style={[styles.quickRow, { paddingVertical: rowPadding }, index === quickMatches.actions.length - 1 && quickMatches.projects.length === 0 && styles.quickRowLast]}
-              >
-                <Text style={styles.quickRowText}>{action.label}</Text>
-                <Text aria-hidden style={styles.chevron}>›</Text>
-              </Pressable>)}
-              {quickMatches.projects.map((item, index) => <Pressable
-                accessibilityHint="打开项目"
-                accessibilityLabel={item.name}
-                accessibilityRole="button"
-                key={item.id}
-                onPress={() => openQuickProject(item)}
-                style={[styles.quickRow, { paddingVertical: rowPadding }, index === quickMatches.projects.length - 1 && styles.quickRowLast]}
-              >
-                <Text numberOfLines={1} style={styles.quickRowText}>{item.name}</Text>
-                <Text aria-hidden style={styles.chevron}>›</Text>
-              </Pressable>)}
-            </Card> : <Text accessibilityLiveRegion="polite" style={styles.quickEmpty}>{QUICK_ACTION_COPY.noResults}</Text>}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal> : null}
+            <Text style={styles.quickRowText}>{action.label}</Text>
+            <Text aria-hidden style={styles.chevron}>›</Text>
+          </Pressable>)}
+          {quickMatches.projects.map((item, index) => <Pressable
+            accessibilityHint="打开项目"
+            accessibilityLabel={item.name}
+            accessibilityRole="button"
+            key={item.id}
+            onPress={() => openQuickProject(item)}
+            style={[styles.quickRow, { paddingVertical: rowPadding }, index === quickMatches.projects.length - 1 && styles.quickRowLast]}
+          >
+            <Text numberOfLines={1} style={styles.quickRowText}>{item.name}</Text>
+            <Text aria-hidden style={styles.chevron}>›</Text>
+          </Pressable>)}
+        </Card> : <Text accessibilityLiveRegion="polite" style={styles.quickEmpty}>{QUICK_ACTION_COPY.noResults}</Text>}
+      </Sheet> : null}
     </>
   );
 }
@@ -450,21 +425,6 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  quickScreen: { flex: 1, backgroundColor: theme.bg },
-  quickHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: spacing.md,
-    minHeight: 56,
-    paddingHorizontal: spacing.lg,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.divider,
-  },
-  quickClose: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: 4 },
-  quickCloseText: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  quickScroll: { flex: 1 },
-  quickContent: { width: "100%", maxWidth: 680, alignSelf: "center", padding: spacing.lg, gap: spacing.lg },
   quickGroup: { padding: 0, gap: 0, overflow: "hidden" },
   quickRow: {
     flexDirection: "row",
@@ -495,9 +455,18 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   rowEnd: { flexDirection: "row", alignItems: "center", gap: spacing.sm, flexShrink: 0 },
   tiles: { gap: spacing.md },
   tileRow: { flexDirection: "row", gap: spacing.md },
-  tile: { flex: 1, minWidth: 0, gap: 4 },
+  tile: {
+    flex: 1,
+    minWidth: 0,
+    gap: spacing.xs,
+    backgroundColor: theme.panel,
+    borderColor: theme.border,
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    padding: spacing.sm,
+  },
   tileSpacer: { flex: 1 },
-  tileCover: { width: "100%", aspectRatio: 4 / 3, borderRadius: radii.md, overflow: "hidden", backgroundColor: theme.bgDeep },
+  tileCover: { width: "100%", aspectRatio: 4 / 3, borderRadius: radii.sm, overflow: "hidden", backgroundColor: theme.bgDeep },
   tileTitleRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   projectCover: { width: 56, height: 56, borderRadius: radii.md, overflow: "hidden", backgroundColor: theme.bgDeep, flexShrink: 0 },
   projectCoverEmpty: { alignItems: "center", justifyContent: "center" },

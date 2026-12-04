@@ -1,11 +1,11 @@
 import { ResceneApiError } from "@rescene/api-client";
-import { useEffect, useRef, useState } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { AccessibilityInfo, Image, Pressable, ScrollView, useWindowDimensions, View, type TextInput } from "react-native";
 
 import { authenticate, authenticateWithCode, resetPasswordWithCode, sendEmailCode } from "../api";
 import { useAppearance } from "../appearance";
 import { useLayout } from "../layout";
-import { Button, ErrorText, Field, ScaledText as Text, Screen, useTextStyles } from "../ui";
+import { Button, Card, ErrorText, Field, ScaledText as Text } from "../ui";
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CODE = /^\d{6}$/;
@@ -65,8 +65,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
   mode: AuthMode;
   onModeChange: (mode: AuthMode) => void;
 }) {
-  const { theme, scale } = useAppearance();
-  const textStyles = useTextStyles();
+  const { theme, scale, dark } = useAppearance();
   const layout = useLayout();
   const { fontScale } = useWindowDimensions();
   const [identifier, setIdentifier] = useState("");
@@ -79,7 +78,11 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
   const [request, setRequest] = useState<AuthMode | "send-code" | null>(null);
   const [cooldown, setCooldown] = useState(0);
   const modeRef = useRef(mode);
+  const announcedMode = useRef(mode);
   const emailRef = useRef(email.trim().toLowerCase());
+  const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const confirmInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const codeInput = useRef<ComponentRef<typeof TextInput>>(null);
   const formEpoch = useRef(0);
   const requestPending = useRef(false);
   const cooldownRef = useRef(0);
@@ -92,6 +95,14 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
     formEpoch.current += 1;
   }
   cooldownRef.current = cooldown;
+
+  // A mode switch is a navigation, not a field edit: read the new title and
+  // leave focus alone so the software keyboard never opens by itself.
+  useEffect(() => {
+    if (announcedMode.current === mode) return;
+    announcedMode.current = mode;
+    AccessibilityInfo.announceForAccessibility(TITLES[mode]);
+  }, [mode]);
 
   useEffect(() => {
     setPassword("");
@@ -229,144 +240,265 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
   const busyLabel = mode === "register" ? "正在创建…" : mode === "reset" ? "正在重置…" : "正在登录…";
   const submitLabel = mode === "register" ? "创建账号" : mode === "reset" ? "重置并登录" : "登录";
   const pending = request !== null;
-  const canSubmit = !pending &&
-    (mode === "login"
+  const canSubmit = !pending && (
+    mode === "login"
       ? Boolean(identifier.trim()) && Boolean(password)
       : mode === "code"
         ? Boolean(email.trim()) && code.length === 6
-        : Boolean(email.trim()) && Boolean(password) && Boolean(confirm));
+        : mode === "register"
+          ? Boolean(email.trim()) && Boolean(password) && Boolean(confirm)
+          : Boolean(email.trim()) && code.length === 6 && Boolean(password) && Boolean(confirm)
+  );
   const canSend = !pending && cooldown === 0 && Boolean(email.trim());
   const stackCodeRow = layout.compact || scale * fontScale >= 1.2;
+  const pagePadding = layout.width >= 768 ? 40 : 24;
+  const cardShadow = dark ? {} : { elevation: 2, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 };
+  const footerRow = { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" } as const;
+  const body = { color: theme.muted, fontSize: 14, lineHeight: 20 } as const;
+  const centeredBody = { ...body, textAlign: "center" } as const;
   const sendPurpose: SendPurpose = mode === "reset" ? "reset" : "login";
   const normalizedEmail = email.trim().toLowerCase();
   const visibleHint = hint && hint.purpose === sendPurpose && hint.email === normalizedEmail ? hint.text : "";
   const visibleError = error?.mode === mode ? error.text : "";
-  const switchDivider = { borderTopWidth: 1, borderTopColor: theme.divider, paddingTop: 4 } as const;
-  const switchRow = { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8 } as const;
 
   return (
-    <Screen
-      scroll
-      title={TITLES[mode]}
+    <ScrollView
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: "center",
+        paddingHorizontal: pagePadding,
+        paddingVertical: 24,
+      }}
+      keyboardShouldPersistTaps="handled"
+      style={{ flex: 1 }}
     >
-      <View style={{ width: "100%", maxWidth: 400, alignSelf: "center", gap: 16 }}>
-        <Text style={textStyles.muted}>{DESCRIPTIONS[mode]}</Text>
-        {notice ? (
-          <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={textStyles.muted}>
-            {notice}
-          </Text>
-        ) : null}
-        {mode === "login" ? (
-          <Field
-            autoComplete="username"
-            label="邮箱或用户名"
-            onChangeText={setIdentifier}
-            returnKeyType="next"
-            textContentType="username"
-            value={identifier}
-          />
-        ) : (
-          <Field
-            autoComplete="email"
-            keyboardType="email-address"
-            label="邮箱"
-            onChangeText={changeEmail}
-            returnKeyType="next"
-            textContentType="emailAddress"
-            value={email}
-          />
-        )}
-        {mode === "code" || mode === "reset" ? (
+      <View style={{ alignSelf: "center", gap: 24, maxWidth: 384, width: "100%" }}>
+        <View style={{ alignItems: "center", flexDirection: "row", gap: 8, justifyContent: "center" }}>
+          <Image accessible={false} source={require("../../assets/icon.png")} style={{ borderRadius: 6, height: 24, width: 24 }} />
+          <Text style={{ color: theme.fg, fontSize: 16, fontWeight: "600", lineHeight: 24 }}>ReScene</Text>
+        </View>
+        <Card style={{ borderColor: theme.border, gap: 24, padding: 24, width: "100%", ...cardShadow }}>
           <View style={{ gap: 8 }}>
-            <View style={{ flexDirection: stackCodeRow ? "column" : "row", alignItems: stackCodeRow ? "flex-start" : "flex-end", gap: 12 }}>
-              <View style={stackCodeRow ? { width: "100%" } : { flex: 1 }}>
-                <Field
-                  autoComplete="one-time-code"
-                  keyboardType="number-pad"
-                  label="验证码"
-                  onChangeText={(value) => setCode(value.replace(/\D/g, "").slice(0, 6))}
-                  onSubmitEditing={mode === "code" ? () => void submit() : undefined}
-                  returnKeyType={mode === "code" ? "go" : "next"}
-                  textContentType="oneTimeCode"
-                  value={code}
+            <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 20, fontWeight: "600", lineHeight: 28, textAlign: "center" }}>
+              {TITLES[mode]}
+            </Text>
+            <Text style={centeredBody}>{DESCRIPTIONS[mode]}</Text>
+          </View>
+          <View style={{ gap: 24 }}>
+            {mode === "login" ? (
+              <>
+                <Button
+                  disabled={pending}
+                  label="使用邮箱验证码登录"
+                  onPress={() => changeMode("code")}
+                  tone="ghost"
+                  variant="auth"
                 />
-              </View>
-              <Button
-                accessibilityLabel={cooldown > 0 ? `重新发送验证码，${cooldown} 秒后可重试` : "发送验证码"}
-                disabled={!canSend}
-                label={cooldown > 0 ? `${cooldown} 秒后可重发` : "发送验证码"}
-                onPress={() => void sendCode()}
-                tone="ghost"
+                <View style={{ alignItems: "center", flexDirection: "row", gap: 12 }}>
+                  <View style={{ backgroundColor: theme.border, flex: 1, height: 1 }} />
+                  <Text style={body}>或使用密码登录</Text>
+                  <View style={{ backgroundColor: theme.border, flex: 1, height: 1 }} />
+                </View>
+              </>
+            ) : null}
+            {mode === "login" ? (
+              <Field
+                autoComplete="username"
+                label="邮箱或用户名"
+                onChangeText={setIdentifier}
+                onSubmitEditing={() => passwordInput.current?.focus()}
+                returnKeyType="next"
+                submitBehavior="submit"
+                textContentType="username"
+                value={identifier}
+                variant="auth"
               />
-            </View>
-            {visibleHint ? (
-              <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>
-                {visibleHint}
-              </Text>
+            ) : (
+              <Field
+                autoComplete="email"
+                keyboardType="email-address"
+                label="邮箱"
+                onChangeText={changeEmail}
+                onSubmitEditing={() => (mode === "code" || mode === "reset" ? codeInput.current?.focus() : passwordInput.current?.focus())}
+                returnKeyType="next"
+                submitBehavior="submit"
+                textContentType="emailAddress"
+                value={email}
+                variant="auth"
+              />
+            )}
+            {mode === "code" || mode === "reset" ? (
+              <View style={{ gap: 8 }}>
+                <View style={{ alignItems: stackCodeRow ? "stretch" : "flex-end", flexDirection: stackCodeRow ? "column" : "row", gap: 16 }}>
+                  <View style={stackCodeRow ? { width: "100%" } : { flex: 1, minWidth: 0 }}>
+                    <Field
+                      autoComplete="one-time-code"
+                      inputRef={codeInput}
+                      keyboardType="number-pad"
+                      label="验证码"
+                      onChangeText={(value) => setCode(value.replace(/\D/g, "").slice(0, 6))}
+                      onSubmitEditing={mode === "code" ? () => void submit() : () => passwordInput.current?.focus()}
+                      returnKeyType={mode === "code" ? "go" : "next"}
+                      submitBehavior="submit"
+                      textContentType="oneTimeCode"
+                      value={code}
+                      variant="auth"
+                    />
+                  </View>
+                  <Button
+                    accessibilityLabel={cooldown > 0 ? `重新发送验证码，${cooldown} 秒后可重试` : "发送验证码"}
+                    disabled={!canSend}
+                    label={cooldown > 0 ? `${cooldown} 秒后可重发` : "发送验证码"}
+                    onPress={() => void sendCode()}
+                    tone="ghost"
+                    variant="auth"
+                  />
+                </View>
+                {visibleHint ? (
+                  <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>
+                    {visibleHint}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {mode === "register" ? (
+              <View style={{ gap: 8 }}>
+                <View style={{ gap: 16 }}>
+                  <View>
+                    <Field
+                      key={`${mode}-password`}
+                      accessibilityHint="至少 12 位。"
+                      autoComplete="new-password"
+                      inputRef={passwordInput}
+                      label="密码"
+                      onChangeText={setPassword}
+                      onSubmitEditing={() => confirmInput.current?.focus()}
+                      returnKeyType="next"
+                      secureTextEntry
+                      submitBehavior="submit"
+                      textContentType="newPassword"
+                      value={password}
+                      variant="auth"
+                    />
+                  </View>
+                  <View>
+                    <Field
+                      key={`${mode}-confirm`}
+                      accessibilityHint="至少 12 位。"
+                      autoComplete="new-password"
+                      inputRef={confirmInput}
+                      label="确认密码"
+                      onChangeText={setConfirm}
+                      onSubmitEditing={() => void submit()}
+                      returnKeyType="go"
+                      secureTextEntry
+                      submitBehavior="submit"
+                      textContentType="newPassword"
+                      value={confirm}
+                      variant="auth"
+                    />
+                  </View>
+                </View>
+                <Text style={body}>至少 12 位。</Text>
+              </View>
+            ) : mode === "reset" ? (
+              <>
+                <Field
+                  key={`${mode}-password`}
+                  accessibilityHint="至少 12 位。"
+                  autoComplete="new-password"
+                  hint="至少 12 位。"
+                  inputRef={passwordInput}
+                  label="新密码"
+                  onChangeText={setPassword}
+                  onSubmitEditing={() => confirmInput.current?.focus()}
+                  returnKeyType="next"
+                  secureTextEntry
+                  submitBehavior="submit"
+                  textContentType="newPassword"
+                  value={password}
+                  variant="auth"
+                />
+                <Field
+                  key={`${mode}-confirm`}
+                  accessibilityHint="至少 12 位。"
+                  autoComplete="new-password"
+                  inputRef={confirmInput}
+                  label="确认密码"
+                  onChangeText={setConfirm}
+                  onSubmitEditing={() => void submit()}
+                  returnKeyType="go"
+                  secureTextEntry
+                  submitBehavior="submit"
+                  textContentType="newPassword"
+                  value={confirm}
+                  variant="auth"
+                />
+              </>
+            ) : mode === "login" ? (
+              <Field
+                key={`${mode}-password`}
+                autoComplete="current-password"
+                inputRef={passwordInput}
+                label="密码"
+                labelAction={(
+                  <TextAction
+                    disabled={pending}
+                    label="忘记密码"
+                    onPress={() => changeMode("reset")}
+                  />
+                )}
+                onChangeText={setPassword}
+                onSubmitEditing={() => void submit()}
+                returnKeyType="go"
+                secureTextEntry
+                submitBehavior="submit"
+                textContentType="password"
+                value={password}
+                variant="auth"
+              />
             ) : null}
           </View>
-        ) : null}
-        {mode === "login" || mode === "register" || mode === "reset" ? (
-          <Field
-            key={`${mode}-password`}
-            accessibilityHint={mode === "login" ? undefined : "至少 12 位"}
-            autoComplete={mode === "login" ? "current-password" : "new-password"}
-            hint={mode === "login" ? undefined : "至少 12 位"}
-            label={mode === "reset" ? "新密码" : "密码"}
-            onChangeText={setPassword}
-            onSubmitEditing={mode === "login" ? () => void submit() : undefined}
-            returnKeyType={mode === "login" ? "go" : "next"}
-            secureTextEntry
-            textContentType={mode === "login" ? "password" : "newPassword"}
-            value={password}
-          />
-        ) : null}
-        {mode === "register" || mode === "reset" ? (
-          <Field
-            key={`${mode}-confirm`}
-            autoComplete="new-password"
-            label="确认密码"
-            onChangeText={setConfirm}
-            onSubmitEditing={() => void submit()}
-            returnKeyType="go"
-            secureTextEntry
-            textContentType="newPassword"
-            value={confirm}
-          />
-        ) : null}
-        {visibleError ? <ErrorText>{visibleError}</ErrorText> : null}
-        <Button
-          accessibilityLabel={submitLabel}
-          disabled={!canSubmit}
-          label={request === mode ? busyLabel : submitLabel}
-          onPress={() => void submit()}
-        />
-        {mode === "login" ? (
-          <>
-            <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16 }}>
-              <TextAction disabled={pending} label="使用邮箱验证码登录" onPress={() => changeMode("code")} />
-              <TextAction disabled={pending} label="忘记密码" onPress={() => changeMode("reset")} />
+          {notice || visibleError ? (
+            <View style={{ gap: 8 }}>
+              {notice ? (
+                <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={body}>
+                  {notice}
+                </Text>
+              ) : null}
+              {visibleError ? <ErrorText>{visibleError}</ErrorText> : null}
             </View>
-            <View style={switchDivider}>
-              <View style={switchRow}>
-                <Text style={textStyles.muted}>还没有账号？</Text>
+          ) : null}
+          <View style={{ gap: 16 }}>
+            <Button
+              accessibilityLabel={submitLabel}
+              disabled={!canSubmit}
+              label={request === mode ? busyLabel : submitLabel}
+              onPress={() => void submit()}
+              variant="auth"
+            />
+            {mode === "login" ? (
+              <View style={footerRow}>
+                <Text style={body}>还没有账号？</Text>
                 <TextAction disabled={pending} label="注册账号" onPress={() => changeMode("register")} />
               </View>
-            </View>
-          </>
-        ) : mode === "code" ? (
-          <TextAction disabled={pending} label="使用密码登录" onPress={() => changeMode("login")} />
-        ) : mode === "reset" ? (
-          <TextAction disabled={pending} label="返回登录" onPress={() => changeMode("login")} />
-        ) : (
-          <View style={switchDivider}>
-            <View style={switchRow}>
-              <Text style={textStyles.muted}>已有账号？</Text>
-              <TextAction disabled={pending} label="返回登录" onPress={() => changeMode("login")} />
-            </View>
+            ) : mode === "register" ? (
+              <View style={footerRow}>
+                <Text style={body}>已有账号？</Text>
+                <TextAction disabled={pending} label="返回登录" onPress={() => changeMode("login")} />
+              </View>
+            ) : (
+              <View style={footerRow}>
+                <TextAction
+                  disabled={pending}
+                  label={mode === "code" ? "使用密码登录" : "返回登录"}
+                  onPress={() => changeMode("login")}
+                />
+              </View>
+            )}
           </View>
-        )}
+        </Card>
       </View>
-    </Screen>
+    </ScrollView>
   );
 }

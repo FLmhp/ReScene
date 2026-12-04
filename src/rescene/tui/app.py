@@ -18,6 +18,7 @@ from textual.widgets import Input, OptionList, RichLog, Static
 from textual.widgets.option_list import Option
 
 from rescene import __version__
+from rescene.tui.logo import logo_lines
 from rescene.tui.process import (
     CliResult,
     CliRunner,
@@ -110,7 +111,7 @@ class ReSceneTui(App[None]):
         overflow: hidden;
     }
     #welcome {
-        height: 3;
+        height: auto;
         background: #0B1120;
         padding: 0 1;
         content-align: center middle;
@@ -233,13 +234,14 @@ class ReSceneTui(App[None]):
 
     @staticmethod
     def _welcome_text() -> Text:
-        return Text.assemble(
-            ("ReScene", "bold #93B4FF"),
-            "\n",
-            (f"v{__version__}", "#94A3B8"),
-            "\n",
-            ("输入 / 搜索命令 · Tab 补全", "#94A3B8"),
-        )
+        text = Text(no_wrap=True)
+        for line in logo_lines():
+            text.append_text(line)
+            text.append("\n")
+        text.append(f"v{__version__}", "#94A3B8")
+        text.append("\n")
+        text.append("输入 / 搜索命令 · Tab 补全", "#94A3B8")
+        return text
 
     def on_mount(self) -> None:
         self._width = self.size.width

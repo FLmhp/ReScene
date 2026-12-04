@@ -74,8 +74,28 @@ const ink = {
         accent: "#CFD6E3", accentStrong: "#E0E5ED", accentAlt: "#BFCDE6", onAccent: "#202631",
     },
 };
+/** shadcn zinc: neutral greys with a near-black primary; the default for every unsaved device. */
+const zinc = {
+    light: {
+        ...exports.lightColors,
+        bg: "#FFFFFF", bgDeep: "#F4F4F5", bgSoft: "#FFFFFF", panel: "#FFFFFF", panelAlt: "#FAFAFA",
+        surface: "#FFFFFF", surfaceStrong: "#F4F4F5", border: "#E4E4E7", borderSoft: "#F4F4F5", divider: "#E4E4E7",
+        fg: "#09090B", muted: "#52525B", accent: "#18181B", accentStrong: "#09090B", accentAlt: "#3F3F46",
+        onAccent: "#FAFAFA", danger: "#B91C1C", success: "#15803D", warning: "#B45309",
+        overlay: "rgba(9,9,11,0.56)", ring: "#52525B",
+    },
+    dark: {
+        ...exports.darkColors,
+        bg: "#09090B", bgDeep: "#131316", bgSoft: "#18181B", panel: "#111113", panelAlt: "#18181B",
+        surface: "rgba(255,255,255,0.04)", surfaceStrong: "rgba(255,255,255,0.08)", border: "#3F3F46",
+        borderSoft: "#27272A", divider: "#27272A", fg: "#FAFAFA", muted: "#A1A1AA", accent: "#FAFAFA",
+        accentStrong: "#FFFFFF", accentAlt: "#D4D4D8", onAccent: "#18181B", danger: "#FCA5A5",
+        success: "#86EFAC", warning: "#FCD34D", ring: "#A1A1AA",
+    },
+};
 /** Classical colourways are named with four-character phrases, colour word first. */
 exports.COLORWAY_OPTIONS = [
+    { value: "zinc", label: "素白玄墨" },
     { value: "jade", label: "青瓷素影" },
     { value: "ultramarine", label: "群青远山" },
     { value: "ink", label: "墨染松烟" },
@@ -85,13 +105,14 @@ exports.COLORWAY_OPTIONS = [
     { value: "indigo", label: "靛青夜泊" },
     { value: "custom", label: "自定主色" },
 ];
-/** A device with no stored preference starts on the system theme and 群青远山. */
-exports.DEFAULT_COLORWAY = "ultramarine";
+/** A device with no stored preference starts on the system theme and 素白玄墨. */
+exports.DEFAULT_COLORWAY = "zinc";
 exports.COLORWAY_STORAGE_KEY = "rescene-colorway";
-const palettes = { jade: { light: exports.lightColors, dark: exports.darkColors }, ultramarine, ink };
+const palettes = { zinc, jade: { light: exports.lightColors, dark: exports.darkColors }, ultramarine, ink };
 const primaryColors = { rouge: "#9E3150", cinnabar: "#B3483D", ochre: "#915A35", indigo: "#28536B" };
 /** Hue samples shown by the rounded preview squares; independent of the active theme. */
 const PALETTE_PRIMARIES = {
+    zinc: zinc.light.accent,
     jade: exports.lightColors.accent,
     ultramarine: ultramarine.light.accent,
     ink: ink.light.accent,
@@ -211,7 +232,7 @@ function deriveMonochromePalette(primary, dark) {
     };
 }
 function resolvePalette(colorway, dark, customPrimary) {
-    if (colorway === "jade" || colorway === "ultramarine" || colorway === "ink") {
+    if (colorway === "zinc" || colorway === "jade" || colorway === "ultramarine" || colorway === "ink") {
         return palettes[colorway][dark ? "dark" : "light"];
     }
     return deriveMonochromePalette(colorway === "custom" ? customPrimary ?? exports.DEFAULT_PRIMARY : primaryColors[colorway], dark);

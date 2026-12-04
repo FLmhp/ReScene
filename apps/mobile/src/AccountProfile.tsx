@@ -7,6 +7,7 @@ import { Alert, Image, View } from "react-native";
 
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "./api";
 import { Avatar } from "./Avatar";
+import { spacing } from "./theme";
 import { Button, Card, ErrorText, Field, ScaledText as Text, useTextStyles } from "./ui";
 
 type Preview = { base64: string; mimeType: string };
@@ -100,44 +101,55 @@ export function AccountProfile({ user, onChangeUser, onChangePassword, onSignOut
   }
 
   return (
-    <Card style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
-      {preview ? (
-        <View style={{ gap: 6 }}>
-          <Image
-            accessibilityLabel="头像预览"
-            source={{ uri: `data:${preview.mimeType};base64,${preview.base64}` }}
-            resizeMode="cover"
-            style={{ width: 96, height: 96, borderRadius: 12 }}
-          />
-          <Text style={styles.muted}>点击「保存头像」后生效。</Text>
-        </View>
-      ) : <Avatar user={user} size={96} />}
-      <Text style={styles.muted}>请选择不超过 1 MiB 的单帧 JPEG、PNG 或 WebP 图片。</Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Button label={busy === "picker" ? "正在读取…" : "选择头像"} onPress={pickAvatar} disabled={busy !== null} />
-        {preview ? (
-          <>
-            <Button label="保存头像" onPress={() => changeAvatar("save")} disabled={busy !== null} />
-            <Button label="取消预览" tone="ghost" onPress={() => setPreview(null)} disabled={busy !== null} />
-          </>
-        ) : user.avatar_revision ? (
-          <Button label="移除头像" tone="ghost" disabled={busy !== null} onPress={() => Alert.alert(
-            "移除头像", "移除后将显示用户名或邮箱的首字符。", [
-              { text: "取消", style: "cancel" },
-              { text: "移除头像", style: "destructive", onPress: () => changeAvatar("remove") },
-            ],
-          )} />
-        ) : null}
-      </View>
-      <Field label="用户名" value={username} onChangeText={setUsername} onSubmitEditing={saveUsername} returnKeyType="done" />
-      <Text style={styles.muted}>3–32 个汉字、英文字母、数字、下划线或连字符。</Text>
-      <Button label="保存用户名" onPress={saveUsername} disabled={busy !== null || !username.trim() || username.trim() === user.username} />
-      <Text style={styles.muted}>邮箱（只读）</Text>
-      <Text style={styles.body}>{user.email}</Text>
+    <View style={{ width: "100%", maxWidth: 560, alignSelf: "center", gap: spacing.lg }}>
       {error ? <ErrorText>{error}</ErrorText> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.muted}>{notice}</Text> : null}
-      <Button label="修改密码" onPress={onChangePassword} disabled={busy !== null} />
-      <Button label="退出登录" onPress={onSignOut} tone="ghost" disabled={busy !== null} />
-    </Card>
+      <Card>
+        <Text accessibilityRole="header" style={styles.heading}>个人资料</Text>
+        <Text style={styles.muted}>头像和用户名会在所有设备同步。</Text>
+        {preview ? (
+          <View style={{ gap: spacing.xs }}>
+            <Image
+              accessibilityLabel="头像预览"
+              source={{ uri: `data:${preview.mimeType};base64,${preview.base64}` }}
+              resizeMode="cover"
+              style={{ width: 96, height: 96, borderRadius: 12 }}
+            />
+            <Text style={styles.muted}>点击「保存头像」后生效。</Text>
+          </View>
+        ) : <Avatar user={user} size={96} />}
+        <Text style={styles.muted}>请选择不超过 1 MiB 的单帧 JPEG、PNG 或 WebP 图片。</Text>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
+          <Button label={busy === "picker" ? "正在读取…" : "选择头像"} onPress={pickAvatar} disabled={busy !== null} />
+          {preview ? (
+            <>
+              <Button label="保存头像" onPress={() => changeAvatar("save")} disabled={busy !== null} />
+              <Button label="取消预览" variant="outline" onPress={() => setPreview(null)} disabled={busy !== null} />
+            </>
+          ) : user.avatar_revision ? (
+            <Button label="移除头像" variant="outline" disabled={busy !== null} onPress={() => Alert.alert(
+              "移除头像", "移除后将显示用户名或邮箱的首字符。", [
+                { text: "取消", style: "cancel" },
+                { text: "移除头像", style: "destructive", onPress: () => changeAvatar("remove") },
+              ],
+            )} />
+          ) : null}
+        </View>
+        <Field label="用户名" value={username} onChangeText={setUsername} onSubmitEditing={saveUsername} returnKeyType="done" />
+        <Text style={styles.muted}>3–32 个汉字、英文字母、数字、下划线或连字符。</Text>
+        <Button label="保存用户名" onPress={saveUsername} disabled={busy !== null || !username.trim() || username.trim() === user.username} />
+      </Card>
+      <Card>
+        <Text accessibilityRole="header" style={styles.heading}>邮箱</Text>
+        <Text style={styles.muted}>用于登录和找回密码，不可在此修改。</Text>
+        <Text selectable style={styles.body}>{user.email}</Text>
+      </Card>
+      <Card>
+        <Text accessibilityRole="header" style={styles.heading}>登录与安全</Text>
+        <Text style={styles.muted}>修改密码后其他设备上的会话会退出登录。</Text>
+        <Button label="修改密码" onPress={onChangePassword} disabled={busy !== null} />
+        <Button label="退出登录" onPress={onSignOut} variant="destructive" disabled={busy !== null} />
+      </Card>
+    </View>
   );
 }

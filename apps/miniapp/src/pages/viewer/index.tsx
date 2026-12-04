@@ -35,12 +35,18 @@ export default function ViewerPage() {
 
   return (
     <Screen>
+      <View className="page-head">
+        <View className="page-head-copy">
+          <Text className="title">三维场景</Text>
+          <Text className="page-description">场景画布在手机浏览器中打开，登录或分享规则保持不变。</Text>
+        </View>
+      </View>
       {!validRoute ? (
-        <Text className="error">场景链接无效。请从项目重新打开，或使用有效的分享链接。</Text>
+        <View className="card"><Text className="error">场景链接无效。请从项目重新打开，或使用有效的分享链接。</Text></View>
       ) : reconstruction && !hasToken() ? (
-        <Text className="error">登录后可从项目打开该场景。</Text>
+        <View className="card"><Text className="error">登录后可从项目打开该场景。</Text></View>
       ) : !validBase ? (
-        <Text className="error">查看器地址未配置为有效的 HTTPS 地址，请联系管理员。</Text>
+        <View className="card"><Text className="error">查看器地址未配置为有效的 HTTPS 地址，请联系管理员。</Text></View>
       ) : (
         <View className="card">
           <Text className="section-heading">在浏览器中查看</Text>

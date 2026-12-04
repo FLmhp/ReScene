@@ -1410,7 +1410,7 @@ describe("appearance", () => {
     expect(await screen.findByRole("heading", { name: "登录" })).toBeTruthy();
     expect(document.documentElement.dataset.themePreference).toBe("system");
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(document.documentElement.dataset.colorway).toBe("ultramarine");
+    expect(document.documentElement.dataset.colorway).toBe("zinc");
     expect(document.documentElement.dataset.fontSize).toBe("standard");
     expect(screen.queryByRole("button", { name: "外观" })).toBeNull();
     expect(localStorage.getItem("rescene-theme")).toBe("dark");
@@ -1418,7 +1418,7 @@ describe("appearance", () => {
 
     act(() => systemListener?.({ matches: true }));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(document.documentElement.dataset.colorway).toBe("ultramarine");
+    expect(document.documentElement.dataset.colorway).toBe("zinc");
 
     await userEvent.click(screen.getByRole("button", { name: "使用邮箱验证码登录" }));
     expect(screen.getByRole("heading", { name: "验证码登录" })).toBeTruthy();
@@ -1443,7 +1443,7 @@ describe("appearance", () => {
     renderWorkbench(client);
     await waitFor(() => expect(getMe).toHaveBeenCalled());
     expect(document.documentElement.dataset.themePreference).toBe("system");
-    expect(document.documentElement.dataset.colorway).toBe("ultramarine");
+    expect(document.documentElement.dataset.colorway).toBe("zinc");
     expect(localStorage.getItem("rescene-theme")).toBe("dark");
 
     await act(async () => {
@@ -1477,7 +1477,7 @@ describe("appearance", () => {
     await waitFor(() => expect(screen.getByRole("heading", { name: "登录" })).toBeTruthy());
     expect(document.documentElement.dataset.themePreference).toBe("system");
     expect(document.documentElement.dataset.theme).toBe("light");
-    expect(document.documentElement.dataset.colorway).toBe("ultramarine");
+    expect(document.documentElement.dataset.colorway).toBe("zinc");
     expect(document.documentElement.dataset.fontSize).toBe("standard");
     expect(localStorage.getItem("rescene-theme")).toBe("dark");
     expect(localStorage.getItem("rescene-display")).toBe(savedDisplay);
@@ -1488,7 +1488,7 @@ describe("appearance", () => {
     });
     expect(screen.getByRole("heading", { name: "登录" })).toBeTruthy();
     expect(document.documentElement.dataset.themePreference).toBe("system");
-    expect(document.documentElement.dataset.colorway).toBe("ultramarine");
+    expect(document.documentElement.dataset.colorway).toBe("zinc");
     expect(localStorage.getItem("rescene-theme")).toBe("dark");
   });
 

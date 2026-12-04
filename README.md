@@ -67,10 +67,10 @@ The step counts are per-scene Gaussian optimization steps, not retraining of VGG
 | Client | State |
 |---|---|
 | Web workbench | <https://app.rescene.xyz/> |
-| Windows | `ReScene_0.7.6_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed; the 0.7.2 installer was installed and version-verified on Windows 11, the 0.7.6 installer is not yet installed |
-| Linux | `ReScene_0.7.6_amd64.deb` and `ReScene_0.7.6_amd64.AppImage` in Releases; built in CI, no install test recorded |
-| macOS | `ReScene_0.7.6_universal.dmg` in Releases; built in CI, not signed or notarized |
-| Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 16; the 0.7.2 build was installed and verified on BKY-W10, the 0.7.6 build is not yet installed; not distributed through an app store |
+| Windows | `ReScene_0.8.2_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); built in CI, not code-signed; the 0.7.2 installer was installed and version-verified on Windows 11, the 0.8.2 installer is not yet installed |
+| Linux | `ReScene_0.8.2_amd64.deb` and `ReScene_0.8.2_amd64.AppImage` in Releases; built in CI, no install test recorded |
+| macOS | `ReScene_0.8.2_universal.dmg` in Releases; built in CI, not signed or notarized |
+| Android | `app-release.apk` in Releases; signed with the release keystore, versionCode 19; the 0.7.2 build was installed and verified on BKY-W10, the 0.8.2 interface was checked on an Android emulator and the build is not yet installed on a device; not distributed through an app store |
 | WeChat mini program | Trial version available in WeChat |
 
 The Web workbench, Tauri desktop app, Android app, and WeChat mini program can show a single RS logo scan while starting. The screen gives way as soon as the app is ready and stays static with reduced motion. The separate website, standalone Viewer and share pages, and plain CLI do not use this opening animation.

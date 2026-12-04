@@ -33,15 +33,17 @@ test("generated palettes preserve contrast and endpoints", () => {
   assert.equal(palette.bgDeep, "#DFE5E9");
   assert.equal(tokens.resolvePalette("jade", false).bg, "#F8FAFC");
   assert.equal(tokens.resolvePalette("ultramarine", true).accent, "#93B4FF");
+  assert.equal(tokens.resolvePalette("zinc", false).accent, "#18181B");
+  assert.equal(tokens.resolvePalette("zinc", true).bg, "#09090B");
   assert.equal(tokens.resolvePalette("ink", false).fg, "#0F172A");
 });
 
-test("defaults are system plus ultramarine and every colourway name is four characters", () => {
+test("defaults are system plus zinc and every colourway name is four characters", () => {
   assert.equal(tokens.themePreference(null), "system");
   assert.equal(tokens.themePreference("sepia"), "system");
-  assert.equal(tokens.displayPreferences(null).colorway, "ultramarine");
-  assert.equal(tokens.displayPreferences({ colorway: "unknown" }).colorway, "ultramarine");
-  assert.equal(tokens.displayPreferences({}, "legacy").colorway, "ultramarine");
+  assert.equal(tokens.displayPreferences(null).colorway, "zinc");
+  assert.equal(tokens.displayPreferences({ colorway: "unknown" }).colorway, "zinc");
+  assert.equal(tokens.displayPreferences({}, "legacy").colorway, "zinc");
   assert.equal(tokens.colorwayPreference("ink"), "ink");
   for (const option of tokens.COLORWAY_OPTIONS) {
     assert.equal([...option.label].length, 4, `${option.value} label must be four characters`);
@@ -147,10 +149,10 @@ test("workbench boots with OS appearance even with a credential, stored colors, 
   assert.equal(storageReads, 0);
   assert.equal(root.dataset.themePreference, "system");
   assert.equal(root.dataset.theme, "dark");
-  assert.equal(root.dataset.colorway, "ultramarine");
+  assert.equal(root.dataset.colorway, "zinc");
   listener({ matches: false });
   assert.equal(root.dataset.theme, "light");
-  assert.equal(root.dataset.colorway, "ultramarine");
+  assert.equal(root.dataset.colorway, "zinc");
   root.dataset.appearanceOwner = "workbench";
   const display = tokens.displayPreferences({ splitColors: true, modeColors: {
     light: { colorway: "ink", background: "#FFFFFF" }, dark: { colorway: "jade", background: "#112233" },

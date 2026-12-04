@@ -17,6 +17,7 @@ import { consumeMaterialsReturn } from "../../navigation";
 import { useCollectionPrefs } from "../../collection-prefs";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../../queue";
 import { ConfigureForm, type ConfigureState } from "../focus/configure";
+import { ManagementFocus } from "../focus/management";
 import { chooseMedia, inspectChosenFiles, persistChosenFile, removeManagedMedia, UploadError, UploadSelectionError, MINIAPP_FILE_COUNT, MINIAPP_FILE_LIMIT, type ChosenFile } from "../../upload";
 
 type UploadItem = { owner: QueueOwner; id: string; file: ChosenFile; progress: number; status: "waiting" | "uploading" | "failed" | "done"; error?: string };
@@ -29,6 +30,12 @@ const ROLE_LABEL: Record<NonNullable<ProjectWorkspace["effective_role"]>, string
   member: "成员",
   viewer: "只读",
 };
+type WorkspacePane = ProjectSection | "members" | "settings";
+const WORKSPACE_PANES: readonly { value: WorkspacePane; label: string }[] = [
+  ...PROJECT_SECTIONS,
+  { value: "members", label: "成员" },
+  { value: "settings", label: "设置" },
+];
 const message = (reason: unknown, fallback: string) => {
   if (reason instanceof ResceneApiError) {
     if (reason.status === 403) return "没有权限执行此操作，或你不是该项目成员。";
@@ -95,7 +102,7 @@ export default function ProjectPage() {
 
 function ProjectWorkspace({ params }: { params: Record<string, string | undefined> }) {
   const projectId = params.id ?? "";
-  const [section, setSection] = useState<ProjectSection>(params.view === "tasks" ? "tasks" : "materials");
+  const [section, setSection] = useState<WorkspacePane>(() => WORKSPACE_PANES.find((pane) => pane.value === params.view)?.value ?? "materials");
   const requestedJob = useRef(params.job);
   const [assetPages, setAssetPages] = useState([""]);
   const [jobPages, setJobPages] = useState([""]);
@@ -160,7 +167,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     };
   }, [projectId]);
 
-  function showSection(next: ProjectSection) {
+  function showSection(next: WorkspacePane) {
     setSection(next);
     void Taro.pageScrollTo({ scrollTop: 0, duration: 0 }).catch(() => undefined);
   }
@@ -222,9 +229,6 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   async function openFocus(view: string, jobId?: string): Promise<boolean> {
     try { await Taro.navigateTo({ url: focusUrl(view, jobId) }); return true; }
     catch { void Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }); return false; }
-  }
-  function openSettings() {
-    void Taro.navigateTo({ url: "/pages/settings/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));
   }
   const loadWorker = useCallback(async () => {
     try { const value = await client.getWorkerStatus(); if (alive.current) setWorker(value); }
@@ -445,35 +449,35 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     query: assetQuery, filter: assetFilter, sort: assetPrefs.sort, direction: assetPrefs.direction, selected: selectedIds,
   });
   return <Screen>
-    <View className="project-heading">
-      <Text className="title">{detail?.name ?? "项目"}</Text>
-    </View>
-    {detail ? <>
-      <View className="project-heading">
-        <View className="project-tile-meta">
-          <Text className="project-role">{ROLE_LABEL[detail.effective_role]}</Text>
+    <View className="page-head">
+      <View className="page-head-copy">
+        <Text className="title">{detail?.name ?? "项目"}</Text>
+        {detail ? <View className="page-head-meta">
+          <Text className="status-chip">{ROLE_LABEL[detail.effective_role]}</Text>
           <Text className="muted">{detail.asset_count} 个素材 · {detail.job_count} 个任务</Text>
-        </View>
-        <Button className="button ghost compact" onClick={() => void openFocus("project-management")}>{role === "owner" || role === "admin" ? "项目管理" : "查看成员"}</Button>
+        </View> : null}
       </View>
-      <View className="segmented project-sections">{PROJECT_SECTIONS.map(({ value, label }) => {
-        const count = value === "materials" ? detail.asset_count : value === "tasks" ? detail.job_count : jobs.filter((item) => item.status === "SUCCEEDED" && item.reconstruction_id).length;
-        return <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}<Text className="pane-count">{count}</Text></Button>;
-      })}</View>
-    </> : null}
-    <View className="library-top project-utilities">
-      <Button className="button ghost compact" onClick={() => void openFocus("notifications")}>通知</Button>
-      <Button className="button ghost compact" onClick={openSettings}>设置</Button>
     </View>
+    {detail ? <View className="workspace-tabs">
+      <View className="segmented">{WORKSPACE_PANES.map(({ value, label }) => {
+        const count = value === "materials" ? detail.asset_count : value === "tasks" ? detail.job_count : value === "results" ? jobs.filter((item) => item.status === "SUCCEEDED" && item.reconstruction_id).length : null;
+        return <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}{count !== null ? <Text className="pane-count">{count}</Text> : null}</Button>;
+      })}</View>
+    </View> : null}
     {!projectId ? <Text className="error">缺少项目参数，请返回项目列表重新打开。</Text> : null}
-    {projectId && !detail && !error ? <Text className="muted">加载中…</Text> : null}
-    {error ? <View>
+    {projectId && !detail && !error ? <View className="skeleton-stack" aria-live="polite">
+      <Text className="muted">正在加载项目…</Text>
+      <View className="skeleton-line" />
+      <View className="skeleton-line short" />
+    </View> : null}
+    {error ? <View className="empty-state" role="status">
       <Text className="error">{error}</Text>
       <Button className="button ghost" onClick={() => failedPage ? movePage(failedPage) : void load()}>{failedPage ? "重试翻页" : "重试加载"}</Button>
     </View> : null}
-    {notice ? <View><Text>{notice}</Text>{createdJob ? <Button className="button ghost" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
+    {notice ? <View className="page-head-meta"><Text>{notice}</Text>{createdJob ? <Button className="button ghost compact" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
     {configureError && !inlineConfigure ? <View className="card"><Text className="error">{configureError}</Text><Button className="button ghost" onClick={() => void openConfigure()}>重新配置</Button></View> : null}
     {detail && !canWrite ? <Text className="muted">你在此项目中只有查看权限，无法选择素材或创建任务。</Text> : null}
+    {detail && (section === "members" || section === "settings") ? <ManagementFocus projectId={projectId} pane={section} /> : null}
     {detail && section === "materials" ? <View id="materials-list">
       <View className="project-heading"><Text className="section-heading">素材</Text></View>
       {canWrite ? <><Button className="button" disabled={uploading} onClick={upload}>选择图片或视频</Button><Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text></> : null}
@@ -532,14 +536,17 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       </Text>
       {pageControls("assets", detail.nextAssetCursor)}
     </View> : null}
-    {detail && section !== "materials" ? <View id="jobs-list">
+    {detail && (section === "tasks" || section === "results") ? <View id="jobs-list">
       <Text className="section-heading">{section === "tasks" ? "任务" : "结果"}</Text>
       {section === "results" ? <Text className="muted">结果按任务页显示。</Text> : null}
       {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}>
         <View className="job-head"><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title}</Text><Text className={`status-chip status-${item.status.toLowerCase()}`}>{JOB_STATUS_LABELS[item.status]}</Text></View>
         <Text className="muted">{formatDateTime(item.created_at)} · {item.id.slice(0, 8)}</Text>
       </Button>)}
-      {!displayedJobs.length ? <View><Text className="muted">{section === "results" ? "本页暂无重建结果" : "本页暂无任务"}</Text>{section === "results" ? <Button className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}</View> : null}
+      {!displayedJobs.length ? <View className="empty-state">
+        <Text>{section === "results" ? "本页暂无重建结果" : "本页暂无任务"}</Text>
+        {section === "results" ? <Button className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}
+      </View> : null}
       {pageControls("jobs", detail.nextJobCursor)}
     </View> : null}
     {canWrite && detail && section === "materials" ? <>

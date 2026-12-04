@@ -1,6 +1,7 @@
 import { Button, Text, View } from "@tarojs/components";
 import Taro, { useRouter } from "@tarojs/taro";
 import { useEffect, useRef, useState } from "react";
+import { BottomNav } from "../../bottom-nav";
 import { openHome } from "../../navigation";
 import { Screen, WorkspaceEntry } from "../../screen";
 import { ConfigureForm, type ConfigureState } from "./configure";
@@ -39,6 +40,7 @@ function focusView(value: string | undefined): FocusView | null {
 export default function FocusPage() {
   const params = useRouter()?.params ?? {};
   const view = focusView(params.view);
+  const [unread, setUnread] = useState(0);
   const legacy = params.view && Object.prototype.hasOwnProperty.call(LEGACY_SETTINGS, params.view) ? LEGACY_SETTINGS[params.view] : null;
   const projectId = params.id ?? "";
   const jobId = params.job ?? "";
@@ -51,17 +53,22 @@ export default function FocusPage() {
   if (legacy) {
     return <WorkspaceEntry><SettingsRedirect section={legacy.section} /></WorkspaceEntry>;
   }
+  const withNav = view === "notifications";
   return <WorkspaceEntry hasTarget={Boolean(view)}>
-    <Screen>
+    <Screen withNav={withNav}>
+      {view && view !== "notifications" ? <View className="page-head">
+        <View className="page-head-copy"><Text className="title">{TITLES[view]}</Text></View>
+      </View> : null}
       {!view ? <View className="card"><Text className="error">页面参数无效，请返回后重新打开。</Text></View> : null}
       {view && ((needsProject && !projectId) || (needsJob && !jobId)) ? <View className="card">
         {needsProject && !projectId ? <Text className="error">缺少项目参数，请返回项目重新打开。</Text> : null}
         {needsJob && !jobId ? <Text className="error">缺少任务参数，请返回任务列表重新打开。</Text> : null}
       </View> : null}
-      {view && LIBRARY_VIEWS.includes(view) ? <LibraryFocus view={view} /> : null}
+      {view && LIBRARY_VIEWS.includes(view) ? <LibraryFocus view={view} onUnreadChange={view === "notifications" ? setUnread : undefined} /> : null}
       {view === "project-management" && projectId ? <ManagementFocus projectId={projectId} /> : null}
       {view === "configure" && projectId ? <ConfigureFocus projectId={projectId} /> : null}
       {view && needsJob && projectId && jobId ? <JobFocus projectId={projectId} jobId={jobId} view={view} /> : null}
+      {withNav ? <BottomNav current="notifications" notificationCount={unread} /> : null}
     </Screen>
   </WorkspaceEntry>;
 }

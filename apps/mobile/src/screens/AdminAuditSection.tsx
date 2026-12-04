@@ -116,6 +116,8 @@ export function AdminAuditSection() {
       {rangeError ? <ErrorText>{rangeError}</ErrorText> : null}
 
       <Card>
+        <Text accessibilityRole="header" style={textStyles.heading}>筛选</Text>
+        <Text style={textStyles.muted}>按操作者、动作、项目与时间范围筛选审计记录。</Text>
         <Field
           label="操作者"
           value={actor}
@@ -166,7 +168,7 @@ export function AdminAuditSection() {
             key={entry.id}
             disabled={loading || !!error}
             onPress={() => setDetail(entry)}
-            style={{ minHeight: 48, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: 2 }}
+            style={{ minHeight: 56, paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: theme.divider, gap: 2 }}
           >
             <Text style={textStyles.body}>{entry.action}</Text>
             <Text style={textStyles.muted}>

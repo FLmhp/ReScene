@@ -26,7 +26,7 @@ function metaText(item: AppNotification): string {
   return NOTIFICATION_KIND_LABELS[item.kind as NotificationKind] ?? item.kind;
 }
 
-export function NotificationInbox() {
+export function NotificationInbox({ onUnreadChange }: { onUnreadChange?: (count: number) => void } = {}) {
   const [items, setItems] = useState<AppNotification[]>([]);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [kind, setKind] = useState<NotificationKind | "">("");
@@ -66,6 +66,7 @@ export function NotificationInbox() {
   const latestRefresh = useRef(refresh);
   latestRefresh.current = refresh;
 
+  useEffect(() => { onUnreadChange?.(unread); }, [onUnreadChange, unread]);
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => () => { requestId.current += 1; }, []);
   useDidShow(() => {
@@ -137,35 +138,43 @@ export function NotificationInbox() {
 
   return (
     <>
-      <View className="row">
-        <Text className="section-heading">通知{unread > 0 ? `（${unread}）` : ""}</Text>
-        <Button
-          className="button ghost compact"
-          disabled={marking || unread === 0}
-          loading={marking}
-          onClick={() => void mark()}
-        >
-          标记所有可见未读
-        </Button>
-      </View>
-      <View className="row" style={{ flexWrap: "wrap" }}>
-        <Button className={!unreadOnly ? "button compact" : "button ghost compact"} onClick={() => selectFilters(false, kind)}>
-          全部
-        </Button>
-        <Button className={unreadOnly ? "button compact" : "button ghost compact"} onClick={() => selectFilters(true, kind)}>
-          未读
-        </Button>
-      </View>
-      <View className="row" style={{ flexWrap: "wrap" }}>
-        {KINDS.map(([k, label]) => (
+      <View className="page-head">
+        <View className="page-head-copy">
+          <Text className="title">通知</Text>
+          <Text className="page-description">公告与任务结果会显示在这里。</Text>
+        </View>
+        <View className="page-head-meta">
+          <Text className={`status-chip${unread > 0 ? " status-running" : ""}`}>{unread > 0 ? `未读 ${unread}` : "全部已读"}</Text>
           <Button
-            key={k || "all"}
-            className={kind === k ? "button compact" : "button ghost compact"}
-            onClick={() => selectFilters(unreadOnly, k)}
+            className="button ghost compact"
+            disabled={marking || unread === 0}
+            loading={marking}
+            onClick={() => void mark()}
           >
-            {label}
+            标记所有可见未读
           </Button>
-        ))}
+        </View>
+      </View>
+      <View className="card">
+        <View className="filter-row">
+          <Button className={!unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(false, kind)}>
+            全部
+          </Button>
+          <Button className={unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(true, kind)}>
+            未读
+          </Button>
+        </View>
+        <View className="chip-row">
+          {KINDS.map(([k, label]) => (
+            <Button
+              key={k || "all"}
+              className={kind === k ? "button filter-chip" : "button ghost filter-chip"}
+              onClick={() => selectFilters(unreadOnly, k)}
+            >
+              {label}
+            </Button>
+          ))}
+        </View>
       </View>
       {error ? (
         <View className="card">
@@ -175,7 +184,10 @@ export function NotificationInbox() {
           </Button>
         </View>
       ) : null}
-      {items.length === 0 && !loading && !error ? <Text className="muted">暂无通知。</Text> : null}
+      {items.length === 0 && !loading && !error ? <View className="empty-state">
+        <Text>{unreadOnly || kind ? "没有符合筛选条件的通知。" : "暂无通知。"}</Text>
+        {unreadOnly || kind ? <Button className="button ghost" onClick={() => selectFilters(false, "")}>清除筛选</Button> : null}
+      </View> : null}
       {items.map((item) => (
         <View className="notification-row" key={item.id} role="button" onClick={() => void openDetail(item)}>
           <View className="notification-head">
@@ -217,10 +229,12 @@ function DetailView({
       <Button className="button ghost compact" onClick={onBack}>
         返回列表
       </Button>
-      <Text className="label">{item.title}</Text>
-      <Text className="muted">{metaText(item)}</Text>
+      <Text className="section-heading" aria-role="heading">{item.title}</Text>
+      <View className="chip-row">
+        <Text className="status-chip">{metaText(item)}</Text>
+        <Text className="muted">{formatDateTime(item.created_at)}</Text>
+      </View>
       <Text>{item.body || ""}</Text>
-      <Text className="muted">{formatDateTime(item.created_at)}</Text>
       {error ? <Text className="error">{error}</Text> : null}
       {!item.read_at ? (
         <Button className="button" loading={marking} onClick={onMark}>

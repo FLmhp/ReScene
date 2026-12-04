@@ -10,7 +10,7 @@ import { NotificationInbox } from "./inbox";
 
 function errorText(reason: unknown, fallback: string) { return reason instanceof ResceneApiError ? explainError(reason, reason.detail || fallback) : reason instanceof Error ? reason.message : fallback; }
 
-export function LibraryFocus({ view }: { view: string }) {
+export function LibraryFocus({ view, onUnreadChange }: { view: string; onUnreadChange?: (count: number) => void }) {
   const [error, setError] = useState("");
   const [name, setName] = useState(""); const [code, setCode] = useState(""); const [busy, setBusy] = useState(false);
   const lock = useRef(false); const attempt = useRef<{ name: string; key: string } | null>(null);
@@ -40,7 +40,7 @@ export function LibraryFocus({ view }: { view: string }) {
   return <>
     {view === "new-project" ? <View className="card"><Text className="label">项目名称</Text><Input className="input" maxlength={200} value={name} onInput={(e) => setName(e.detail.value)} /><Button className="button" disabled={busy || !name.trim()} loading={busy} onClick={() => void create()}>创建项目</Button></View> : null}
     {view === "claim-invite" ? <View className="card"><Text className="label">领取码</Text><Input className="input" maxlength={128} value={code} onInput={(e) => setCode(e.detail.value)} /><Button className="button" disabled={busy || !code.trim()} loading={busy} onClick={() => void claim()}>领取邀请</Button></View> : null}
-    {view === "notifications" ? <NotificationInbox /> : null}
+    {view === "notifications" ? <NotificationInbox onUnreadChange={onUnreadChange} /> : null}
     {error ? <View className="card"><Text className="error">{error}</Text></View> : null}
   </>;
 }

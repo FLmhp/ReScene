@@ -18,7 +18,7 @@ const TABS: { value: AdminTab; label: string }[] = [
 export function AdminScreen({ onBack }: { onBack: () => void }) {
   const [tab, setTab] = useState<AdminTab>("users");
   return (
-    <Screen scroll title="管理控制台" onBack={onBack}>
+    <Screen scroll title="管理控制台" description="管理用户、公告与审计日志。" onBack={onBack}>
       <Segmented value={tab} onChange={setTab} options={TABS} />
       <View style={{ display: tab === "users" ? "flex" : "none" }}>
         <AdminUserSection />

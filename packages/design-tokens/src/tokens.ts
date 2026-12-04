@@ -63,8 +63,29 @@ const ink = {
   },
 } satisfies Record<"light" | "dark", Palette>;
 
+/** shadcn zinc: neutral greys with a near-black primary; the default for every unsaved device. */
+const zinc = {
+  light: {
+    ...lightColors,
+    bg: "#FFFFFF", bgDeep: "#F4F4F5", bgSoft: "#FFFFFF", panel: "#FFFFFF", panelAlt: "#FAFAFA",
+    surface: "#FFFFFF", surfaceStrong: "#F4F4F5", border: "#E4E4E7", borderSoft: "#F4F4F5", divider: "#E4E4E7",
+    fg: "#09090B", muted: "#52525B", accent: "#18181B", accentStrong: "#09090B", accentAlt: "#3F3F46",
+    onAccent: "#FAFAFA", danger: "#B91C1C", success: "#15803D", warning: "#B45309",
+    overlay: "rgba(9,9,11,0.56)", ring: "#52525B",
+  },
+  dark: {
+    ...darkColors,
+    bg: "#09090B", bgDeep: "#131316", bgSoft: "#18181B", panel: "#111113", panelAlt: "#18181B",
+    surface: "rgba(255,255,255,0.04)", surfaceStrong: "rgba(255,255,255,0.08)", border: "#3F3F46",
+    borderSoft: "#27272A", divider: "#27272A", fg: "#FAFAFA", muted: "#A1A1AA", accent: "#FAFAFA",
+    accentStrong: "#FFFFFF", accentAlt: "#D4D4D8", onAccent: "#18181B", danger: "#FCA5A5",
+    success: "#86EFAC", warning: "#FCD34D", ring: "#A1A1AA",
+  },
+} satisfies Record<"light" | "dark", Palette>;
+
 /** Classical colourways are named with four-character phrases, colour word first. */
 export const COLORWAY_OPTIONS = [
+  { value: "zinc", label: "素白玄墨" },
   { value: "jade", label: "青瓷素影" },
   { value: "ultramarine", label: "群青远山" },
   { value: "ink", label: "墨染松烟" },
@@ -75,15 +96,16 @@ export const COLORWAY_OPTIONS = [
   { value: "custom", label: "自定主色" },
 ] as const;
 export type Colorway = (typeof COLORWAY_OPTIONS)[number]["value"];
-/** A device with no stored preference starts on the system theme and 群青远山. */
-export const DEFAULT_COLORWAY: Colorway = "ultramarine";
+/** A device with no stored preference starts on the system theme and 素白玄墨. */
+export const DEFAULT_COLORWAY: Colorway = "zinc";
 export const COLORWAY_STORAGE_KEY = "rescene-colorway";
 
-const palettes = { jade: { light: lightColors, dark: darkColors }, ultramarine, ink };
+const palettes = { zinc, jade: { light: lightColors, dark: darkColors }, ultramarine, ink };
 const primaryColors = { rouge: "#9E3150", cinnabar: "#B3483D", ochre: "#915A35", indigo: "#28536B" } as const;
 
 /** Hue samples shown by the rounded preview squares; independent of the active theme. */
 const PALETTE_PRIMARIES: Record<Exclude<Colorway, "custom">, string> = {
+  zinc: zinc.light.accent,
   jade: lightColors.accent,
   ultramarine: ultramarine.light.accent,
   ink: ink.light.accent,
@@ -226,7 +248,7 @@ export function deriveMonochromePalette(primary: string, dark: boolean): Palette
 }
 
 export function resolvePalette(colorway: Colorway, dark: boolean, customPrimary?: string): Palette {
-  if (colorway === "jade" || colorway === "ultramarine" || colorway === "ink") {
+  if (colorway === "zinc" || colorway === "jade" || colorway === "ultramarine" || colorway === "ink") {
     return palettes[colorway][dark ? "dark" : "light"];
   }
   return deriveMonochromePalette(colorway === "custom" ? customPrimary ?? DEFAULT_PRIMARY : primaryColors[colorway], dark);

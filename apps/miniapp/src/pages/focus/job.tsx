@@ -17,6 +17,7 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
   const [stages, setStages] = useState<JobStage[]>([]); const [logs, setLogs] = useState<JobLog[]>([]); const [level, setLevel] = useState<"" | "debug" | "info" | "warning" | "error">(""); const [logBusy, setLogBusy] = useState(false);
   const [logReady, setLogReady] = useState(false);
   const [logError, setLogError] = useState<{ message: string; older: boolean } | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const earlierRequest = useRef(0);
   const [shares, setShares] = useState<ShareSummary[]>([]); const [token, setToken] = useState(""); const [preset, setPreset] = useState(2); const [visible, setVisible] = useState(true); const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false); const generation = useRef(0);
   const reader = useRef<JobLogReader | null>(null);
@@ -69,21 +70,131 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
   async function createShare() { const base = (webBaseUrl ?? "").replace(/\/+$/, ""); if (!reconstruction || !canWrite || lock.current) return; if (!/^https:\/\/[^/?#\s]+(?:\/[^?#\s]*)?$/.test(base)) { setError("请配置有效的 HTTPS 小程序网页地址后创建分享。"); return; } lock.current = true; setBusy(true); try { const share = await client.createShare(reconstruction, PRESETS[preset].ms ? new Date(Date.now() + PRESETS[preset].ms).toISOString() : undefined); setToken(share.token); await loadShares(); } catch (reason) { setError(message(reason, "创建分享失败。")); } finally { lock.current = false; setBusy(false); } }
   async function revoke(id: string) { const result = await Taro.showModal({ title: "撤销分享", content: "撤销后该链接将无法访问。" }); if (!result.confirm) return; try { await client.revokeShare(id); setToken(""); await loadShares(); } catch (reason) { setError(message(reason, "撤销分享失败。")); } }
   const startedAt = view === "job" && job ? formatDateTime(job.started_at) : ""; const finishedAt = view === "job" && job ? formatDateTime(job.finished_at) : "";
-  return <>{error ? <View className="card"><Text className="error">{error}</Text>{!job || view === "job" ? <Button className="button ghost" onClick={() => void load()}>重试</Button> : view === "job-logs" ? <Button className="button ghost" onClick={() => void reader.current?.poll()}>重试</Button> : view === "shares" ? <Button className="button ghost" onClick={() => void loadShares()}>重试</Button> : null}</View> : null}{!job && !error ? <Text className="muted">加载中…</Text> : null}{job ? <>
-    {view === "job" ? <View className="card"><View className="job-head"><Text className="section-heading">{RECONSTRUCTION_PROFILES[job.profile].title}</Text><Text className={`status-chip status-${job.status.toLowerCase()}`}>{JOB_STATUS_LABELS[job.status]}</Text></View><Text className="muted">{stageLabel(job.current_stage)} · {Math.round(job.progress * 100)}%</Text><Progress percent={Math.round(job.progress * 100)} strokeWidth={5} borderRadius={6} activeColor={palette.accent} backgroundColor={palette.divider} />{startedAt ? <Text className="muted">开始时间：{startedAt}</Text> : null}{finishedAt ? <Text className="muted">结束时间：{finishedAt}</Text> : null}{stages.filter((stage) => stage.stage !== "queued").map((stage) => <View key={stage.id}><Text>{stageLabel(stage.stage)} · {stageStatusLabel(stage.status)} · {Math.round(stage.progress * 100)}%{stageMetricsSummary(stage.metrics) ? ` · ${stageMetricsSummary(stage.metrics)}` : ""}</Text>{stage.message && stage.stage !== "queued" ? <Text className="muted">{stage.message}</Text> : null}</View>)}{job.status === "QUEUED" ? <Text className="muted">{queuedJobHint(undefined)}</Text> : null}{job.status === "FAILED" && (job.error_code || job.error_message) ? <Text className="error">{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text> : null}{canWrite && ACTIVE[job.status] ? <Button className="button ghost" disabled={busy || job.cancel_requested} onClick={() => void change("cancel")}>{job.cancel_requested ? "取消中" : "取消任务"}</Button> : null}{canWrite && canRetryJob(job) ? <Button className="button ghost" disabled={busy} onClick={() => void change("retry")}>重试任务</Button> : null}{canWrite && job.error_code === "INVALID_INPUT" ? <Button className="button ghost" onClick={() => void replaceAssets()}>更换素材</Button> : null}{reconstruction ? <Button className="button" onClick={() => open("result")}>查看结果</Button> : null}<Button className="button ghost" onClick={() => open("job-logs")}>运行日志</Button></View> : null}
-    {view === "job-logs" ? <View className="card">
-      <View className="segmented">{([["", "全部"], ["debug", "调试"], ["info", "信息"], ["warning", "警告"], ["error", "错误"]] as const).map(([value, label]) => (
-        <Button key={value || "all"} className={`button tab${level === value ? " active" : ""}`} onClick={() => setLevel(value)}>{label}</Button>
-      ))}</View>
-      {logError ? <View><Text className="error">{logError.message}</Text><Button className="button ghost" disabled={logError.older && logBusy} onClick={() => {
-        if (logError.older) void earlier();
-        else { setLogError(null); void reader.current?.poll(); }
-      }}>重试</Button></View> : null}
-      {reader.current?.canLoadEarlier() ? <Button className="button ghost" disabled={logBusy} loading={logBusy} onClick={() => void earlier()}>加载更早</Button> : null}
-      {!logs.length && !logError ? <Text className="muted">{logReady ? "暂无运行日志。" : "正在加载运行日志…"}</Text> : null}
-      <ScrollView scrollY className="log-panel">{logs.map((row) => <Text className="log" key={row.id}>{formatDateTime(row.created_at)} · {row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`} · {row.level} · {row.message}</Text>)}</ScrollView>
+  const stageRows = stages.filter((stage) => stage.stage !== "queued");
+  const retry = !job || view === "job"
+    ? () => void load()
+    : view === "job-logs"
+      ? () => void reader.current?.poll()
+      : view === "shares"
+        ? () => void loadShares()
+        : null;
+  return <>{error ? <View className="card">
+    <Text className="error">{error}</Text>
+    {retry ? <Button className="button ghost" onClick={retry}>重试</Button> : null}
+  </View> : null}{!job && !error ? <View className="skeleton-stack" aria-live="polite">
+    <Text className="muted">正在加载任务…</Text>
+    <View className="skeleton-line" />
+    <View className="skeleton-line short" />
+  </View> : null}{job ? <>
+    {view === "job" ? <>
+      <View className="card job-summary">
+        <View className="job-title-row">
+          <Text className="job-title">{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
+          <Text className={`status-chip status-${job.status.toLowerCase()}`}>{JOB_STATUS_LABELS[job.status]}</Text>
+        </View>
+        <Text className="muted">{job.id.slice(0, 8)} · {stageLabel(job.current_stage)}</Text>
+        <View>
+          <View className="job-title-row">
+            <Text className="label">进度</Text>
+            <Text className="muted">{Math.round(job.progress * 100)}%</Text>
+          </View>
+          <Progress percent={Math.round(job.progress * 100)} strokeWidth={5} borderRadius={6} activeColor={palette.accent} backgroundColor={palette.divider} />
+        </View>
+        <View className="job-meta-grid">
+          <View className="job-meta-item"><Text className="job-meta-label">创建时间</Text><Text className="job-meta-value">{formatDateTime(job.created_at) || "—"}</Text></View>
+          <View className="job-meta-item"><Text className="job-meta-label">更新时间</Text><Text className="job-meta-value">{formatDateTime(job.updated_at) || "—"}</Text></View>
+          {startedAt ? <View className="job-meta-item"><Text className="job-meta-label">开始时间</Text><Text className="job-meta-value">{startedAt}</Text></View> : null}
+          {finishedAt ? <View className="job-meta-item"><Text className="job-meta-label">结束时间</Text><Text className="job-meta-value">{finishedAt}</Text></View> : null}
+        </View>
+        {job.status === "QUEUED" ? <Text className="muted">{queuedJobHint(undefined)}</Text> : null}
+      </View>
+      {job.status === "FAILED" && (job.error_code || job.error_message) ? <View className="card">
+        <Text className="section-heading">失败原因</Text>
+        <Text className="error">{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text>
+        {job.error_code === "INVALID_INPUT" ? <Text className="muted">更换无效素材后创建新任务。</Text> : null}
+        <Button className="details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? "收起详情" : "查看详情"}</Button>
+        {detailsOpen ? <View className="details-body">
+          <Text className="details-label">错误代码</Text>
+          <Text className="details-pre">{job.error_code || "—"}</Text>
+          <Text className="details-label">错误信息</Text>
+          <Text className="details-pre">{job.error_message || "—"}</Text>
+          <Text className="details-label">阶段数据</Text>
+          <Text className="details-pre">{stages.length ? JSON.stringify(stages, null, 2) : "—"}</Text>
+        </View> : null}
+      </View> : null}
+      <View className="card">
+        <Text className="section-heading">阶段</Text>
+        {stageRows.length ? <View className="stage-list">
+          {stageRows.map((stage) => <View key={stage.id} className={`stage-item ${stage.status}`}>
+            <View className="stage-rail" aria-hidden>
+              <View className="stage-dot" />
+              <View className="stage-line" />
+            </View>
+            <View className="stage-body">
+              <Text className="stage-name">{stageLabel(stage.stage)}</Text>
+              <Text className="stage-meta">{stageStatusLabel(stage.status)} · {Math.round(stage.progress * 100)}%{stageMetricsSummary(stage.metrics) ? ` · ${stageMetricsSummary(stage.metrics)}` : ""}</Text>
+              {stage.message ? <Text className="stage-meta">{stage.message}</Text> : null}
+            </View>
+          </View>)}
+        </View> : <Text className="muted">暂无阶段信息。</Text>}
+      </View>
+      <View className="card job-actions">
+        {canWrite && ACTIVE[job.status] ? <Button className="button ghost" disabled={busy || job.cancel_requested} onClick={() => void change("cancel")}>{job.cancel_requested ? "取消中" : "取消任务"}</Button> : null}
+        {canWrite && canRetryJob(job) ? <Button className="button ghost" disabled={busy} onClick={() => void change("retry")}>重试任务</Button> : null}
+        {canWrite && job.error_code === "INVALID_INPUT" ? <Button className="button ghost" onClick={() => void replaceAssets()}>更换素材</Button> : null}
+        {reconstruction ? <Button className="button" onClick={() => open("result")}>查看结果</Button> : null}
+        <Button className="button ghost" onClick={() => open("job-logs")}>运行日志</Button>
+      </View>
+    </> : null}
+    {view === "job-logs" ? <>
+      <View className="card">
+        <Text className="section-heading">筛选日志</Text>
+        <View className="chip-row">{([["", "全部"], ["debug", "调试"], ["info", "信息"], ["warning", "警告"], ["error", "错误"]] as const).map(([value, label]) => (
+          <Button key={value || "all"} className={`${level === value ? "button" : "button ghost"} filter-chip`} aria-pressed={level === value} onClick={() => setLevel(value)}>{label}</Button>
+        ))}</View>
+      </View>
+      <View className="card">
+        <View className="job-title-row"><Text className="section-heading">运行日志</Text><Text className="muted">{logs.length} 条</Text></View>
+        {logError ? <View>
+          <Text className="error">{logError.message}</Text>
+          <Button className="button ghost" disabled={logError.older && logBusy} onClick={() => {
+            if (logError.older) void earlier();
+            else { setLogError(null); void reader.current?.poll(); }
+          }}>重试</Button>
+        </View> : null}
+        {reader.current?.canLoadEarlier() ? <Button className="button ghost" disabled={logBusy} loading={logBusy} onClick={() => void earlier()}>加载更早</Button> : null}
+        {!logs.length && !logError ? <Text className="muted">{logReady ? "暂无运行日志。" : "正在加载运行日志…"}</Text> : null}
+        <ScrollView scrollY className="log-panel">{logs.map((row) => <Text className="log" key={row.id}>{formatDateTime(row.created_at)} · {row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`} · {row.level} · {row.message}</Text>)}</ScrollView>
+      </View>
+    </> : null}
+    {view === "result" ? <View className="card">
+      {reconstruction ? <>
+        <Text className="section-heading">{RECONSTRUCTION_PROFILES[job.profile].title} · {formatDateTime(job.created_at)}</Text>
+        <Text className="muted">复制链接到手机浏览器，用 ReScene 账号登录后查看场景。</Text>
+        <Button className="button" onClick={() => void copyViewer()}>复制浏览器查看链接</Button>
+        {canWrite ? <Button className="button ghost" onClick={() => open("shares")}>分享管理</Button> : null}
+      </> : <Text className="muted">此任务暂无重建结果。</Text>}
     </View> : null}
-    {view === "result" ? <View className="card">{reconstruction ? <><Text className="section-heading">{RECONSTRUCTION_PROFILES[job.profile].title} · {formatDateTime(job.created_at)}</Text><Text className="muted">复制链接到手机浏览器，用 ReScene 账号登录后查看场景。</Text><Button className="button" onClick={() => void copyViewer()}>复制浏览器查看链接</Button>{canWrite ? <Button className="button ghost" onClick={() => open("shares")}>分享管理</Button> : null}</> : <Text className="muted">此任务暂无重建结果。</Text>}</View> : null}
-    {view === "shares" ? <View className="card">{reconstruction && canWrite ? <><Text className="label">分享有效期</Text>{PRESETS.map((item, index) => <Button key={item.label} className={`button ghost${preset === index ? " active" : ""}`} onClick={() => setPreset(index)}>{item.label}</Button>)}<Button className="button" disabled={busy} loading={busy} onClick={() => void createShare()}>创建分享</Button>{token ? <View><Text className="muted">链接仅在创建时显示，请及时复制。</Text><Button className="button ghost" onClick={() => void Taro.setClipboardData({ data: `${(webBaseUrl ?? "").replace(/\/+$/, "")}/share/${encodeURIComponent(token)}` })}>复制新链接</Button>{apiBaseUrl ? <Image className="qr" src={client.shareQrUrl(token)} mode="aspectFit" /> : null}<Button className="button ghost" onClick={() => void Taro.navigateTo({ url: `/pages/viewer/index?share=${encodeURIComponent(token)}` })}>打开转发页面</Button></View> : null}{shares.map((share) => <View className="row" key={share.id}><Text>{share.id} · {share.revoked_at ? `已撤销 ${formatDateTime(share.revoked_at)}` : `有效期 ${formatDateTime(share.expires_at) || "不限"}`}</Text>{!share.revoked_at ? <Button className="button ghost compact" onClick={() => void revoke(share.id)}>撤销</Button> : null}</View>)}</> : <Text className="error">{reconstruction ? "此成果不可分享，或你没有分享权限。" : "此任务暂无重建结果。"}</Text>}</View> : null}
+    {view === "shares" ? <View className="card">
+      {reconstruction && canWrite ? <>
+        <Text className="section-heading">分享管理</Text>
+        <Text className="label">分享有效期</Text>
+        <View className="chip-row">{PRESETS.map((item, index) => <Button key={item.label} className={`${preset === index ? "button" : "button ghost"} filter-chip`} aria-pressed={preset === index} onClick={() => setPreset(index)}>{item.label}</Button>)}</View>
+        <Button className="button" disabled={busy} loading={busy} onClick={() => void createShare()}>创建分享</Button>
+        {token ? <View className="details-body">
+          <Text className="muted">链接仅在创建时显示，请及时复制。</Text>
+          <Button className="button ghost" onClick={() => void Taro.setClipboardData({ data: `${(webBaseUrl ?? "").replace(/\/+$/, "")}/share/${encodeURIComponent(token)}` })}>复制新链接</Button>
+          {apiBaseUrl ? <Image className="qr" src={client.shareQrUrl(token)} mode="aspectFit" /> : null}
+          <Button className="button ghost" onClick={() => void Taro.navigateTo({ url: `/pages/viewer/index?share=${encodeURIComponent(token)}` })}>打开转发页面</Button>
+        </View> : null}
+        {shares.length ? <View className="stage-list">{shares.map((share) => <View className="row" key={share.id}>
+          <View className="admin-user-copy">
+            <Text className="label">{share.id}</Text>
+            <Text className="muted">{share.revoked_at ? `已撤销 ${formatDateTime(share.revoked_at)}` : `有效期 ${formatDateTime(share.expires_at) || "不限"}`}</Text>
+          </View>
+          {!share.revoked_at ? <Button className="button ghost compact" onClick={() => void revoke(share.id)}>撤销</Button> : null}
+        </View>)}</View> : null}
+      </> : <Text className="error">{reconstruction ? "此成果不可分享，或你没有分享权限。" : "此任务暂无重建结果。"}</Text>}
+    </View> : null}
   </> : null}</>;
 }

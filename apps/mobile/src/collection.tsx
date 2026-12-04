@@ -13,12 +13,11 @@ import {
 } from "@rescene/schemas";
 import * as FileSystem from "expo-file-system/legacy";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, TextInput, View } from "react-native";
 
 import { useAppearance } from "./appearance";
 import { radii, spacing } from "./theme";
-import { Button, ScaledText as Text, useTextStyles } from "./ui";
+import { EmptyState, Sheet, ScaledText as Text, useTextStyles } from "./ui";
 import type { Palette } from "@rescene/design-tokens";
 
 export const PROJECT_STATE_LABELS = {
@@ -95,7 +94,7 @@ export function CollectionToolbar<V extends string, S extends string, F extends 
   views: readonly Option<V>[];
   onView: (value: V) => void;
 }) {
-  const { theme, scale, reduceMotion } = useAppearance();
+  const { theme, scale } = useAppearance();
   const styles = stylesFor(theme);
   const sortLabel = sorts.find((option) => option.id === sort)?.label ?? "";
   const filterLabel = filters.find((option) => option.id === filter)?.label ?? "";
@@ -119,7 +118,6 @@ export function CollectionToolbar<V extends string, S extends string, F extends 
         label="筛选"
         onChange={onFilter}
         options={filters}
-        reduceMotion={reduceMotion}
         theme={theme}
         value={filter}
         valueLabel={filterLabel}
@@ -129,7 +127,6 @@ export function CollectionToolbar<V extends string, S extends string, F extends 
         label="排序方式"
         onChange={onSort}
         options={sorts.map((option) => ({ id: option.id, label: `排序：${option.label}` }))}
-        reduceMotion={reduceMotion}
         theme={theme}
         value={sort}
         valueLabel={`排序：${sortLabel}`}
@@ -164,7 +161,7 @@ export function CollectionToolbar<V extends string, S extends string, F extends 
 }
 
 function Select<T extends string>({
-  label, value, valueLabel, options, onChange, flex, theme, reduceMotion,
+  label, value, valueLabel, options, onChange, flex, theme,
 }: {
   label: string;
   value: T;
@@ -173,11 +170,8 @@ function Select<T extends string>({
   onChange: (value: T) => void;
   flex: number;
   theme: Palette;
-  reduceMotion: boolean;
 }) {
   const styles = stylesFor(theme);
-  const textStyles = useTextStyles();
-  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return <>
@@ -191,40 +185,21 @@ function Select<T extends string>({
       <Text numberOfLines={1} style={styles.selectText}>{valueLabel}</Text>
       <Text aria-hidden style={[styles.selectChevron, { color: theme.muted }]}>▾</Text>
     </Pressable>
-    <Modal
-      animationType={reduceMotion ? "none" : "fade"}
-      onRequestClose={close}
-      statusBarTranslucent
-      transparent
-      visible={open}
-    >
-      <View style={styles.modalRoot}>
-        <Pressable accessibilityLabel={`关闭${label}`} accessibilityRole="button" onPress={close} style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }]} />
-        <View style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>
-          <View style={styles.sheetHeader}>
-            <Text accessibilityRole="header" style={textStyles.heading}>{label}</Text>
-            <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={8} onPress={close} style={styles.sheetClose}>
-              <Text style={styles.sheetCloseText}>关闭</Text>
-            </Pressable>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled" style={styles.sheetScroll}>
-            {options.map((option) => {
-              const selected = option.id === value;
-              return <Pressable
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                key={option.id}
-                onPress={() => { onChange(option.id); close(); }}
-                style={[styles.option, selected && styles.optionActive]}
-              >
-                <Text style={[styles.optionText, selected && styles.optionTextActive]}>{option.label}</Text>
-                {selected ? <Text aria-hidden style={styles.optionCheck}>✓</Text> : null}
-              </Pressable>;
-            })}
-          </ScrollView>
-        </View>
-      </View>
-    </Modal>
+    <Sheet onClose={close} title={label} visible={open}>
+      {options.map((option) => {
+        const selected = option.id === value;
+        return <Pressable
+          accessibilityRole="radio"
+          accessibilityState={{ checked: selected }}
+          key={option.id}
+          onPress={() => { onChange(option.id); close(); }}
+          style={[styles.option, selected && styles.optionActive]}
+        >
+          <Text style={[styles.optionText, selected && styles.optionTextActive]}>{option.label}</Text>
+          {selected ? <Text aria-hidden style={styles.optionCheck}>✓</Text> : null}
+        </Pressable>;
+      })}
+    </Sheet>
   </>;
 }
 
@@ -243,11 +218,12 @@ export function CollectionFooter({ shown, total, noun, sortLabel, direction }: {
 }
 
 export function CollectionEmpty({ filtered, empty, onClear }: { filtered: boolean; empty: string; onClear: () => void }) {
-  const textStyles = useTextStyles();
-  return <View style={{ gap: spacing.sm, paddingVertical: spacing.lg }}>
-    <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{filtered ? "没有符合条件的内容。" : empty}</Text>
-    {filtered ? <View style={{ alignSelf: "flex-start" }}><Button label="清除筛选" onPress={onClear} tone="ghost" /></View> : null}
-  </View>;
+  return <EmptyState
+    actionLabel={filtered ? "清除筛选" : undefined}
+    description={filtered ? "调整筛选或搜索条件后再试。" : undefined}
+    onAction={filtered ? onClear : undefined}
+    title={filtered ? "没有符合条件的内容" : empty}
+  />;
 }
 
 function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
@@ -266,11 +242,11 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   search: {
     minHeight: 44,
     paddingHorizontal: spacing.md,
-    paddingVertical: 8,
+    paddingVertical: spacing.sm,
     borderWidth: 1,
     borderColor: theme.border,
-    borderRadius: radii.md,
-    backgroundColor: theme.panel,
+    borderRadius: radii.sm,
+    backgroundColor: theme.bgSoft,
   },
   row: { flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
   select: {
@@ -282,7 +258,7 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     paddingHorizontal: spacing.md,
     borderWidth: 1,
     borderColor: theme.border,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     backgroundColor: theme.panel,
   },
   selectText: { flex: 1, minWidth: 0, color: theme.fg, fontSize: 14, lineHeight: 20 },
@@ -294,18 +270,18 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: theme.border,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     backgroundColor: theme.panel,
   },
   iconText: { fontSize: 18, lineHeight: 22, fontWeight: "600" },
   segmented: {
     flexDirection: "row",
     gap: 2,
-    padding: 2,
+    padding: 3,
     borderWidth: 1,
-    borderColor: theme.border,
-    borderRadius: radii.md,
-    backgroundColor: theme.panelAlt,
+    borderColor: theme.divider,
+    borderRadius: radii.sm,
+    backgroundColor: theme.bgDeep,
   },
   segment: {
     flex: 1,
@@ -316,25 +292,9 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     paddingHorizontal: 6,
     borderRadius: radii.sm,
   },
-  segmentActive: { backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.borderSoft },
+  segmentActive: { backgroundColor: theme.panel, borderWidth: 1, borderColor: theme.border },
   segmentText: { color: theme.muted, fontSize: 13, lineHeight: 18, fontWeight: "500" },
   segmentTextActive: { color: theme.fg, fontWeight: "600" },
-  modalRoot: { flex: 1, justifyContent: "flex-end" },
-  sheet: {
-    gap: spacing.sm,
-    maxHeight: "82%",
-    paddingTop: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    borderTopWidth: 1,
-    borderColor: theme.divider,
-    backgroundColor: theme.panel,
-  },
-  sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md, minHeight: 44 },
-  sheetClose: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center" },
-  sheetCloseText: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  sheetScroll: { flexGrow: 0 },
   option: {
     minHeight: 48,
     flexDirection: "row",
@@ -342,10 +302,11 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     justifyContent: "space-between",
     gap: spacing.md,
     paddingHorizontal: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.divider,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: theme.divider,
   },
-  optionActive: { backgroundColor: theme.surfaceStrong },
+  optionActive: { backgroundColor: theme.bgDeep, borderColor: theme.border },
   optionText: { color: theme.fg, fontSize: 16, lineHeight: 22 },
   optionTextActive: { fontWeight: "600" },
   optionCheck: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "700" },

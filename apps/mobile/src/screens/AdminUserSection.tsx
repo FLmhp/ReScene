@@ -7,7 +7,7 @@ import { Avatar } from "../Avatar";
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
 import { spacing } from "../theme";
 import { useAppearance } from "../appearance";
-import { Button, Card, ErrorText, Field, ScaledText as Text, Segmented, useTextStyles } from "../ui";
+import { Badge, Button, Card, ErrorText, Field, ScaledText as Text, Segmented, useTextStyles } from "../ui";
 
 import { AdminConfirmSheet } from "./AdminConfirmSheet";
 import { AdminPage } from "./AdminPage";
@@ -277,16 +277,23 @@ export function AdminUserSection() {
 
   return (
     <View style={{ gap: spacing.md }}>
-      <Button label="创建账号" onPress={() => { setError(""); setCreating(true); }} disabled={!owner || working} />
       {listError ? <><ErrorText>{listError}</ErrorText><Button label="重试" tone="ghost" onPress={() => setRevision((value) => value + 1)} /></> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{notice}</Text> : null}
       <Card>
+        <Text accessibilityRole="header" style={textStyles.heading}>筛选</Text>
+        <Text style={textStyles.muted}>按用户名、邮箱、状态或角色查找账户。</Text>
         <Field label="搜索用户名或邮箱" value={query} onChangeText={(value) => { setQuery(value); setPage(0); }} placeholder="用户名或邮箱" />
         <Segmented value={statusFilter} onChange={(value) => { setStatusFilter(value); setPage(0); }} options={STATUSES} />
         <Segmented value={adminFilter} onChange={(value) => { setAdminFilter(value); setPage(0); }} options={ROLES} />
       </Card>
       <Card>
-        <Text accessibilityRole="header" style={textStyles.heading}>用户管理</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.md, flexWrap: "wrap" }}>
+          <View style={{ flex: 1, minWidth: 120, gap: 2 }}>
+            <Text accessibilityRole="header" style={textStyles.heading}>用户</Text>
+            <Text style={textStyles.muted}>{directory ? `共 ${directory.total} 个账户` : "正在加载账户…"}</Text>
+          </View>
+          <Button label="创建账号" onPress={() => { setError(""); setCreating(true); }} disabled={!owner || working} />
+        </View>
         {loading && !directory ? <Text style={textStyles.muted}>正在加载用户…</Text> : null}
         {!loading && !listError && directory && users.length === 0 ? <Text style={textStyles.muted}>没有匹配的账户。</Text> : null}
         {users.map((user) => (
@@ -302,7 +309,15 @@ export function AdminUserSection() {
             <View style={{ flex: 1 }}>
               <Text style={textStyles.body}>{user.username ?? user.email}</Text>
               {user.username ? <Text style={textStyles.muted}>{user.email}</Text> : null}
-              <Text style={textStyles.muted}>{user.is_admin ? "管理员" : "成员"} · {user.active ? "启用" : "已停用"}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: 2 }}>
+                <Badge label={user.is_admin ? "管理员" : "成员"} variant="secondary" />
+                <Badge
+                  dot
+                  label={user.active ? "启用" : "已停用"}
+                  tone={user.active ? theme.success : theme.danger}
+                  variant="outline"
+                />
+              </View>
             </View>
             <Text style={textStyles.muted}>详情</Text>
           </Pressable>
@@ -310,23 +325,29 @@ export function AdminUserSection() {
         {directory ? <Pager page={page} total={directory.total} disabled={locked} onChange={setPage} /> : null}
       </Card>
 
-      {confirmProps || creating || detailFor ? (
-        <AdminPage title={confirmProps ? "确认操作" : creating ? "创建账号" : "账号详情"} busy={working} onBack={leaveSecondary}>
+      {confirmProps ? (
+        <AdminConfirmSheet {...confirmProps} busy={working} disabled={!owner || (confirm?.kind === "password" && password.length < 12)} onCancel={leaveSecondary}>
           {error ? <ErrorText>{error}</ErrorText> : null}
-          {confirmProps ? (
-            <AdminConfirmSheet {...confirmProps} busy={working} disabled={!owner || (confirm?.kind === "password" && password.length < 12)} onCancel={leaveSecondary}>
-              {confirm?.kind === "password" ? <Field label="新密码（至少 12 位）" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /> : null}
-            </AdminConfirmSheet>
-          ) : creating ? (
-            <Card>
-              <Field label="邮箱" value={newEmail} onChangeText={setNewEmail} keyboardType="email-address" autoComplete="email" />
-              <Field label="初始密码（至少 12 位）" value={newPassword} onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" />
-              <Pressable style={{ minHeight: 44, justifyContent: "center" }} accessibilityRole="checkbox" accessibilityState={{ checked: newAdmin }} onPress={() => setNewAdmin(!newAdmin)}>
-                <Text style={textStyles.body}>{newAdmin ? "☑" : "☐"} 管理员权限</Text>
-              </Pressable>
-              <Button disabled={!owner || working || !newEmail.trim() || newPassword.length < 12} label={working ? "创建中…" : "创建账号"} onPress={createAccount} />
-            </Card>
-          ) : detailError ? (
+          {confirm?.kind === "password" ? <Field label="新密码（至少 12 位）" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" /> : null}
+        </AdminConfirmSheet>
+      ) : null}
+      {creating ? (
+        <AdminPage title="创建账号" busy={working} onBack={leaveSecondary}>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <Card>
+            <Field label="邮箱" value={newEmail} onChangeText={setNewEmail} keyboardType="email-address" autoComplete="email" />
+            <Field label="初始密码（至少 12 位）" value={newPassword} onChangeText={setNewPassword} secureTextEntry autoComplete="new-password" />
+            <Pressable style={{ minHeight: 44, justifyContent: "center" }} accessibilityRole="checkbox" accessibilityState={{ checked: newAdmin }} onPress={() => setNewAdmin(!newAdmin)}>
+              <Text style={textStyles.body}>{newAdmin ? "☑" : "☐"} 管理员权限</Text>
+            </Pressable>
+            <Button disabled={!owner || working || !newEmail.trim() || newPassword.length < 12} label={working ? "创建中…" : "创建账号"} onPress={createAccount} />
+          </Card>
+        </AdminPage>
+      ) : null}
+      {detailFor && !creating ? (
+        <AdminPage title="账号详情" busy={working} onBack={leaveSecondary}>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          {detailError ? (
             <><ErrorText>{detailError}</ErrorText><Button label="重试" tone="ghost" onPress={() => setRevision((value) => value + 1)} /></>
           ) : detail ? (
             <Card>
