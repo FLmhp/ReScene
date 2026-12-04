@@ -56,7 +56,7 @@ export function ProjectCard({ client, project, summary, onOpen, view = "list" }:
             <span className="role-chip" data-role={project.effective_role}>{ROLE_LABELS[project.effective_role]}</span>
             <span>{detail ? `${detail.asset_count} 张素材${updated ? ` · ${updated}` : ""}` : "查看素材"}</span>
           </p>
-          {job ? <p className="project-last-job"><span className="status-chip" data-status={job.status}>{JOB_STATUS_LABELS[job.status]}</span><span>{RECONSTRUCTION_PROFILES[job.profile].title}</span></p> : null}
+          {job ? <p className="project-last-job"><span className="status-chip" data-status={job.status}>{JOB_STATUS_LABELS[job.status]}</span><span>{RECONSTRUCTION_PROFILES[job.profile].title}</span></p> : <p className="project-last-job"><span className="status-chip">未开始</span></p>}
         </>
       )}
     </div>

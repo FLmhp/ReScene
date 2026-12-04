@@ -19,7 +19,7 @@ import { AvatarThumbnail } from "./Avatar";
 
 export type AdminConsoleProps = { client: ResceneClient; onMessage: (text: string) => void };
 
-type Tab = "users" | "announcements" | "logs";
+type Tab = "users" | "announcements" | "logs" | "export";
 type ActiveFilter = "all" | "active" | "inactive";
 type RoleFilter = "all" | "admin" | "member";
 
@@ -28,6 +28,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "users", label: "用户管理" },
   { id: "announcements", label: "公告管理" },
   { id: "logs", label: "审计日志" },
+  { id: "export", label: "导出" },
 ];
 const LEVEL_LABEL = ANNOUNCEMENT_LEVEL_LABELS;
 
@@ -164,34 +165,40 @@ export function AdminConsole({ client, onMessage }: AdminConsoleProps) {
 
   return (
     <div className="admin-console">
-      <div className="admin-layout">
-        <div className="admin-sidebar">
-          <h2 className="admin-sidebar-title">管理控制台</h2>
-          <div className="admin-tabs admin-categories" role="tablist" aria-label="管理栏目">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
+      <header className="page-heading admin-page-heading">
+        <div>
+          <h1>管理控制台</h1>
+          <p className="muted page-description">管理账户、公告与全局审计日志。</p>
         </div>
-        <div className="admin-content">
-          <section className={`admin-panel${tab === "users" ? " active" : ""}`} aria-hidden={tab !== "users"}>
-            <UsersTab client={client} onMessage={onMessage} self={self} />
-          </section>
-          <section className={`admin-panel${tab === "announcements" ? " active" : ""}`} aria-hidden={tab !== "announcements"}>
-            <AnnouncementsTab client={client} onMessage={onMessage} />
-          </section>
-          <section className={`admin-panel${tab === "logs" ? " active" : ""}`} aria-hidden={tab !== "logs"}>
-            <LogsTab client={client} onMessage={onMessage} />
-          </section>
-        </div>
+      </header>
+      <div className="admin-tabs tabs" role="tablist" aria-label="管理栏目">
+        {TABS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            id={`admin-tab-${item.id}`}
+            aria-selected={tab === item.id}
+            aria-controls={`admin-panel-${item.id}`}
+            onClick={() => setTab(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      <div className="admin-content">
+        <section id="admin-panel-users" role="tabpanel" aria-labelledby="admin-tab-users" className={`admin-panel${tab === "users" ? " active" : ""}`} aria-hidden={tab !== "users"}>
+          <UsersTab client={client} onMessage={onMessage} self={self} />
+        </section>
+        <section id="admin-panel-announcements" role="tabpanel" aria-labelledby="admin-tab-announcements" className={`admin-panel${tab === "announcements" ? " active" : ""}`} aria-hidden={tab !== "announcements"}>
+          <AnnouncementsTab client={client} onMessage={onMessage} />
+        </section>
+        <section id="admin-panel-logs" role="tabpanel" aria-labelledby="admin-tab-logs" className={`admin-panel${tab === "logs" ? " active" : ""}`} aria-hidden={tab !== "logs"}>
+          <LogsTab client={client} onMessage={onMessage} />
+        </section>
+        <section id="admin-panel-export" role="tabpanel" aria-labelledby="admin-tab-export" className={`admin-panel${tab === "export" ? " active" : ""}`} aria-hidden={tab !== "export"}>
+          <ExportTab client={client} onMessage={onMessage} />
+        </section>
       </div>
     </div>
   );
@@ -886,6 +893,53 @@ function AnnouncementsTab({ client, onMessage }: AdminConsoleProps) {
           onCancel={() => setConfirming(null)}
         />
       ) : null}
+    </section>
+  );
+}
+
+function ExportTab({ client, onMessage }: AdminConsoleProps) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function download() {
+    setBusy(true);
+    setError("");
+    let url: string | null = null;
+    try {
+      const blob = await client.auditCsv({});
+      url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "audit.csv";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      onMessage("审计日志已导出");
+    } catch (failure: unknown) {
+      const text = explainError(failure, "导出失败");
+      setError(text);
+      onMessage(text);
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="admin-section" aria-busy={busy}>
+      <header className="admin-content-header">
+        <div>
+          <h2>导出</h2>
+          <p className="muted">导出全部审计日志为 CSV，包含时间、操作者、动作、目标与元数据。</p>
+        </div>
+      </header>
+      {error ? <p role="alert" className="error">{error}</p> : null}
+      <div className="admin-export">
+        <p className="muted">文件不包含项目素材内容，仅包含审计记录。</p>
+        <button type="button" className="primary" disabled={busy} onClick={() => void download()}>
+          {busy ? "正在导出…" : error ? "重试导出" : "下载审计 CSV"}
+        </button>
+      </div>
     </section>
   );
 }

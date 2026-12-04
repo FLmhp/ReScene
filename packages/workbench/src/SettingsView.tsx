@@ -107,6 +107,7 @@ export function SettingsView({
         <nav ref={navRef} className="settings-nav" aria-label="设置分类">
           <input ref={searchRef} type="search" className="settings-search" aria-label={DISPLAY_COPY.search}
             placeholder={DISPLAY_COPY.search} value={query} onChange={(event) => setQuery(event.target.value)} />
+          <p className="settings-nav-label">设置</p>
           <div className="settings-nav-tabs">
             {matchingSections.map(item => (
               <button
@@ -132,7 +133,7 @@ export function SettingsView({
             ))}
             {showAdmin && (
               <div className="settings-admin-group">
-                <button type="button" data-category="admin" onClick={onOpenAdmin}>管理控制台</button>
+                <button type="button" data-category="admin" onClick={onOpenAdmin}>打开管理控制台</button>
               </div>
             )}
           </div>
@@ -171,7 +172,7 @@ export function SettingsView({
                       <AccountProfile key={user.id} client={client} user={user} onUpdate={onUserUpdate} onMessage={onMessage} />
                       <div className="settings-actions">
                         <button type="button" onClick={() => setAccountPage("password")}>修改密码</button>
-                        <button type="button" onClick={onSignOut}>退出登录</button>
+                        <button type="button" className="danger" onClick={onSignOut}>退出登录</button>
                       </div>
                     </>
                   ) : (

@@ -23,7 +23,7 @@ import type {
   WorkerStatus,
 } from "@rescene/schemas";
 import { inspectMedia, newIdempotencyKey, SAMPLE_SIDE, summarizeMediaWarnings, type UploadAdapter } from "@rescene/uploader";
-import { type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { COLORWAY_STORAGE_KEY, DISPLAY_STORAGE_KEY, THEME_STORAGE_KEY, applyDisplayToRoot, displayPreferences, themePreference } from "@rescene/design-tokens";
 import {
   ASSET_FILTERS, ASSET_PREFS_KEY, ASSET_SORTS, ASSET_VIEWS, PROJECT_FILTERS, PROJECT_PREFS_KEY, PROJECT_SORTS,
@@ -157,7 +157,13 @@ const AUTH_DESCRIPTIONS: Record<AuthMode, string> = {
   register: "此邮箱用于登录和找回密码。",
 };
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const PANES = [{ key: "materials", label: "素材" }, { key: "tasks", label: "任务" }, { key: "results", label: "结果" }] as const;
+const PANES = [
+  { key: "materials", label: "素材" },
+  { key: "tasks", label: "任务" },
+  { key: "results", label: "结果" },
+  { key: "members", label: "成员" },
+  { key: "settings", label: "项目设置" },
+] as const;
 const NOTIFY_PAGE_SIZE = 20;
 type UploadItem = { name: string; progress: number; status: string; file?: File; projectId?: string; retryable?: boolean };
 type UploadBatch = { items: UploadItem[]; busy: boolean };
@@ -201,6 +207,37 @@ const ASSET_COLUMNS: readonly { key: AssetSortKey; label: string; numeric?: bool
   { key: "size", label: "大小", numeric: true },
   { key: "status", label: "状态" },
 ];
+const PAGE_LABELS: Record<Exclude<typeof PAGE_KEYS[number], "">, string> = {
+  "new-project": "新建项目",
+  "claim-invite": "领取邀请",
+  configure: "配置重建",
+  job: "任务详情",
+  "job-logs": "运行日志",
+  result: "成果详情",
+  downloads: "下载与校验",
+  shares: "分享管理",
+  "project-management": "项目管理",
+};
+const PAGE_KEYS = ["", "new-project", "claim-invite", "configure", "job", "job-logs", "result", "downloads", "shares", "project-management"] as const;
+
+function NavIcon({ name }: { name: "projects" | "bell" | "settings" | "shield" | "collapse" | "expand" }) {
+  const shared = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  if (name === "projects") return <svg {...shared}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>;
+  if (name === "bell") return <svg {...shared}><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.7 21a2 2 0 0 1-3.4 0" /></svg>;
+  if (name === "settings") return <svg {...shared}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>;
+  if (name === "shield") return <svg {...shared}><path d="M12 3 4.5 6v5c0 4.5 3.2 8.2 7.5 10 4.3-1.8 7.5-5.5 7.5-10V6z" /><path d="m9 12 2 2 4-4" /></svg>;
+  return <svg {...shared}><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M9 3v18" />{name === "collapse" ? <path d="m15 9-3 3 3 3" /> : <path d="m13 9 3 3-3 3" />}</svg>;
+}
+
+function EyeIcon({ off }: { off: boolean }) {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="butt" strokeLinejoin="miter" strokeMiterlimit="10" aria-hidden="true">
+      <path d="M1.5 12C5 6.5 8.5 5.5 12 5.5S19 6.5 22.5 12C19 17.5 15.5 18.5 12 18.5S5 17.5 1.5 12Z" />
+      <circle cx="12" cy="12" r="3" />
+      {off ? <path d="M3.5 3.5 20.5 20.5" /> : null}
+    </svg>
+  );
+}
 
 export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
   const [token, setToken] = useState(client.getToken() ?? "");
@@ -329,8 +366,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const jobHeadingRef = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<"project" | "admin">("project");
   const [navOpen, setNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [failureDetailsOpen, setFailureDetailsOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches);
-  const [loginArt, setLoginArt] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const shellRef = useRef<HTMLElement>(null);
   const mobileBarRef = useRef<HTMLElement>(null);
@@ -427,19 +466,34 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     setAssetPrefs(storedAssetPrefs());
   }, []);
   useEffect(() => {
+    try {
+      setSidebarCollapsed(localStorage.getItem("rescene-sidebar-collapsed") === "1");
+    } catch { /* Storage can be unavailable; the wide sidebar starts expanded. */ }
+  }, []);
+  function toggleSidebar() {
+    setSidebarCollapsed((current) => {
+      const next = !current;
+      try { localStorage.setItem("rescene-sidebar-collapsed", next ? "1" : "0"); } catch { /* ignore */ }
+      return next;
+    });
+  }
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const close = (event: PointerEvent) => {
+      if (event.target instanceof Element && !event.target.closest(".sidebar-account")) setAccountMenuOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountMenuOpen(false); };
+    document.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); window.removeEventListener("keydown", escape); };
+  }, [accountMenuOpen]);
+  useEffect(() => { setAccountMenuOpen(false); }, [rootPage, selected, view]);
+  useEffect(() => {
     const query = window.matchMedia("(max-width: 1024px)");
     const sync = () => {
       setNarrow(query.matches);
       if (!query.matches) setNavOpen(false);
     };
-    sync();
-    query.addEventListener("change", sync);
-    return () => query.removeEventListener("change", sync);
-  }, []);
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const query = window.matchMedia("(min-width: 960px)");
-    const sync = () => setLoginArt(query.matches);
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
@@ -778,6 +832,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const finishedAt = page === "job" && latest ? formatDateTime(latest.finished_at) : "";
   const latestRef = useRef<Job | null>(null);
   latestRef.current = latest ?? null;
+  useEffect(() => { setFailureDetailsOpen(false); }, [latest?.id]);
   const loadedProjectId = detail?.id;
   useEffect(() => {
     if (!loadedProjectId || !selectedJob || listedJob) return;
@@ -1563,7 +1618,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     const confirmLabel = authMode === "reset" ? "确认新密码" : "确认密码";
     // The send button stays outside the label so the input's accessible name is just 验证码.
     const codeField = (
-      <div className="auth-field code-field">
+      <div className="auth-field">
         <label htmlFor="auth-code">验证码</label>
         <div className="code-row">
           <input id="auth-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} required placeholder="6 位数字" value={authCode} onChange={(event) => setAuthCode(event.target.value.replace(/\D/g, "").slice(0, 6))} />
@@ -1578,68 +1633,190 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         <input id="auth-email" name="email" type="email" required autoComplete="email" value={authEmail} onChange={(event) => changeAuthEmail(event.target.value)} />
       </div>
     );
-    const passwordField = (label: string, autoComplete: "current-password" | "new-password", requireLength: boolean) => (
+    const passwordField = (
+      label: string,
+      autoComplete: "current-password" | "new-password",
+      requireLength: boolean,
+      options?: { labelAction?: ReactNode; describedBy?: string; showHint?: boolean },
+    ) => (
       <div className="auth-field">
-        <label htmlFor="auth-password">{label}</label>
+        {options?.labelAction ? (
+          <div className="auth-label-row">
+            <label htmlFor="auth-password">{label}</label>
+            {options.labelAction}
+          </div>
+        ) : <label htmlFor="auth-password">{label}</label>}
         <div className="password-input">
-          <input id="auth-password" name="password" type={showPassword ? "text" : "password"} required minLength={requireLength ? 12 : undefined} autoComplete={autoComplete} aria-describedby={requireLength ? "auth-password-hint" : undefined} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} />
-          <button type="button" className="password-toggle-btn" aria-controls="auth-password" onClick={() => setShowPassword((value) => !value)}>{showPassword ? "隐藏密码" : "显示密码"}</button>
+          <input id="auth-password" name="password" type={showPassword ? "text" : "password"} required minLength={requireLength ? 12 : undefined} autoComplete={autoComplete} aria-describedby={requireLength ? options?.describedBy ?? "auth-password-hint" : undefined} value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} />
+          <button type="button" className="password-toggle-btn" aria-controls="auth-password" aria-label={showPassword ? "隐藏密码" : "显示密码"} onClick={() => setShowPassword((value) => !value)}><EyeIcon off={showPassword} /></button>
         </div>
-        {requireLength && <p id="auth-password-hint" className="field-hint">至少 12 位。</p>}
+        {requireLength && options?.showHint !== false ? <p id="auth-password-hint" className="field-hint">至少 12 位。</p> : null}
       </div>
     );
-    const confirmField = (label: string) => (
+    const confirmField = (label: string, describedBy?: string) => (
       <div className="auth-field">
         <label htmlFor="auth-confirm">{label}</label>
-        <input id="auth-confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} />
+        <input id="auth-confirm" name="confirm" type="password" required minLength={12} autoComplete="new-password" aria-describedby={describedBy} value={authConfirm} onChange={(event) => setAuthConfirm(event.target.value)} />
       </div>
+    );
+    const forgotPassword = (
+      <button type="button" className="text-action auth-label-action" disabled={authBusy} onClick={() => switchAuthMode("reset")}>忘记密码</button>
     );
     return (
       <main className="login-shell">
-        <section className="login-card">
-          <div className="brand login-brand"><span className="mark"><BrandMark size={28} /></span><strong>ReScene</strong></div>
-          <h1 ref={authHeadingRef} tabIndex={-1}>{AUTH_TITLES[authMode]}</h1>
-          <p className="auth-description">{AUTH_DESCRIPTIONS[authMode]}</p>
-          <form onSubmit={authSubmit}>
-            <div className="auth-fields">
-              {authMode === "login" ? (
-                <div className="auth-field">
-                  <label htmlFor="auth-identifier">邮箱或用户名</label>
-                  <input id="auth-identifier" name="identifier" type="text" required autoComplete="username" autoCapitalize="off" autoCorrect="off" value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} />
-                </div>
-              ) : emailField}
-              {authMode === "code" || authMode === "reset" ? codeField : null}
-              {authMode !== "code" ? passwordField(passwordLabel, authMode === "login" ? "current-password" : "new-password", authMode !== "login") : null}
-              {authMode === "reset" || authMode === "register" ? confirmField(confirmLabel) : null}
-            </div>
-            {feedback}
-            <button type="submit" disabled={authBusy}>{authPending ? "请稍候…" : submitLabel}</button>
-          </form>
-          {authMode === "login" ? (
-            <div className="auth-secondary">
-              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("code")}>使用邮箱验证码登录</button>
-              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("reset")}>忘记密码</button>
-            </div>
-          ) : null}
-          <div className="auth-switch">
-            {authMode === "login" ? (
-              <><span>还没有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("register")}>注册账号</button></>
-            ) : authMode === "register" ? (
-              <><span>已有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>返回登录</button></>
-            ) : (
-              <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>{authMode === "code" ? "使用密码登录" : "返回登录"}</button>
-            )}
+        <div className="login-stack">
+          <div className="login-brand">
+            <span className="login-brand-mark" aria-hidden="true"><BrandMark size={24} /></span>
+            <span>ReScene</span>
           </div>
-        </section>
-        <div className="login-visual" aria-hidden="true">
-          {loginArt && <img className="login-visual-image" src="/login-visual.jpg" alt="" width={1600} height={1000} loading="lazy" decoding="async" />}
+          <section className="login-card" aria-labelledby="auth-heading">
+            <header className="login-card-header">
+              <h1 id="auth-heading" ref={authHeadingRef} tabIndex={-1}>{AUTH_TITLES[authMode]}</h1>
+              <p className="login-card-description">{AUTH_DESCRIPTIONS[authMode]}</p>
+            </header>
+            <form className="login-form" onSubmit={authSubmit}>
+              {authMode === "login" ? (
+                <>
+                  <button type="button" className="auth-outline" disabled={authBusy} onClick={() => switchAuthMode("code")}>使用邮箱验证码登录</button>
+                  <div className="auth-separator"><span>或使用密码登录</span></div>
+                </>
+              ) : null}
+              <div className="auth-fields">
+                {authMode === "login" ? (
+                  <div className="auth-field">
+                    <label htmlFor="auth-identifier">邮箱或用户名</label>
+                    <input id="auth-identifier" name="identifier" type="text" required autoComplete="username" autoCapitalize="off" autoCorrect="off" value={authIdentifier} onChange={(event) => setAuthIdentifier(event.target.value)} />
+                  </div>
+                ) : emailField}
+                {authMode === "code" || authMode === "reset" ? codeField : null}
+                {authMode === "register" ? (
+                  <div className="auth-field">
+                    <div className="auth-passwords">
+                      {passwordField(passwordLabel, "new-password", true, { describedBy: "auth-password-hint", showHint: false })}
+                      {confirmField(confirmLabel, "auth-password-hint")}
+                    </div>
+                    <p id="auth-password-hint" className="field-hint">至少 12 位。</p>
+                  </div>
+                ) : authMode !== "code" ? (
+                  passwordField(passwordLabel, authMode === "login" ? "current-password" : "new-password", authMode !== "login", authMode === "login" ? { labelAction: forgotPassword } : undefined)
+                ) : null}
+                {authMode === "reset" ? confirmField(confirmLabel) : null}
+              </div>
+              {feedback}
+              <button type="submit" className="auth-submit" disabled={authBusy}>{authPending ? "请稍候…" : submitLabel}</button>
+              <div className="auth-switch">
+                {authMode === "login" ? (
+                  <><span>还没有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("register")}>注册账号</button></>
+                ) : authMode === "register" ? (
+                  <><span>已有账号？</span><button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>返回登录</button></>
+                ) : (
+                  <button type="button" className="text-action" disabled={authBusy} onClick={() => switchAuthMode("login")}>{authMode === "code" ? "使用密码登录" : "返回登录"}</button>
+                )}
+              </div>
+            </form>
+          </section>
         </div>
       </main>
     );
   }
 
+  const breadcrumbs: { label: string; onClick?: () => void }[] = [];
+  if (view === "admin") {
+    breadcrumbs.push({ label: "设置", onClick: () => setView("project") }, { label: "管理控制台" });
+  } else if (rootPage === "notifications") {
+    breadcrumbs.push({ label: "通知" });
+    if (notifyItem) breadcrumbs.push({ label: notifyItem.title });
+  } else if (rootPage === "settings") {
+    breadcrumbs.push({ label: "设置" });
+  } else if (detail) {
+    breadcrumbs.push({ label: "项目", onClick: () => selectProject("") });
+    breadcrumbs.push({ label: detail.name, onClick: page ? () => setPage("") : undefined });
+    if (page) breadcrumbs.push({ label: PAGE_LABELS[page] });
+  } else if (page === "new-project" || page === "claim-invite") {
+    breadcrumbs.push({ label: "项目", onClick: () => { selectProject(""); goRoot("projects"); } }, { label: PAGE_LABELS[page] });
+  } else {
+    breadcrumbs.push({ label: "项目列表" });
+  }
+
+  const memberSection = (
+    <div className="management-section">
+      <h2>成员（{members.length}）</h2>
+      {members.map((member) => (
+        <div className="member-row" key={member.user_id}>
+          <span>{member.email}</span>
+          {member.role === "owner" ? <span>owner</span> : canManage ? (
+            <>
+              <select aria-label={`${member.email} 的角色`} value={member.role} onChange={(event) => { const role = event.target.value as MemberRole; runAction(async () => { await client.updateMemberRole(selected, member.user_id, role); setMembers(await client.listMembers(selected)); }); }}>
+                <option value="member">member</option>
+                <option value="viewer">viewer</option>
+              </select>
+              <button onClick={() => { if (window.confirm(`移除 ${member.email}？`)) runAction(async () => { await client.removeMember(selected, member.user_id); setMembers(await client.listMembers(selected)); }); }}>移除</button>
+            </>
+          ) : <span>{member.role}</span>}
+        </div>
+      ))}
+      {invitations.length > 0 && <p className="muted">待接受邀请（{invitations.length}）</p>}
+      {invitations.map((invite) => (
+        <div className="member-row" key={invite.id}>
+          <span>{invite.email}</span>
+          <span>{invite.role}</span>
+          <button type="button" onClick={() => runAction(async () => {
+            await client.revokeInvitation(selected, invite.id);
+            setIssuedInvitation((current) => current?.projectId === selected && current.email === invite.email ? null : current);
+            setInvitations(await client.listInvitations(selected));
+          })}>撤销</button>
+        </div>
+      ))}
+      {canManage && (
+        <form onSubmit={(event) => void issueInvitation(event)}>
+          <label>成员邮箱<input name="email" type="email" required /></label>
+          <label>角色<select name="role"><option value="member">member</option><option value="viewer">viewer</option></select></label>
+          <button type="submit" disabled={issuingInvitation}>{issuingInvitation ? "正在签发…" : "签发邀请"}</button>
+        </form>
+      )}
+      {canManage && issuedInvitation?.projectId === selected && (
+        <div role="status">
+          <p>请将领取码交给 {issuedInvitation.email}。领取码 7 天内有效，仅可使用一次。</p>
+          <label>新邀请领取码<input value={issuedInvitation.code} readOnly onFocus={(event) => event.currentTarget.select()} /></label>
+        </div>
+      )}
+    </div>
+  );
+  const projectSettingsSection = canManage ? (
+    <div className="management-section">
+      <h2>项目设置</h2>
+      <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); runAction(async () => { const name = String(data.get("name")).trim(); if (!name) throw new Error("请输入项目名称"); await client.updateProject(selected, name); await refresh(); }); }}>
+        <label>项目名称<input name="name" defaultValue={detail?.name} key={detail?.id + (detail?.name ?? "")} required /></label>
+        <button type="submit" className="primary">重命名</button>
+      </form>
+      <button className="danger"
+        disabled={detail?.has_active_jobs}
+        title={detail?.has_active_jobs ? "存在进行中的任务，需先取消" : undefined}
+        onClick={() => {
+          if (!window.confirm(`确定删除项目“${detail?.name}”？此操作不可撤销。`)) return;
+          runAction(async () => {
+            const credential = client.getToken();
+            await client.deleteProject(selected);
+            if (client.getToken() !== credential) return;
+            setProjectLibrary(current => current && current.owner === me?.id
+              ? { ...current, items: current.items.filter(project => project.id !== selected) } : current);
+            selectProject("");
+            setMessage("项目已删除");
+          });
+        }}
+      >删除项目</button>
+    </div>
+  ) : null;
+  const auditSection = canManage ? (
+    <div className="management-section">
+      <h2>审计记录</h2>
+      <button type="button" onClick={() => runAction(async () => setAudit((await client.listProjectAudit(selected)).items))}>加载审计记录</button>
+      <ol className="audit">{audit.map((entry) => <li key={entry.id}>{new Date(entry.created_at).toLocaleString()} · {entry.actor_email ?? "系统"} · {entry.action}{entry.project_name ? ` · ${entry.project_name}` : ""}</li>)}</ol>
+    </div>
+  ) : null;
+
   return (
-    <main ref={shellRef} className={`shell${navOpen ? " nav-open" : ""}`} data-keyboard={keyboardOpen ? "open" : "closed"}>
+    <main ref={shellRef} className={`shell${navOpen ? " nav-open" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-keyboard={keyboardOpen ? "open" : "closed"}>
       <header ref={mobileBarRef} className="mobile-bar" inert={narrow && navOpen}>
         <button ref={navToggleRef} className="nav-toggle" type="button" aria-label="打开导航" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -1653,17 +1830,39 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
       </header>
       <button className="nav-backdrop" type="button" tabIndex={-1} aria-label="关闭导航" onClick={() => { navReturnFocus.current = "toggle"; setNavOpen(false); }} />
-      <aside ref={asideRef} tabIndex={-1} inert={narrow && !navOpen} onKeyDown={trapDrawerFocus}>
-        <div className="brand">
-          <span className="mark"><BrandMark size={22} /></span>
-          <strong>ReScene</strong>
+      <aside ref={asideRef} className="app-sidebar" tabIndex={-1} inert={narrow && !navOpen} onKeyDown={trapDrawerFocus}>
+        <div className="sidebar-brand">
+          <span className="mark"><BrandMark size={24} /></span>
+          <div className="sidebar-brand-text">
+            <strong>ReScene</strong>
+            <span>三维重建工作台</span>
+          </div>
+          {!narrow && (
+            <button type="button" className="sidebar-toggle" aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"} onClick={toggleSidebar}>
+              <NavIcon name={sidebarCollapsed ? "expand" : "collapse"} />
+            </button>
+          )}
         </div>
-        {!narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
-          onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
-        <nav aria-label="主导航">
-          <button type="button" aria-current={rootPage === "projects" && view !== "admin" ? "page" : undefined} onClick={() => { selectProject(""); goRoot("projects"); }}>项目列表</button>
-          <button type="button" aria-current={rootPage === "notifications" ? "page" : undefined} onClick={() => { goRoot("notifications"); }}>通知{unread > 0 ? `（${unread}）` : ""}</button>
-          <button type="button" aria-current={rootPage === "settings" ? "page" : undefined} onClick={() => { goRoot("settings"); }}>设置</button>
+        <nav className="sidebar-nav" aria-label="主导航">
+          <button type="button" className="sidebar-link" aria-label="项目列表" aria-current={rootPage === "projects" && view !== "admin" ? "page" : undefined}
+            title="项目列表" onClick={() => { selectProject(""); goRoot("projects"); }}>
+            <NavIcon name="projects" /><span className="sidebar-label">项目</span>
+          </button>
+          <button type="button" className="sidebar-link" aria-current={rootPage === "notifications" ? "page" : undefined}
+            aria-label={`通知${unread > 0 ? `（${unread}）` : ""}`} title="通知" onClick={() => { goRoot("notifications"); }}>
+            <NavIcon name="bell" /><span className="sidebar-label">通知</span>{unread > 0 ? <span className="badge">{unread}</span> : null}
+          </button>
+          <button type="button" className="sidebar-link" aria-current={rootPage === "settings" ? "page" : undefined}
+            title="设置" onClick={() => { goRoot("settings"); }}>
+            <NavIcon name="settings" /><span className="sidebar-label">设置</span>
+          </button>
+          {me?.is_admin ? (
+            <button type="button" className="sidebar-link" aria-current={view === "admin" ? "page" : undefined}
+              title="管理控制台" onClick={() => { setView("admin"); setNavOpen(false); }}>
+              <NavIcon name="shield" /><span className="sidebar-label">管理控制台</span>
+            </button>
+          ) : null}
         </nav>
         {sidebarProjects.length > 0 && <nav className="sidebar-projects" aria-label="项目快捷列表">
           <h2>项目</h2>
@@ -1674,18 +1873,47 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           </ul>
         </nav>}
         {me && (
-          <div className="aside-account">
-            <div>
-              <strong title={me.email}>{me.username || "账户"}</strong>
-              <span>已登录</span>
-            </div>
-            <button type="button" className="signout" onClick={() => runAction(signOut)}>退出</button>
+          <div className="sidebar-account">
+            <button type="button" className="sidebar-user" aria-haspopup="menu" aria-expanded={accountMenuOpen}
+              onClick={() => setAccountMenuOpen((current) => !current)}>
+              <span className="sidebar-avatar" aria-hidden="true">{(me.username || me.email).slice(0, 1).toUpperCase()}</span>
+              <span className="sidebar-user-text">
+                <strong title={me.email}>{me.username || "账户"}</strong>
+                <span>账户菜单</span>
+              </span>
+              <span className="sidebar-user-more" aria-hidden="true">···</span>
+            </button>
+            {accountMenuOpen && (
+              <div className="sidebar-menu" role="menu" aria-label="账户菜单">
+                <p className="sidebar-menu-email">{me.email}</p>
+                <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); goRoot("settings"); }}>设置</button>
+                {me.is_admin ? <button type="button" role="menuitem" onClick={() => { setAccountMenuOpen(false); setView("admin"); }}>管理控制台</button> : null}
+                <button type="button" role="menuitem" className="signout" onClick={() => { setAccountMenuOpen(false); runAction(signOut); }}>退出登录</button>
+              </div>
+            )}
           </div>
         )}
       </aside>
       <section className="workspace" inert={narrow && navOpen}>
+        <header className="topbar">
+          <nav className="breadcrumb" aria-label="面包屑">
+            <ol>
+              {breadcrumbs.map((crumb, index) => {
+                const current = index === breadcrumbs.length - 1;
+                return <li key={`${crumb.label}-${index}`} aria-current={current ? "page" : undefined}>
+                  {crumb.onClick && !current ? <button type="button" onClick={crumb.onClick}>{crumb.label}</button> : <span>{crumb.label}</span>}
+                </li>;
+              })}
+            </ol>
+          </nav>
+          <div className="topbar-actions">
+            {!narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
+              onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
+          </div>
+        </header>
+        <div className="workspace-inner">
         {view === "admin" ? (
-          <><button type="button" onClick={() => setView("project")}>← 返回设置</button><AdminConsole client={client} onMessage={setMessage} /></>
+          <AdminConsole client={client} onMessage={setMessage} />
         ) : (
           <>
             {!navigatorOnline && <p className="offline-banner" role="alert">网络已断开：恢复连接后可继续上传、查询任务和查看结果。</p>}
@@ -1700,7 +1928,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     {notifyItem.project_id && <button type="button" onClick={() => openNotifiedProject(notifyItem)}>{notifyItem.job_id ? "查看任务" : "打开项目"}</button>}
                   </>
                 ) : <>
-                <header className="page-header">{detail && <button type="button" onClick={() => goRoot("projects")}>返回项目</button>}<h1 tabIndex={-1}>通知</h1></header>
+                <header className="page-header">{detail && <button type="button" onClick={() => goRoot("projects")}>返回项目</button>}<div className="page-heading"><h1 tabIndex={-1}>通知</h1><p className="muted page-description">任务结果与系统公告会集中显示在这里。</p></div></header>
                 <div className="notify-tools">
                   <button type="button" disabled={notifyMarking || unread === 0} onClick={() => void markNotifications()}>标记所有可见未读</button>
                   <div className="notify-filter" role="tablist" aria-label="通知筛选">
@@ -1760,9 +1988,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 appVersion={appVersion}
               />
             ) : page === "new-project" || page === "claim-invite" ? (
-              <section className="panel">
-                <button type="button" onClick={() => { selectProject(""); goRoot("projects"); }}>← 返回项目列表</button>
-                <h1 tabIndex={-1}>{page === "new-project" ? "新建项目" : "领取邀请"}</h1>
+              <section className="panel form-page">
+                <button type="button" className="back-link" onClick={() => { selectProject(""); goRoot("projects"); }}>← 返回项目列表</button>
+                <header className="page-heading">
+                  <h1 tabIndex={-1}>{page === "new-project" ? "新建项目" : "领取邀请"}</h1>
+                  <p className="muted page-description">{page === "new-project" ? "为这次重建命名，随后即可上传素材。" : "输入邀请人提供的领取码加入项目。"}</p>
+                </header>
                 {page === "new-project" ? <form onSubmit={(event) => { event.preventDefault(); const form = event.currentTarget; runAction(async () => { await createProject(form); setPage(""); }); }}>
                   <label>项目名称<input name="name" required autoFocus /></label>
                   <button type="submit">新建项目</button>
@@ -1773,13 +2004,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
               </section>
             ) : !detail ? (
               detailLoading ? (
-                <div className="empty"><span>…</span><h2>正在加载项目…</h2></div>
+                <div className="empty loading" role="status"><span className="skeleton skeleton-line" aria-hidden="true" /><h2>正在加载项目…</h2></div>
               ) : detailError ? (
                 <div className="empty" role="alert"><h2 tabIndex={-1}>无法打开项目</h2><p>{detailError}</p><button onClick={() => void refresh()}>重试加载</button><button onClick={() => selectProject("")}>返回项目列表</button></div>
               ) : libraryError ? (
                 <div className="empty" role="alert"><h2 tabIndex={-1}>无法加载项目</h2><p>{libraryError}</p><button type="button" onClick={() => void refresh()}>重试</button></div>
               ) : !visibleLibrary ? (
-                <div className="empty" role="status"><h2>正在加载项目…</h2></div>
+                <div className="empty loading" role="status"><span className="skeleton skeleton-line" aria-hidden="true" /><h2>正在加载项目…</h2></div>
               ) : projects.length === 0 ? (
                 <section className="project-welcome">
                   <div className="brand"><span className="mark"><BrandMark size={24} /></span><strong>ReScene</strong></div>
@@ -1795,6 +2026,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                   <header className="library-toolbar">
                     <div className="library-heading">
                       <h1 tabIndex={-1}>项目列表</h1>
+                      <p className="muted page-description">上传素材、提交三维重建，并查看每次任务的成果。</p>
                       <span className="library-count">{projects.length} 个项目</span>
                     </div>
                     <div className="library-actions"><button type="button" className="text-action" onClick={() => goRoot("claim-invite")}>领取邀请</button><button type="button" className="primary" onClick={() => goRoot("new-project")}>新建项目</button></div>
@@ -1855,73 +2087,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                     <button type="button" onClick={() => setPage("project-management")}>项目管理</button>
                   </nav>
                 </header>}
-                {page === "project-management" && <section className="panel">
-                  <button type="button" onClick={() => setPage("")}>← 返回项目</button>
-                  <h1 tabIndex={-1}>项目管理</h1>
-                  {canManage && <>
-                    <form onSubmit={(event) => { event.preventDefault(); const data = new FormData(event.currentTarget); runAction(async () => { const name = String(data.get("name")).trim(); if (!name) throw new Error("请输入项目名称"); await client.updateProject(selected, name); await refresh(); }); }}>
-                      <label>项目名称<input name="name" defaultValue={detail.name} key={detail.id + detail.name} required /></label>
-                      <button>重命名</button>
-                    </form>
-                    <button
-                      disabled={detail.has_active_jobs}
-                      title={detail.has_active_jobs ? "存在进行中的任务，需先取消" : undefined}
-                      onClick={() => {
-                        if (!window.confirm(`确定删除项目“${detail.name}”？此操作不可撤销。`)) return;
-                        runAction(async () => {
-                          const credential = client.getToken();
-                          await client.deleteProject(selected);
-                          if (client.getToken() !== credential) return;
-                          setProjectLibrary(current => current && current.owner === me?.id
-                            ? { ...current, items: current.items.filter(project => project.id !== selected) } : current);
-                          selectProject("");
-                          setMessage("项目已删除");
-                        });
-                      }}
-                    >删除项目</button>
-                  </>}
-                  <h2>成员（{members.length}）</h2>
-                  {members.map((member) => (
-                    <div className="member-row" key={member.user_id}>
-                      <span>{member.email}</span>
-                      {member.role === "owner" ? <span>owner</span> : canManage ? (
-                        <>
-                          <select aria-label={`${member.email} 的角色`} value={member.role} onChange={(event) => { const role = event.target.value as MemberRole; runAction(async () => { await client.updateMemberRole(selected, member.user_id, role); setMembers(await client.listMembers(selected)); }); }}>
-                            <option value="member">member</option>
-                            <option value="viewer">viewer</option>
-                          </select>
-                          <button onClick={() => { if (window.confirm(`移除 ${member.email}？`)) runAction(async () => { await client.removeMember(selected, member.user_id); setMembers(await client.listMembers(selected)); }); }}>移除</button>
-                        </>
-                      ) : <span>{member.role}</span>}
-                    </div>
-                  ))}
-                  {invitations.length > 0 && <p className="muted">待接受邀请（{invitations.length}）</p>}
-                  {invitations.map((invite) => (
-                    <div className="member-row" key={invite.id}>
-                      <span>{invite.email}</span>
-                      <span>{invite.role}</span>
-                      <button type="button" onClick={() => runAction(async () => {
-                        await client.revokeInvitation(selected, invite.id);
-                        setIssuedInvitation((current) => current?.projectId === selected && current.email === invite.email ? null : current);
-                        setInvitations(await client.listInvitations(selected));
-                      })}>撤销</button>
-                    </div>
-                  ))}
-                  {canManage && (
-                    <form onSubmit={(event) => void issueInvitation(event)}>
-                      <label>成员邮箱<input name="email" type="email" required /></label>
-                      <label>角色<select name="role"><option value="member">member</option><option value="viewer">viewer</option></select></label>
-                      <button type="submit" disabled={issuingInvitation}>{issuingInvitation ? "正在签发…" : "签发邀请"}</button>
-                    </form>
-                  )}
-                  {canManage && issuedInvitation?.projectId === selected && (
-                    <div role="status">
-                      <p>请将领取码交给 {issuedInvitation.email}。领取码 7 天内有效，仅可使用一次。</p>
-                      <label>新邀请领取码<input value={issuedInvitation.code} readOnly onFocus={(event) => event.currentTarget.select()} /></label>
-                    </div>
-                  )}
-                  {canManage && <><h2>审计记录</h2><button type="button" onClick={() => runAction(async () => setAudit((await client.listProjectAudit(selected)).items))}>加载审计记录</button>
-                    <ol className="audit">{audit.map((entry) => <li key={entry.id}>{new Date(entry.created_at).toLocaleString()} · {entry.actor_email ?? "系统"} · {entry.action}{entry.project_name ? ` · ${entry.project_name}` : ""}</li>)}</ol></>}
+                {page === "project-management" && <section className="panel management-page">
+                  <button type="button" className="back-link" onClick={() => setPage("")}>← 返回项目</button>
+                  <header className="page-heading">
+                    <h1 tabIndex={-1}>项目管理</h1>
+                    <p className="muted page-description">管理项目信息、成员与邀请，并查看审计记录。</p>
+                  </header>
+                  {projectSettingsSection}
+                  {memberSection}
+                  {auditSection}
                 </section>}
                 {staleRefresh && (
                   <div className="offline-banner" role="alert">
@@ -1932,14 +2106,16 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                   </div>
                 )}
                 {!canWrite && <p>只读访问：您可以查看素材、任务和结果。</p>}
-                {!page && <nav className="workspace-panes" aria-label="项目工作区">
-                  {PANES.map((item) => {
+                {!page && <nav className="workspace-panes tabs" aria-label="项目工作区">
+                  {PANES.filter((item) => item.key !== "settings" || canManage).map((item) => {
                     const count = item.key === "materials"
                       ? detail.assets.length
                       : item.key === "tasks"
                         ? detail.jobs.length
-                        : detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id).length;
-                    return <button type="button" key={item.key} aria-pressed={pane === item.key} onClick={() => setPane(item.key)}>{item.label}<span className="pane-count" aria-hidden="true">{count}</span></button>;
+                        : item.key === "results"
+                          ? detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id).length
+                          : item.key === "members" ? members.length : null;
+                    return <button type="button" key={item.key} aria-pressed={pane === item.key} onClick={() => setPane(item.key)}>{item.label}{count !== null && <span className="pane-count" aria-hidden="true">{count}</span>}</button>;
                   })}
                 </nav>}
                 {pageRequest && <p role="status">正在加载第 {pageRequest.stack.length} 页…</p>}
@@ -2092,42 +2268,79 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                   </section>}
                   {page === "configure" && selectedAssets.length > 0 && <section ref={materialActionsRef} className="material-actions"><span>已选 {selectedAssets.length} 个 · {(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span><button type="button" disabled={creating || uploading || !canWrite} onClick={() => { setMaterialError(""); void createJob().catch((error: unknown) => { if (error instanceof ResceneApiError && error.status === 401) expire(); else setMaterialError(explainError(error, "操作失败")); }); }}>{creating ? "正在创建…" : "开始重建"}</button></section>}
                   </>}
-                  {pane !== "materials" && <section className="panel status-panel">
+                  {(pane === "tasks" || pane === "results") && <section className="panel status-panel">
                     {!page && <>
                       <div className="panel-title"><h2 ref={jobHeadingRef} tabIndex={-1}>{pane === "results" ? "结果" : "任务"}</h2></div>
-                      {pane === "results" && <p>结果按任务页显示</p>}
+                      {pane === "results" && <p className="muted">结果按任务页显示，选择已完成的任务查看成果。</p>}
+                      {(pane === "results" ? detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id) : detail.jobs).length > 0 && (
+                        <div className="job-list-head" aria-hidden="true"><span>状态</span><span>路线</span><span>开始时间</span><span>进度</span><span /></div>
+                      )}
                       {(pane === "results" ? detail.jobs.filter((job) => job.status === "SUCCEEDED" && job.reconstruction_id) : detail.jobs).map((job) => <button type="button" className="job-row" key={job.id} onClick={() => { selectJob(job.id); setResultOrigin(pane === "results" ? "results" : "job"); setPage(pane === "results" ? "result" : "job"); }}>
                         <span className="status-chip" data-status={job.status}>{JOB_STATUS_LABELS[job.status]}</span>
                         <span className="job-route">{RECONSTRUCTION_PROFILES[job.profile].title}</span>
                         <span className="job-time">{new Date(job.created_at).toLocaleString()}</span>
                         <span className="job-progress" aria-hidden="true">{Math.round(job.progress * 100)}%</span>
-                        {pane === "results" && <span className="job-link" aria-hidden="true">查看结果</span>}
+                        <span className="job-link" aria-hidden="true">{pane === "results" ? "查看结果" : "查看"}</span>
                       </button>)}
                       {pane === "results" && !detail.jobs.some((job) => job.status === "SUCCEEDED" && job.reconstruction_id) && <p>本页暂无重建结果 <button type="button" onClick={() => setPane("tasks")}>查看任务</button></p>}
-                      {pane === "tasks" && detail.jobs.length === 0 && <p>还没有任务。</p>}
+                      {pane === "tasks" && detail.jobs.length === 0 && <div className="collection-empty">
+                        <p>还没有任务。</p>
+                        {canWrite && <button type="button" onClick={() => setPane("materials")}>去选择素材</button>}
+                      </div>}
                       <PageControls label="任务" page={jobPages.length} next={detail.nextJobCursor} busy={detailLoading} onChange={(cursor) => changePage("jobs", cursor)} />
                     </>}
                     {page && latest ? (
                       <>
                         <header className="page-header"><button type="button" onClick={backFromPage}>{pageBackLabel}</button><h1 tabIndex={-1}>{page === "job" ? "任务详情" : page === "job-logs" ? "运行日志" : page === "result" ? "成果详情" : page === "downloads" ? "下载与校验" : "分享管理"}</h1></header>
                         {page === "job" && <div className="job-summary">
-                        <div className="job-head"><strong className="job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</strong><small>{stageLabel(latest.current_stage)}</small></div>
+                        <div className="job-summary-head">
+                          <div>
+                            <span className="status-chip job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</span>
+                            <h2>{RECONSTRUCTION_PROFILES[latest.profile].title}任务</h2>
+                            <p className="muted">{stageLabel(latest.current_stage)} · {Math.round(latest.progress * 100)}%{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
+                          </div>
+                        </div>
                         <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>
-                        <p>{Math.round(latest.progress * 100)}% · {RECONSTRUCTION_PROFILES[latest.profile].title}{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
-                        {startedAt && <p className="muted">开始时间：{startedAt}</p>}
-                        {finishedAt && <p className="muted">结束时间：{finishedAt}</p>}
-                        {latest.status === "QUEUED" ? <p className="muted">{queuedJobHint(online)}</p> : null}
-                        {latest.status === "FAILED" && (latest.error_code || latest.error_message) && <p className="error" role="status">{jobErrorHint(latest.error_code) || "任务失败。请打开运行日志查看详情。"}</p>}
-                        {timeline.length > 0 && (
-                          <details>
-                            <summary>阶段记录</summary>
-                            <ol className="timeline">
-                              {timeline.map((row) => (
-                                <li key={row.key}><strong>{stageLabel(row.stage)}</strong><small>{stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%{row.stage !== "queued" && row.message ? ` · ${row.message}` : ""}{stageMetricsSummary(row.metrics) ? ` · ${stageMetricsSummary(row.metrics)}` : ""}</small></li>
+                        <div className="job-facts">
+                          {startedAt && <p className="muted job-fact">开始时间：{startedAt}</p>}
+                          {finishedAt && <p className="muted job-fact">结束时间：{finishedAt}</p>}
+                          {latest.status === "QUEUED" ? <p className="muted job-fact">{queuedJobHint(online)}</p> : null}
+                        </div>
+                        {latest.status === "FAILED" && (latest.error_code || latest.error_message) && (
+                          <div className="alert alert-danger">
+                            <p role="status">{jobErrorHint(latest.error_code) || "任务失败。请打开运行日志查看详情。"}</p>
+                            {(latest.error_message || latest.error_code) && <button type="button" className="text-action" aria-expanded={failureDetailsOpen}
+                              onClick={() => setFailureDetailsOpen((current) => !current)}>{failureDetailsOpen ? "收起详情" : "查看详情"}</button>}
+                            {failureDetailsOpen && <pre className="raw-detail"><code>{latest.error_message || latest.error_code}</code></pre>}
+                          </div>
+                        )}
+                        <details className="stage-card">
+                          <summary>阶段记录</summary>
+                          {timeline.length === 0 ? <p className="muted">阶段记录将在任务开始后显示。</p> : (
+                            <ol className="timeline stage-stepper">
+                              {timeline.map((row, index) => (
+                                <li key={row.key} data-status={row.status.toUpperCase()}>
+                                  <span className="stage-marker" aria-hidden="true">{index + 1}</span>
+                                  <div className="stage-body">
+                                    <div className="stage-head">
+                                      <strong>{stageLabel(row.stage)}</strong>
+                                      <span className="status-chip" data-status={row.status.toUpperCase()}>{stageStatusLabel(row.status)}</span>
+                                      <small className="stage-progress">{Math.round(row.progress * 100)}%</small>
+                                    </div>
+                                    {row.stage !== "queued" && row.message ? <p className="muted">{row.message}</p> : null}
+                                    {stageMetricsSummary(row.metrics) ? <p className="muted stage-metrics">{stageMetricsSummary(row.metrics)}</p> : null}
+                                    {Object.keys(row.metrics).length > 0 && (
+                                      <details className="stage-raw">
+                                        <summary>查看详情</summary>
+                                        <pre><code>{JSON.stringify(row.metrics, null, 2)}</code></pre>
+                                      </details>
+                                    )}
+                                  </div>
+                                </li>
                               ))}
                             </ol>
-                          </details>
-                        )}
+                          )}
+                        </details>
                         <div className="job-actions">
                           <button type="button" className="text-action" onClick={() => setPage("job-logs")}>查看运行日志</button>
                           {canWrite && ACTIVE[latest.status] && <button className="task-action danger" disabled={latest.cancel_requested} onClick={() => runAction(async () => { setLiveJob(await client.cancelJob(latest.id)); await refresh(); })}>取消任务</button>}
@@ -2137,7 +2350,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                         </div>
                         </div>}
                         {page === "job-logs" && <>
-                          <label>级别<select value={logLevel} onChange={(event) => setLogLevel(event.target.value as LogLevel)}><option value="">全部</option><option value="debug">调试</option><option value="info">信息</option><option value="warning">警告</option><option value="error">错误</option></select></label>
+                          <label className="log-filter">级别<select value={logLevel} onChange={(event) => setLogLevel(event.target.value as LogLevel)}><option value="">全部</option><option value="debug">调试</option><option value="info">信息</option><option value="warning">警告</option><option value="error">错误</option></select></label>
                           {logError && <p role="alert">{logError.message} <button type="button" onClick={() => { if (logError.earlier) void loadEarlierLogs(); else pollLogs.current?.(); }}>重试</button></p>}
                           {logs.length === 0 ? (!logError && <p className="muted" role="status">{logsLoading ? "正在加载运行日志…" : "暂无运行日志"}</p>) : (
                             <ol className="log-list">
@@ -2225,6 +2438,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       </>
                     ) : <p className="muted">请选择一个任务。</p>}
                   </section>}
+                  {pane === "members" && <section className="panel management-page">{memberSection}</section>}
+                  {pane === "settings" && canManage && <section className="panel management-page">{projectSettingsSection}{auditSection}</section>}
                 </div>}
                 {scene && artifact && (
                   <dialog ref={sceneDialog} className="scene" aria-label="场景查看器" onCancel={(event) => { event.preventDefault(); setScene(null); }}>
@@ -2250,6 +2465,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           </>
         )}
         {message && <div className="toast" role="status">{message} <button aria-label="关闭通知" onClick={() => setMessage("")}>×</button></div>}
+        </div>
       </section>
       {quickOpen && <QuickActions projects={projects} onDismiss={dismissQuickActions} onSelect={selectQuickAction} />}
     </main>
