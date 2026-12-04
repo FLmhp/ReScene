@@ -2494,7 +2494,10 @@ async def reap_expired_leases() -> None:
 def lease_job(db: Db, worker_id: WorkerDep, gpu_name: Annotated[str | None, Header(alias="X-GPU-Name")] = None):
     current_time = now()
     recover_expired_leases(db, current_time)
-    worker = db.get(WorkerNode, worker_id)
+    # Recovery has already taken the database write lock for this transaction; the
+    # worker row lock adds a per-worker serialization point so two polls from the
+    # same worker cannot both pass the cap check.
+    worker = db.scalar(select(WorkerNode).where(WorkerNode.id == worker_id).with_for_update())
     if not worker:
         worker = WorkerNode(id=worker_id)
         db.add(worker)
@@ -2502,7 +2505,15 @@ def lease_job(db: Db, worker_id: WorkerDep, gpu_name: Annotated[str | None, Head
     worker.gpu_name = gpu_name
     worker.last_seen_at = current_time
     db.flush()
-    if db.scalar(select(ReconstructionJob.id).where(ReconstructionJob.status.in_(["LEASED", "RUNNING"])).limit(1)):
+    active_jobs = db.scalar(
+        select(func.count())
+        .select_from(ReconstructionJob)
+        .where(
+            ReconstructionJob.status.in_(["LEASED", "RUNNING"]),
+            ReconstructionJob.leased_by == worker_id,
+        )
+    )
+    if active_jobs >= settings().worker_max_active_jobs:
         db.commit()
         return {"job": None}
     job = db.scalar(

@@ -450,18 +450,18 @@ def test_postgres_concurrent_leases_claim_one_job(postgres_sessions, worker_stor
 
     with TestClient(main.app) as client, ThreadPoolExecutor(max_workers=2) as pool:
 
-        def claim(worker_id):
+        def claim(_index):
             barrier.wait(timeout=10)
             return client.post(
                 "/v1/worker/lease",
-                headers={"Authorization": f"Bearer {settings().worker_token}", "X-Worker-ID": worker_id},
+                headers={"Authorization": f"Bearer {settings().worker_token}", "X-Worker-ID": "race-worker"},
             ).json()
 
-        futures = [pool.submit(claim, name) for name in ("race-a", "race-b")]
+        futures = [pool.submit(claim, index) for index in range(2)]
         results = [future.result(timeout=30) for future in futures]
 
     leased = [result["job"] for result in results if result["job"]]
-    assert len(leased) == 1, "two concurrent workers must not both lease a job"
+    assert len(leased) == 1, "two concurrent leases by one worker must not both claim a job"
     with postgres_sessions() as db:
         active = db.scalars(select(ReconstructionJob).where(ReconstructionJob.status.in_(["LEASED", "RUNNING"]))).all()
         assert len(active) == 1 and active[0].id == leased[0]["job_id"]
