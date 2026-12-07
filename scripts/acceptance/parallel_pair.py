@@ -68,8 +68,7 @@ def main() -> int:
 
     jobs = {}
     for name, group in groups.items():
-        created = request("POST", f"/v1/projects/{args.project}/jobs", token,
-                          {"asset_ids": group, "profile": "fast"})
+        created = request("POST", f"/v1/projects/{args.project}/jobs", token, {"asset_ids": group, "profile": "fast"})
         jobs[name] = {"id": created["id"], "status": created["status"]}
         print(f"submitted {name}: {created['id']} {created['status']}", flush=True)
 
