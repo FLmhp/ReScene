@@ -2,6 +2,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shutil
 import tarfile
 import time
@@ -533,6 +534,27 @@ def test_worker_config_reads_parallel_limits(tmp_path, monkeypatch):
         "RESCENE_GPU_GATE_SLOTS": "3",
         "RESCENE_GPU_VRAM_BUDGET_MB": "20480",
     }
+
+
+def test_deployment_templates_default_to_the_validated_parallel_config(tmp_path, monkeypatch):
+    root = Path(__file__).resolve().parents[1]
+    for line in (root / "worker.env.example").read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#"):
+            key, value = line.split("=", 1)
+            monkeypatch.setenv(key, value)
+    token = tmp_path / "token"
+    token.write_text("secret", encoding="utf-8")
+    monkeypatch.setenv("RESCENE_WORKER_TOKEN_FILE", str(token))
+
+    config = load_config()
+    assert (config.slots, config.gpu_stage_slots, config.gpu_vram_budget_mb) == (2, 2, 28000)
+
+    compose = (root / "infra" / "compose.yaml").read_text(encoding="utf-8")
+    api_limit = re.search(r"\$\{RESCENE_WORKER_MAX_ACTIVE_JOBS:-(\d+)\}", compose)
+    assert api_limit is not None
+    # An API lease cap below the worker's slots leaves the extra slots idle.
+    assert int(api_limit.group(1)) >= config.slots
 
 
 @pytest.mark.parametrize("budget", [None, "0", "-1", "invalid"])
