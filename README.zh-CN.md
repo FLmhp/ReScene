@@ -135,9 +135,11 @@ pnpm --filter @rescene/site dev # 静态官网 http://127.0.0.1:4320
 
 真实上传需要配置 OSS/RAM，真实重建还需要带模型权重的 CUDA GPU Worker；Worker 离线时任务继续排队。开发默认密钥仅限本机回环使用。桌面原生、Android、小程序与发布命令见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
-Worker 默认一次领取一个任务。运维可开启多个任务槽位，让下载、预处理和交付与 GPU 重建重叠；启用多个 GPU 阶段槽位时必须配置显存预留预算。适用范围和上线步骤见 [部署与运维](docs/单5090系统部署与运维.md) 和 [5090 验证](docs/v0.8.3-验收测试报告.md)。
+1.0.0 起部署模板默认开启并行：`worker.env.example` 设为 2 个任务槽位、2 个 GPU 阶段槽位和 28000 MiB 显存预留预算，`infra/compose.yaml` 允许 API 为每个 Worker 发放 2 个租约。两段几何不会同时运行，一个任务的几何可以与另一任务的训练重叠。代码默认仍为 1 个槽位，未设置这些变量的部署仍一次领取一个任务。适用范围与回退见 [部署与运维](docs/单5090系统部署与运维.md) 和 [5090 验证](docs/v0.8.3-验收测试报告.md)。
 
 ### 交互式终端
+
+`rescene` 直接在本机 `data/`、`runs/` 上运行引擎，不经过账号与 API；`rescene-tui` 是同一组命令的交互界面；`scripts/rescene-node` 通过 SSH 管理 GPU 节点。三者从源码安装，不在 Release 附件中，详见 [用户手册](docs/用户手册.md) §12。
 
 ```bash
 python -m pip install -e ".[tui]"

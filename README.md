@@ -135,9 +135,11 @@ pnpm --filter @rescene/site dev # static site at http://127.0.0.1:4320
 
 Real uploads need OSS/RAM configuration, and a real reconstruction needs a CUDA GPU Worker with model weights; queued tasks wait while the worker is offline. Development defaults are for local loopback only. Native desktop, Android, mini program and release commands are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-Workers lease one task at a time by default. Operators can opt in to overlapping downloads, preprocessing and delivery with GPU work. Running more than one GPU stage at once requires an estimated VRAM budget. See [deployment and operations](docs/单5090系统部署与运维.md) and [RTX 5090 validation](docs/v0.8.3-验收测试报告.md) for limits and rollout guidance.
+Since 1.0.0 the deployment templates enable parallel work: `worker.env.example` sets two task slots, two GPU stage slots and a 28000 MiB VRAM reservation budget, and `infra/compose.yaml` lets the API grant two leases per worker. Two geometry stages never run at once; one task's geometry can overlap another's training. Code defaults stay at one slot, so deployments without these variables keep leasing one task at a time. See [deployment and operations](docs/单5090系统部署与运维.md) and [RTX 5090 validation](docs/v0.8.3-验收测试报告.md) for limits and rollback.
 
 ### Interactive terminal
+
+`rescene` runs the engine directly on local `data/` and `runs/` without an account or the API; `rescene-tui` is an interactive front end for the same commands, and `scripts/rescene-node` manages GPU nodes over SSH. All three install from source and are not part of the release downloads; see the [user manual](docs/用户手册.md) §12.
 
 ```bash
 python -m pip install -e ".[tui]"
