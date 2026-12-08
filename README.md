@@ -67,10 +67,10 @@ The step counts are per-scene Gaussian optimization steps, not retraining of VGG
 | Client | State |
 |---|---|
 | Web workbench | <https://app.rescene.xyz/> |
-| Windows | `ReScene_0.8.3_x64-setup.exe` in [Releases](https://github.com/FLmhp/ReScene/releases); not code-signed |
-| Linux | `ReScene_0.8.3_amd64.deb` and `ReScene_0.8.3_amd64.AppImage` in Releases |
-| macOS | `ReScene_0.8.3_universal.dmg` in Releases; not signed or notarized |
-| Android | `app-release.apk` in Releases; release-signed, versionCode 20; not distributed through an app store |
+| Windows | Setup EXE in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not code-signed |
+| Linux | DEB and AppImage in the [latest release](https://github.com/FLmhp/ReScene/releases/latest) |
+| macOS | DMG in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not signed or notarized |
+| Android | APK in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); release-signed; not distributed through an app store |
 | WeChat mini program | Trial version available in WeChat |
 
 The Web workbench, Tauri desktop app, Android app, and WeChat mini program can show a single RS logo scan while starting. The screen gives way as soon as the app is ready and stays static with reduced motion. The separate website, standalone Viewer and share pages, and plain CLI do not use this opening animation.
