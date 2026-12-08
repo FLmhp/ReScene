@@ -36,11 +36,20 @@
   margin: 0;
   padding: 4px 8px;
   color: #F1F5F9;
-  background: rgba(7, 10, 15, 0.88);
+  background: var(--canvas, #070a0f);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-sm, 6px);
   font-size: 12px;
   line-height: 1.4;
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .viewer-keyhint,
+  .viewer-message {
+    background: color-mix(in srgb, var(--canvas, #070a0f) 82%, transparent);
+    -webkit-backdrop-filter: blur(var(--blur-thin, 12px)) saturate(var(--material-saturate, 180%));
+    backdrop-filter: blur(var(--blur-thin, 12px)) saturate(var(--material-saturate, 180%));
+  }
 }
 
 .viewer-poster {
@@ -61,7 +70,7 @@
   margin: 0;
   padding: 8px 12px;
   color: #F1F5F9;
-  background: rgba(7, 10, 15, 0.9);
+  background: var(--canvas, #070a0f);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-md, 8px);
   font-size: 13px;
@@ -89,14 +98,32 @@
   cursor: pointer;
   pointer-events: auto;
   transition:
-    border-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    background-color 160ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    border-color var(--dur-fast, 160ms) var(--ease-spring, cubic-bezier(0.32, 0.72, 0, 1)),
+    background-color var(--dur-fast, 160ms) var(--ease-spring, cubic-bezier(0.32, 0.72, 0, 1)),
+    transform var(--dur-press, 100ms) ease-out;
 }
 .viewer-controls button:hover { border-color: rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.14); }
-.viewer-controls button:active { transform: scale(0.98); }
+.viewer-controls button:active { transform: scale(var(--press-scale, 0.97)); }
 .viewer-controls button:focus-visible,
 .viewer-message button:focus-visible { outline: 2px solid #F1F5F9; outline-offset: 2px; }
 
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .viewer-keyhint,
+  .viewer-message {
+    background: var(--canvas, #070a0f);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+  }
+}
+:root[data-surface="solid"] .viewer-keyhint,
+:root[data-surface="solid"] .viewer-message {
+  background: var(--canvas, #070a0f);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .viewer-controls button { transition: none; }
+  .viewer-controls button:active { transform: none; opacity: 0.8; }
 }
