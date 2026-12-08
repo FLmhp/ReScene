@@ -169,6 +169,7 @@ export function AppRoot() {
   const [revision, setRevision] = useState(0);
   const [materialsRequest, setMaterialsRequest] = useState(0);
   const [unread, setUnread] = useState(0);
+  const [notificationDetailOpen, setNotificationDetailOpen] = useState(false);
   const navState = useRef<{ signature: string; depth: number; transition: StackTransition }>({
     signature: "",
     depth: 0,
@@ -584,22 +585,24 @@ export function AppRoot() {
       { value: "settings", label: "设置" },
     ];
     const tabBar = <TabBar items={tabItems} onChange={selectRootTab} value={rootTabValue} />;
+    const tabBarVisible = rootTabValue !== null && !(route.name === "notifications" && notificationDetailOpen);
 
-    content = <StackHost topDepth={topDepth} transition={transition}>
-      <Layer depth={projectsDepth} keepMounted present={projectsPresent}>
-        <ProjectsScreen
-          onBack={back}
-          onJob={(id) => push({ name: "job", id, entry: "job" })}
-          onNavigate={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
-          onOpen={(item) => setRoutes((current) => [...(current.at(-1)?.name === "new-project" ? current.slice(0, -1) : current), { name: "project", id: item.id, label: item.name }])}
-          onReturnToProject={backToProject}
-          onSettings={() => push({ name: "settings" })}
-          onUnreadChange={setUnread}
-          page={rootPage}
-          returnToProject={Boolean(project)}
-          tabs={rootPage === "projects" || rootPage === "notifications" ? tabBar : undefined}
-        />
-      </Layer>
+    content = <View style={{ flex: 1 }}>
+      <StackHost topDepth={topDepth} transition={transition}>
+        <Layer depth={projectsDepth} keepMounted present={projectsPresent}>
+          <ProjectsScreen
+            onBack={back}
+            onDetailChange={setNotificationDetailOpen}
+            onJob={(id) => push({ name: "job", id, entry: "job" })}
+            onNavigate={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
+            onOpen={(item) => setRoutes((current) => [...(current.at(-1)?.name === "new-project" ? current.slice(0, -1) : current), { name: "project", id: item.id, label: item.name }])}
+            onReturnToProject={backToProject}
+            onSettings={() => push({ name: "settings" })}
+            onUnreadChange={setUnread}
+            page={rootPage}
+            returnToProject={Boolean(project)}
+          />
+        </Layer>
       <Layer depth={projectRouteIndex >= 0 ? projectRouteIndex : 0} onBack={back} present={project !== undefined}>
         {project ? <ProjectScreen
           key={project.id}
@@ -654,7 +657,6 @@ export function AppRoot() {
             : push({ name: SETTINGS_ROUTES[page] })}
           onQueryChange={setSettingsQuery}
           query={settingsQuery}
-          tabs={tabBar}
         /> : null}
       </Layer>
       <Layer depth={accountIndex >= 0 ? accountIndex : 0} onBack={back} present={accountIndex >= 0}>
@@ -694,7 +696,9 @@ export function AppRoot() {
       <Layer depth={viewerIndex >= 0 ? viewerIndex : 0} onBack={back} present={viewerIndex >= 0}>
         {route.name === "viewer" ? <ViewerScreen backLabel={viewerBackLabel} onBack={back} reconstructionId={route.reconstructionId} /> : null}
       </Layer>
-    </StackHost>;
+      </StackHost>
+      {tabBarVisible ? tabBar : null}
+    </View>;
   }
 
   return (

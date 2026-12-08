@@ -107,7 +107,7 @@ export function LogText({ style, ...props }: TextProps) {
 
 export function Screen({
   children, title, description, scroll = false, footer, onBack, backLabel = "返回", navigation, toolbar, scrollReset, scrollToY,
-  refreshing, onRefresh, onScroll, tabs,
+  refreshing, onRefresh, onScroll,
 }: {
   children: ReactNode;
   title: string;
@@ -115,8 +115,6 @@ export function Screen({
   description?: string;
   scroll?: boolean;
   footer?: ReactNode;
-  /** Root tab bar; only root list pages pass one, pushed pages stay bare. */
-  tabs?: ReactNode;
   onBack?: () => void;
   backLabel?: string;
   navigation?: ReactNode;
@@ -182,7 +180,6 @@ export function Screen({
         style={styles.scroll}
       >{children}</ScrollView> : <View style={styles.screen}>{children}</View>}
       {footer ? <ChromeSurface footer>{footer}</ChromeSurface> : null}
-      {tabs ?? null}
     </View>
   );
 }
@@ -773,7 +770,7 @@ export type ConfirmRequest = {
 };
 
 type NormalizedConfirmRequest = ConfirmRequest & { cancelLabel: string };
-type PendingConfirmation = { request: NormalizedConfirmRequest; resolve: (confirmed: boolean) => void };
+type PendingConfirmation = { id: number; request: NormalizedConfirmRequest; resolve: (confirmed: boolean) => void };
 
 const ConfirmContext = createContext<(request: ConfirmRequest) => Promise<boolean>>(
   () => Promise.resolve(false),
@@ -788,10 +785,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [current, setCurrent] = useState<PendingConfirmation | null>(null);
   const active = useRef<PendingConfirmation | null>(null);
   const queue = useRef<PendingConfirmation[]>([]);
+  const lastRequest = useRef<PendingConfirmation | null>(null);
+  const requestId = useRef(0);
   const cancelRef = useRef<ComponentRef<typeof Pressable>>(null);
 
   const confirm = useCallback((request: ConfirmRequest) => new Promise<boolean>((resolve) => {
     const item: PendingConfirmation = {
+      id: requestId.current++,
       request: { ...request, cancelLabel: request.cancelLabel ?? "取消" },
       resolve,
     };
@@ -800,6 +800,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       return;
     }
     active.current = item;
+    lastRequest.current = item;
     setCurrent(item);
   }), []);
 
@@ -810,6 +811,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     item.resolve(confirmed);
     const next = queue.current.shift() ?? null;
     active.current = next;
+    if (next) lastRequest.current = next;
     setCurrent(next);
   }, []);
 
@@ -825,13 +827,18 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
+  // Keep rendering the request that is still sliding out after `current`
+  // cleared, and remount the sheet per request so a queued confirmation always
+  // gets a fresh open instead of inheriting a closed sheet.
+  const shown = current?.request ?? lastRequest.current?.request;
   return <ConfirmContext.Provider value={confirm}>
     {children}
     <Sheet
+      key={current?.id ?? lastRequest.current?.id ?? "idle"}
       footer={<View style={{ flexDirection: "row", gap: spacing.sm }}>
         <View style={{ flex: 1 }}>
           <Pressable
-            accessibilityLabel={current?.request.cancelLabel ?? "取消"}
+            accessibilityLabel={shown?.cancelLabel ?? "取消"}
             accessibilityRole="button"
             onPress={() => finish(false)}
             ref={cancelRef}
@@ -847,25 +854,25 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             }}
           >
             <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 20, textAlign: "center" }}>
-              {current?.request.cancelLabel ?? "取消"}
+              {shown?.cancelLabel ?? "取消"}
             </Text>
           </Pressable>
         </View>
         <View style={{ flex: 1 }}>
           <Button
-            label={current?.request.confirmLabel ?? "确认"}
+            label={shown?.confirmLabel ?? "确认"}
             onPress={() => finish(true)}
-            variant={current?.request.destructive ? "danger-outline" : "default"}
+            variant={shown?.destructive ? "danger-outline" : "default"}
           />
         </View>
       </View>}
       onClose={() => finish(false)}
-      title={current?.request.title ?? ""}
+      title={shown?.title ?? ""}
       visible={current !== null}
     >
-      {current?.request.message ? <Text style={textStyles.body}>{current.request.message}</Text> : null}
-      {current?.request.consequences?.length ? <View style={{ gap: spacing.xs }}>
-        {current.request.consequences.map((line, index) => <Text key={index} style={textStyles.muted}>• {line}</Text>)}
+      {shown?.message ? <Text style={textStyles.body}>{shown.message}</Text> : null}
+      {shown?.consequences?.length ? <View style={{ gap: spacing.xs }}>
+        {shown.consequences.map((line, index) => <Text key={index} style={textStyles.muted}>• {line}</Text>)}
       </View> : null}
     </Sheet>
   </ConfirmContext.Provider>;

@@ -72,6 +72,7 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
   const releaseVelocity = useSharedValue(0);
   const opacity = useSharedValue(0);
   const dim = useSharedValue(0);
+  const startedOnEdge = useSharedValue(false);
 
   const [cachedChildren, setCachedChildren] = useState<ReactNode>(present ? children : null);
   const [rendered, setRendered] = useState(present);
@@ -189,14 +190,21 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
 
   const edgeGesture = usePanGesture({
     enabled: active && onBack !== undefined && !reduced,
+    // Shrink the handler's hit box to the left strip. Taps on the strip fall
+    // through to the back button, rows and tabs because the pan never
+    // activates without the horizontal hysteresis.
+    hitSlop: { left: 0, width: EDGE_WIDTH },
     activeOffsetX: HYSTERESIS_PX,
-    onBegin: () => {
+    onBegin: (event) => {
       "worklet";
+      startedOnEdge.value = event.x <= EDGE_WIDTH;
+      if (!startedOnEdge.value) return;
       cancelAnimation(translateX);
       dragStart.value = translateX.value;
     },
     onUpdate: (event) => {
       "worklet";
+      if (!startedOnEdge.value) return;
       const raw = dragStart.value + event.translationX;
       const distance = raw < 0 ? 0 : raw > screenWidth.value ? screenWidth.value : raw;
       translateX.value = distance;
@@ -204,6 +212,7 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
     },
     onDeactivate: (event) => {
       "worklet";
+      if (!startedOnEdge.value) return;
       const distance = translateX.value < 0 ? 0 : translateX.value;
       const projected = distance + Math.max(0, projectOnUI(event.velocityX));
       if (projected > screenWidth.value / 2) {
@@ -217,6 +226,7 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
     },
     onFinalize: (event) => {
       "worklet";
+      if (!startedOnEdge.value) return;
       if (event.canceled) {
         springTo(translateX, 0, "settle", 0, false, true);
         springTo(dim, 0, "settle");
@@ -237,11 +247,12 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
     pointerEvents={active ? "auto" : "none"}
     style={[styles.layer, { zIndex: layerDepth + 1 }, animatedStyle]}
   >
-    {present || rendered || keepMounted ? content : null}
-    <Animated.View pointerEvents="none" style={[styles.dim, dimStyle]} />
-    {active && onBack !== undefined && !reduced ? <GestureDetector gesture={edgeGesture}>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="box-only" style={styles.edge} />
-    </GestureDetector> : null}
+    <GestureDetector gesture={edgeGesture}>
+      <View style={styles.fill}>
+        {present || rendered || keepMounted ? content : null}
+        <Animated.View pointerEvents="none" style={[styles.dim, dimStyle]} />
+      </View>
+    </GestureDetector>
   </Animated.View>;
 }
 
@@ -249,6 +260,6 @@ export function Layer({ depth, present, keepMounted = false, onBack, children }:
 const styles = StyleSheet.create({
   host: { flex: 1, overflow: "hidden" },
   layer: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "transparent" },
+  fill: { flex: 1 },
   dim: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "#000" },
-  edge: { position: "absolute", left: 0, top: 0, bottom: 0, width: EDGE_WIDTH, zIndex: 100 },
 });

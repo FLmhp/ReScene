@@ -5,7 +5,7 @@ import {
   projectLibraryPage, projectState, quickActionMatches, type ProjectFilter, type ProjectSummary, type QuickActionDestination,
 } from "@rescene/schemas";
 import type { Palette } from "@rescene/design-tokens";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
@@ -21,7 +21,7 @@ type ProjectsPage = "projects" | "new-project" | "claim-invite" | "notifications
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
 const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" } as const;
 
-export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnToProject, onOpen, onJob, returnToProject, tabs, onUnreadChange }: {
+export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnToProject, onOpen, onJob, returnToProject, onDetailChange, onUnreadChange }: {
   page: ProjectsPage | null;
   onNavigate: (page: ProjectsPage) => void;
   onSettings: () => void;
@@ -30,7 +30,8 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   returnToProject?: boolean;
   onOpen: (project: { id: string; name: string }) => void;
   onJob?: (jobId: string) => void;
-  tabs?: ReactNode;
+  /** Notification detail is not a root list; AppRoot hides the tab bar for it. */
+  onDetailChange?: (open: boolean) => void;
   onUnreadChange?: (count: number) => void;
 }) {
   const { theme, density } = useAppearance();
@@ -41,7 +42,6 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [unread, setUnread] = useState(0);
-  const [inboxDetail, setInboxDetail] = useState(false);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProjectFilter>("all");
@@ -254,7 +254,6 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
       onRefresh={page === "projects" ? refreshProjects : undefined}
       refreshing={refreshing}
       backLabel={returnToProject && rootPage ? "返回项目" : "返回"}
-      tabs={page === "notifications" && inboxDetail ? undefined : tabs}
     >
       {error ? <ErrorText>{error}</ErrorText> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{notice}</Text> : null}
@@ -376,7 +375,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         <Button disabled={busy || !inviteCode.trim()} label="领取邀请" onPress={acceptInvitation} />
       </Card> : null}
       {page === "notifications" ? (
-        <Inbox projects={projects} onDetailChange={setInboxDetail} onJob={onJob} onOpen={onOpen} onUnreadChange={setUnread} />
+        <Inbox projects={projects} onDetailChange={onDetailChange} onJob={onJob} onOpen={onOpen} onUnreadChange={setUnread} />
       ) : null}
       </Screen>
       {page === "projects" ? <Sheet
