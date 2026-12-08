@@ -67,10 +67,10 @@ COLMAP 和 Splatfacto 都是自带查看器与导出能力的成熟引擎；ReSc
 | 客户端 | 当前状态 |
 |---|---|
 | Web 工作台 | <https://app.rescene.xyz/> |
-| Windows | [Releases](https://github.com/FLmhp/ReScene/releases) 中的 `ReScene_0.8.3_x64-setup.exe`；未做代码签名 |
-| Linux | Releases 中的 `ReScene_0.8.3_amd64.deb` 与 `ReScene_0.8.3_amd64.AppImage` |
-| macOS | Releases 中的 `ReScene_0.8.3_universal.dmg`；未签名、未公证 |
-| Android | Releases 中的 `app-release.apk`；使用发布签名，versionCode 20；不通过应用商店分发 |
+| Windows | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 EXE 安装包；未做代码签名 |
+| Linux | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DEB 和 AppImage |
+| macOS | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DMG；未签名、未公证 |
+| Android | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 APK；使用发布签名；不通过应用商店分发 |
 | 微信小程序 | 已上架体验版 |
 
 Web 工作台、Tauri 桌面、Android 和微信小程序在首次启动的等待期间可播放一次 RS Logo 扫描。应用就绪后立即切换；减少动态效果时显示静态 Logo。独立官网、独立 Viewer、分享页和原命令行不播放开场动效。
