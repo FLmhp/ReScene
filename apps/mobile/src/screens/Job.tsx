@@ -1,6 +1,6 @@
 import { explainError } from "@rescene/api-client";
 import type { Palette } from "@rescene/design-tokens";
-import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel, stageMetricsSummary, stageStatusLabel } from "@rescene/schemas";
+import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobFailureText, queuedJobHint, stageLabel, stageMetricsSummary, stageStatusLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
 import { Alert, AppState, Image, Linking, Share, StyleSheet, View } from "react-native";
@@ -280,14 +280,16 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
       {page === "job" ? <Card>
         {job ? <StatusChip status={job.status} label={JOB_STATUS_LABELS[job.status]} /> : <Text accessibilityLiveRegion="polite" style={textStyles.muted}>加载中…</Text>}
         {job ? <>
-          <Text style={textStyles.body}>{stageLabel(job.current_stage)} · {progress}%</Text>
-          <View
-            accessible accessibilityRole="progressbar" accessibilityLabel="重建进度"
-            accessibilityValue={{ min: 0, max: 100, now: progress }}
-            style={styles.progressTrack}
-          >
-            <View style={{ width: `${progress}%`, height: 6, backgroundColor: theme.accent }} />
-          </View>
+          {job.status === "CANCELLED" || job.status === "FAILED" ? <Text style={textStyles.body}>{job.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</Text> : <>
+            <Text style={textStyles.body}>{stageLabel(job.current_stage)} · {progress}%</Text>
+            <View
+              accessible accessibilityRole="progressbar" accessibilityLabel="重建进度"
+              accessibilityValue={{ min: 0, max: 100, now: progress }}
+              style={styles.progressTrack}
+            >
+              <View style={{ width: `${progress}%`, height: 6, backgroundColor: theme.accent }} />
+            </View>
+          </>}
           <Text selectable style={[textStyles.muted, textStyles.numeric]}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
           {startedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>开始时间：{startedAt}</Text> : null}
           {finishedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>结束时间：{finishedAt}</Text> : null}
@@ -296,14 +298,14 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         {job?.status === "FAILED" && (job.error_code || job.error_message) ? <>
           <View style={styles.failure}>
             <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>任务失败</Text>
-            <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text>
+            <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobFailureText(job)}</Text>
           </View>
           {job.error_message ? <Button
-            label={showDetails ? "收起详情" : "查看详情"}
+            label={showDetails ? "收起技术详情" : "技术详情"}
             onPress={() => setShowDetails((value) => !value)}
             variant="outline"
           /> : null}
-          {showDetails && job.error_message ? <LogText selectable style={styles.rawDetail}>{job.error_message}</LogText> : null}
+          {showDetails && job.error_message ? <LogText selectable accessibilityLabel="计算节点返回的原始信息（英文）" style={styles.rawDetail}>{job.error_message}</LogText> : null}
         </> : null}
         {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => Alert.alert("取消任务", "确定取消此任务？", [{ text: "返回", style: "cancel" }, { text: "取消任务", style: "destructive", onPress: () => void action(async () => setJob(await client.cancelJob(job.id))) }])} /> : null}
         {writer && job?.error_code === "INVALID_INPUT" ? <Button label="更换素材" disabled={busy} onPress={() => void action(async () => onReplaceAssets(await client.getProjectSummary(job.project_id)))} /> : null}
