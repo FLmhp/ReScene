@@ -128,7 +128,7 @@ function tabs() {
           el.hidden = !on;
           // a panel or a screen in a frame fades in on a chosen tab only (opacity only, nothing moves;
           // the panel shown at load is there on the first frame, MO-62)
-          if (on && was && !first && !reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'ease-out' });
+          if (on && was && !first && !reduced()) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.32, .72, 0, 1)' });
         });
       });
       if (focus) tab.focus();

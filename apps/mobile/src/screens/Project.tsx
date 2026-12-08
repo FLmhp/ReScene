@@ -7,6 +7,7 @@ import type { Asset, AssetFilter, MemberRole, Profile, ProjectSection, ProjectWo
 import * as DocumentPicker from "expo-document-picker";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Alert, AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
@@ -18,7 +19,8 @@ import { radii, spacing } from "../theme";
 import type { Palette } from "@rescene/design-tokens";
 import { isQueuedMediaMissing, MediaPreflightError, mediaType, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, uploadErrorCode, type QueueOwner } from "@rescene/uploader";
 import { inspectPickedFiles, isStorageShortage, persistPickedFile, removeManagedMedia, type PickedFile } from "../upload";
-import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, StatusChip, useTextStyles } from "../ui";
+import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, StatusChip, useConfirm, useTextStyles } from "../ui";
+import { springTo, useReducedMotion } from "../motion";
 
 const PROFILES: Profile[] = ["fast", "balanced", "quality"];
 const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" };
@@ -43,6 +45,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   materialsRequest?: number;
 }) {
   const { theme } = useAppearance();
+  const confirm = useConfirm();
   const textStyles = useTextStyles();
   const layout = useLayout();
   const styles = stylesFor(theme);
@@ -278,10 +281,12 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
       const warnings = await inspectPickedFiles(files);
       assertQueueOwner(owner);
       if (warnings.length) {
-        const confirmed = await new Promise<boolean>((resolve) => Alert.alert("素材检查提示", summarizeMediaWarnings(warnings), [
-          { text: "重新选择", style: "cancel", onPress: () => resolve(false) },
-          { text: "仍然上传", onPress: () => resolve(true) },
-        ], { cancelable: true, onDismiss: () => resolve(false) }));
+        const confirmed = await confirm({
+          title: "素材检查提示",
+          message: summarizeMediaWarnings(warnings),
+          confirmLabel: "仍然上传",
+          cancelLabel: "重新选择",
+        });
         if (!confirmed) return;
       }
       for (const file of files) {
@@ -382,10 +387,40 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   };
   const assetColumns = assetPrefs.view === "small" ? 3 : 2;
   const tileWidth = Math.max(64, Math.floor((layout.contentWidth - spacing.lg * 2 - 2 - GRID_GAP * (assetColumns - 1)) / assetColumns));
-  const confirmDelete = (asset: Asset) => Alert.alert("删除素材", `确定删除「${asset.filename}」？`, [
-    { text: "取消", style: "cancel" },
-    { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteAsset(asset.id); setSelected((items) => items.filter((item) => item.id !== asset.id)); await load(); }, "删除失败，请稍后重试。") },
-  ]);
+  const confirmDelete = async (asset: Asset) => {
+    const confirmed = await confirm({
+      title: "删除素材",
+      message: `确定删除「${asset.filename}」？`,
+      confirmLabel: "删除",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await mutate(async () => {
+      await client.deleteAsset(asset.id);
+      setSelected((items) => items.filter((item) => item.id !== asset.id));
+      await load();
+    }, "删除失败，请稍后重试。");
+  };
+  const removeProject = async () => {
+    const confirmed = await confirm({
+      title: "删除项目",
+      message: "确定删除此项目？此操作无法撤销。",
+      confirmLabel: "删除",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await mutate(async () => { await client.deleteProject(project.id); onNavigateRoot("projects"); });
+  };
+  const removeMember = async (member: ProjectMember) => {
+    const confirmed = await confirm({
+      title: "移除成员",
+      message: `确定移除 ${member.email}？`,
+      confirmLabel: "移除",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await mutate(async () => { await client.removeMember(project.id, member.user_id); await loadMembers(); });
+  };
   const tileFor = (asset: Asset) => {
     const active = selectedIds.has(asset.id);
     const disabled = !canWrite || asset.status !== "READY";
@@ -414,7 +449,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
           accessibilityLabel={`删除 ${asset.filename}`}
           accessibilityRole="button"
           hitSlop={8}
-          onPress={() => confirmDelete(asset)}
+          onPress={() => void confirmDelete(asset)}
           style={styles.assetDelete}
         >
           <Text style={textStyles.error}>删除</Text>
@@ -451,7 +486,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
         accessibilityLabel={`删除 ${asset.filename}`}
         accessibilityRole="button"
         hitSlop={8}
-        onPress={() => confirmDelete(asset)}
+        onPress={() => void confirmDelete(asset)}
         style={styles.assetDelete}
       >
         <Text style={textStyles.error}>删除</Text>
@@ -465,11 +500,6 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
       onBack={onBack} onRefresh={page === "project" ? refreshProject : undefined}
       refreshing={refreshing}
       backLabel={page === "configure" ? "返回素材" : page === "project" ? backLabel : "返回项目"}
-      navigation={page === "project" ? <View style={styles.navRow}>
-        <Button variant="outline" label="项目列表" onPress={() => onNavigateRoot("projects")} />
-        <Button variant="outline" label="通知" onPress={() => onNavigateRoot("notifications")} />
-        <Button variant="outline" label="设置" onPress={() => onNavigateRoot("settings")} />
-      </View> : undefined}
       toolbar={page === "project" ? <ScrollView
         accessibilityLabel="项目分区"
         accessibilityRole="tablist"
@@ -507,10 +537,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
           <Text style={textStyles.muted}>名称会在所有成员的设备上同步。</Text>
           <Field label="项目名称" value={name} onChangeText={setName} />
           <Button disabled={busy || !name.trim() || name.trim() === detail?.name} label="保存名称" onPress={() => void mutate(async () => { await client.updateProject(project.id, name.trim()); await load(); })} />
-          <Button disabled={busy} label="删除项目" variant="destructive" onPress={() => Alert.alert("删除项目", "确定删除此项目？此操作无法撤销。", [
-            { text: "取消", style: "cancel" },
-            { text: "删除", style: "destructive", onPress: () => void mutate(async () => { await client.deleteProject(project.id); onNavigateRoot("projects"); }) },
-          ])} />
+          <Button disabled={busy} label="删除项目" variant="destructive" onPress={() => void removeProject()} />
         </Card> : null}
         {page === "project-management" && detail && managementSection !== "settings" ? <Card style={FORM_WIDTH}>
           <Text accessibilityRole="header" style={textStyles.heading}>成员</Text>
@@ -520,10 +547,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
             <Text style={textStyles.body}>{member.email} · {member.role}</Text>
             {canManage && member.role !== "owner" ? <>
               <Button disabled={busy} tone="ghost" label={member.role === "member" ? "改为查看者" : "改为成员"} onPress={() => void mutate(async () => { await client.updateMemberRole(project.id, member.user_id, member.role === "member" ? "viewer" : "member"); await loadMembers(); })} />
-              <Button disabled={busy} tone="ghost" label="移除成员" onPress={() => Alert.alert("移除成员", `确定移除 ${member.email}？`, [
-                { text: "取消", style: "cancel" },
-                { text: "移除", style: "destructive", onPress: () => void mutate(async () => { await client.removeMember(project.id, member.user_id); await loadMembers(); }) },
-              ])} />
+              <Button disabled={busy} tone="ghost" label="移除成员" onPress={() => void removeMember(member)} />
             </> : null}
           </View>)}
           {canManage ? <>
@@ -577,12 +601,13 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
             {detail.assets.some((asset) => asset.status === "READY") ? <Button tone="ghost" label="全选本页图片" onPress={() => choose(detail.assets, true)} /> : null}
             <Button tone="ghost" disabled={!selected.length} label="清空选择" onPress={() => setSelected([])} />
           </View> : null}
-          {uploads.map((item) => <View key={item.id}>
-            <Text style={textStyles.muted}>{item.file.name} · {item.progress}% · {item.status === "failed" ? "失败" : item.status === "done" ? "完成" : "上传中"}</Text>
-            {item.error ? <Text style={textStyles.error}>{item.error}</Text> : null}
-            {item.status === "failed" ? <Button disabled={uploading} label="重试上传" onPress={() => void runUploads(item.owner, [item.id])} tone="ghost" /> : null}
-            {item.status === "failed" ? <Button label="移除此项" onPress={() => void abandonUpload(item)} tone="ghost" /> : null}
-          </View>)}
+          {uploads.map((item) => <UploadRow
+            item={item}
+            key={item.id}
+            onRemove={() => void abandonUpload(item)}
+            onRetry={() => void runUploads(item.owner, [item.id])}
+            uploading={uploading}
+          />)}
           {!detail.assets.length && !uploads.length ? <Text style={textStyles.muted}>暂无素材</Text> : null}
           {detail.assets.length > 0 && !detail.assets.some((asset) => asset.status === "READY") ? <Text style={textStyles.muted}>本页素材尚未处理完成，暂时不能选择。</Text> : null}
           {detail.assets.length > 0 && visibleAssets.length === 0 ? <CollectionEmpty empty="暂无素材" filtered={assetsFiltered} onClear={clearAssetFilters} /> : null}
@@ -642,6 +667,43 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   );
 }
 
+function UploadRow({ item, uploading, onRetry, onRemove }: {
+  item: Upload;
+  uploading: boolean;
+  onRetry: () => void;
+  onRemove: () => void;
+}) {
+  const { theme } = useAppearance();
+  const textStyles = useTextStyles();
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(item.progress / 100);
+  useEffect(() => {
+    springTo(fill, item.progress / 100, "settle", 0, reduced, true);
+  }, [fill, item.progress, reduced]);
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
+  const statusLabel = item.status === "failed" ? "失败" : item.status === "done" ? "完成" : "上传中";
+  return <View style={{ gap: 6 }}>
+    <Text style={textStyles.muted}>{item.file.name} · {statusLabel} · {item.progress}%</Text>
+    <View
+      accessible
+      accessibilityLabel={`${item.file.name} 上传进度`}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: item.progress }}
+      style={{ backgroundColor: theme.bgDeep, borderRadius: radii.full, height: 6, overflow: "hidden" }}
+    >
+      <Animated.View style={[{
+        backgroundColor: theme.accent,
+        height: 6,
+        transformOrigin: "left",
+        width: "100%",
+      }, fillStyle]} />
+    </View>
+    {item.error ? <Text style={textStyles.error}>{item.error}</Text> : null}
+    {item.status === "failed" ? <Button disabled={uploading} label="重试上传" onPress={onRetry} tone="ghost" /> : null}
+    {item.status === "failed" ? <Button label="移除此项" onPress={onRemove} tone="ghost" /> : null}
+  </View>;
+}
+
 function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
   const cache = new WeakMap<Palette, T>();
   return (theme) => {
@@ -654,21 +716,20 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 }
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  navRow: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.md },
   tabsScroll: { borderBottomColor: theme.divider, borderBottomWidth: 1 },
   tabs: { flexDirection: "row", gap: spacing.xl, paddingHorizontal: spacing.lg },
   tab: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.sm, borderBottomWidth: 2, borderBottomColor: "transparent" },
   tabActive: { borderBottomColor: theme.accent },
-  tabText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  tabTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  tabText: { color: theme.muted, fontSize: 14, lineHeight: 21, fontWeight: "500" },
+  tabTextActive: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "600" },
   projectHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
   projectMeta: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, minWidth: 0 },
   rowHeader: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
   rowBetween: { flexDirection: "row", alignItems: "center", gap: spacing.sm, justifyContent: "space-between" },
   action: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "center", paddingHorizontal: 8 },
   roleChoice: { minHeight: 44, justifyContent: "center" },
-  link: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" },
-  online: { color: theme.success, fontSize: 14, lineHeight: 20 },
+  link: { color: theme.accent, fontSize: 14, lineHeight: 21, fontWeight: "600" },
+  online: { color: theme.success, fontSize: 14, lineHeight: 21 },
   chevron: { color: theme.muted, fontSize: 22, lineHeight: 26 },
   assetGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-start" },
   assetRows: { width: "100%" },
@@ -685,7 +746,7 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   failedBadge: { position: "absolute", left: 4, bottom: 4, paddingHorizontal: 6, paddingVertical: 2, borderRadius: radii.sm, backgroundColor: theme.panel },
   failedBadgeText: { color: theme.danger, fontSize: 11, lineHeight: 14, fontWeight: "600" },
   assetCaption: { paddingHorizontal: 8, paddingTop: 6, gap: 2 },
-  assetName: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
+  assetName: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "500" },
   assetFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, minHeight: 44, paddingHorizontal: 8, paddingVertical: 4 },
   assetFooterSmall: { paddingHorizontal: 4 },
   assetDelete: { minHeight: 44, minWidth: 44, alignItems: "flex-end", justifyContent: "center", paddingLeft: 8 },

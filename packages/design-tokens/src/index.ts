@@ -12,3 +12,4 @@ export {
   DISPLAY_COPY,
 } from "./appearance-sections";
 export type { AppearanceSectionId, ColorDraft } from "./appearance-sections";
+export * from "./motion";

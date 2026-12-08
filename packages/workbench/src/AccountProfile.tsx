@@ -4,6 +4,7 @@ import { ResceneApiError, explainError, type ResceneClient } from "@rescene/api-
 import { MAX_AVATAR_BYTES, accountInitial, type User } from "@rescene/schemas";
 import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from "react";
 import { AvatarThumbnail } from "./Avatar";
+import { useConfirm } from "./ConfirmSheet";
 
 export type AccountProfileProps = {
   client: ResceneClient;
@@ -30,6 +31,7 @@ function validateUsername(value: string): string | null {
 }
 
 export function AccountProfile({ client, user, onUpdate, onMessage }: AccountProfileProps) {
+  const confirm = useConfirm();
   const [username, setUsername] = useState(user.username ?? "");
   const [usernameError, setUsernameError] = useState("");
   const [usernameBusy, setUsernameBusy] = useState(false);
@@ -175,7 +177,13 @@ export function AccountProfile({ client, user, onUpdate, onMessage }: AccountPro
 
   async function removeAvatar() {
     if (avatarBusy || !user.avatar_revision) return;
-    if (!window.confirm("确定移除当前头像？移除后将显示姓名首字。")) return;
+    const approved = await confirm({
+      title: "移除头像",
+      message: "确定移除当前头像？移除后将显示姓名首字。",
+      confirmLabel: "移除",
+      destructive: true,
+    });
+    if (!approved) return;
     setAvatarBusy(true);
     setAvatarError("");
     try {

@@ -37,11 +37,11 @@ export function ManagementFocus({ projectId, pane = "all" }: {
   return <>
     {error ? <View className="card">
       <Text className="error">{error}</Text>
-      {!project ? <Button className="button ghost" onClick={() => void loadSummary()}>重试</Button> : null}
+      {!project ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void loadSummary()}>重试</Button> : null}
     </View> : null}
     {pane !== "settings" && membersError ? <View className="card">
       <Text className="error">{membersError}</Text>
-      <Button className="button ghost" onClick={() => void loadMembers()}>重试成员</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void loadMembers()}>重试成员</Button>
     </View> : null}
     {notice ? <Text className="success-state" aria-role="status">{notice}</Text> : null}
     {!project && !error ? <View className="skeleton-stack" aria-live="polite">
@@ -53,13 +53,13 @@ export function ManagementFocus({ projectId, pane = "all" }: {
       <Text className="section-heading">项目设置</Text>
       <Text className="label">项目名称</Text>
       <Input className="input" value={name} onInput={(e) => setName(e.detail.value)} aria-label="项目名称" />
-      <Button className="button" disabled={busy || !name.trim()} loading={busy} onClick={() => void rename()}>保存名称</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy || !name.trim()} loading={busy} onClick={() => void rename()}>保存名称</Button>
       <View className="row">
         <View className="admin-user-copy">
           <Text className="label">删除项目</Text>
           <Text className="muted">删除后素材、任务和分享将不可恢复。</Text>
         </View>
-        <Button className="button ghost danger-action" disabled={busy} onClick={() => void remove()}>删除项目</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost danger-action" disabled={busy} onClick={() => void remove()}>删除项目</Button>
       </View>
     </View> : <View className="card">
       <Text className="section-heading">项目设置</Text>
@@ -74,8 +74,8 @@ export function ManagementFocus({ projectId, pane = "all" }: {
           <Text className="muted">{ROLE[member.role]}</Text>
         </View>
         {canManage && member.role !== "owner" ? <View className="chip-row">
-          <Button className="button ghost compact" disabled={busy} onClick={() => void change(member, "role")}>设为{member.role === "member" ? "查看者" : "成员"}</Button>
-          <Button className="button ghost compact danger-action" disabled={busy} onClick={() => void change(member, "remove")}>移除</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={busy} onClick={() => void change(member, "role")}>设为{member.role === "member" ? "查看者" : "成员"}</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact danger-action" disabled={busy} onClick={() => void change(member, "remove")}>移除</Button>
         </View> : null}
       </View>)}
     </View> : null}
@@ -83,8 +83,8 @@ export function ManagementFocus({ projectId, pane = "all" }: {
       <Text className="section-heading">邀请成员</Text>
       <Text className="label">成员邮箱</Text>
       <Input className="input" value={email} placeholder="name@example.com" onInput={(e) => setEmail(e.detail.value)} aria-label="成员邮箱" />
-      <Button className="button ghost" onClick={() => setRole(role === "member" ? "viewer" : "member")}>邀请角色：{ROLE[role]}</Button>
-      <Button className="button" disabled={busy || !email.trim()} loading={busy} onClick={() => void invite()}>签发邀请</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => setRole(role === "member" ? "viewer" : "member")}>邀请角色：{ROLE[role]}</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy || !email.trim()} loading={busy} onClick={() => void invite()}>签发邀请</Button>
       {issued ? <View className="details-body">
         <Text>请将领取码交给 {issued.email}。领取码 7 天内有效，仅可使用一次。</Text>
         <Text className="log" selectable>{issued.code}</Text>

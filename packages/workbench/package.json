@@ -16,10 +16,11 @@
   },
   "dependencies": {
     "@rescene/api-client": "workspace:*",
+    "@rescene/design-tokens": "workspace:*",
     "@rescene/schemas": "workspace:*",
     "@rescene/uploader": "workspace:*",
-    "react": "19.2.0",
-    "@rescene/design-tokens": "workspace:*"
+    "motion": "15.0.1",
+    "react": "19.2.0"
   },
   "devDependencies": {
     "@testing-library/react": "16.3.0",

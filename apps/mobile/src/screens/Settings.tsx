@@ -144,7 +144,7 @@ function useCurrentUser() {
 
 export function SettingsScreen({ backLabel = "返回", onBack, onOpen, onAdmin, query, onQueryChange }: {
   backLabel?: string;
-  onBack: () => void;
+  onBack?: () => void;
   onOpen: (page: SettingsCategory, section?: AppearanceSectionId) => void;
   onAdmin: () => void;
   query: string;
@@ -706,11 +706,11 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   stripContent: { paddingHorizontal: spacing.lg, gap: spacing.lg, alignItems: "center" },
   stripTab: { minHeight: 44, justifyContent: "center", paddingHorizontal: 2, borderBottomWidth: 2, borderBottomColor: "transparent" },
   stripTabActive: { borderBottomColor: theme.accent },
-  stripText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  stripTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  stripText: { color: theme.muted, fontSize: 14, lineHeight: 21, fontWeight: "500" },
+  stripTextActive: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "600" },
   searchCard: { gap: spacing.sm },
   searchClear: { alignSelf: "flex-end", justifyContent: "center", minHeight: 44, paddingHorizontal: spacing.sm },
-  searchClearText: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "600" },
+  searchClearText: { color: theme.accent, fontSize: 16, lineHeight: 24, fontWeight: "600" },
   directory: { padding: 0, gap: 0, overflow: "hidden" },
   directoryRow: {
     flexDirection: "row",

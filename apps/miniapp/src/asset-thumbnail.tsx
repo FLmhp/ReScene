@@ -49,6 +49,6 @@ export function AssetThumbnail({ asset }: { asset: Asset }) {
   }, [asset.id, eligible, nearViewport, attempt]);
   if (eligible && preview?.assetId === asset.id && !failed) return <Image className="preview-image" src={preview.url} lazyLoad mode="aspectFill" onError={() => setFailed(true)} />;
   return <View id={thumbnailId} className="preview-image preview-placeholder">
-    {failed ? <Button className="button ghost compact" onClick={() => { setPreview(null); setAttempt((value) => value + 1); }}>重试预览</Button> : <Text>{eligible ? "图片" : "文件"}</Text>}
+    {failed ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => { setPreview(null); setAttempt((value) => value + 1); }}>重试预览</Button> : <Text>{eligible ? "图片" : "文件"}</Text>}
   </View>;
 }

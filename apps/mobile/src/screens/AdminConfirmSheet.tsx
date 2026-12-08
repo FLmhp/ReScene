@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 
-import { spacing } from "../theme";
+import { useAppearance } from "../appearance";
+import { radii, spacing } from "../theme";
 import { Button, ScaledText as Text, Sheet, useTextStyles } from "../ui";
 
 export function AdminConfirmSheet({
@@ -25,6 +26,7 @@ export function AdminConfirmSheet({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const { theme } = useAppearance();
   const textStyles = useTextStyles();
   return (
     <Sheet
@@ -38,7 +40,7 @@ export function AdminConfirmSheet({
             label={actionLabel}
             disabled={busy || disabled}
             onPress={onConfirm}
-            variant={destructive ? "destructive" : "default"}
+            variant={destructive ? "danger-outline" : "default"}
           />
         </View>
       </View>}
@@ -46,7 +48,14 @@ export function AdminConfirmSheet({
       title={title}
       visible
     >
-      <View style={{ gap: spacing.sm }}>
+      <View style={{
+        backgroundColor: theme.bgDeep,
+        borderColor: theme.divider,
+        borderRadius: radii.sm,
+        borderWidth: 1,
+        gap: spacing.xs,
+        padding: spacing.md,
+      }}>
         {consequences.map((line, index) => (
           <Text key={index} style={textStyles.body}>• {line}</Text>
         ))}

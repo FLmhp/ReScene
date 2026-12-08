@@ -36,11 +36,13 @@ export function Inbox({
   onJob,
   onOpen,
   onUnreadChange,
+  onDetailChange,
 }: {
   projects: ProjectSummary[];
   onJob?: (jobId: string) => void;
   onOpen: (project: { id: string; name: string }) => void;
   onUnreadChange?: (count: number) => void;
+  onDetailChange?: (open: boolean) => void;
 }) {
   const { theme } = useAppearance();
   const textStyles = useTextStyles();
@@ -55,6 +57,7 @@ export function Inbox({
   const [unread, setUnread] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [detail, setDetail] = useState<AppNotification | null>(null);
+  useEffect(() => { onDetailChange?.(detail !== null); }, [detail, onDetailChange]);
 
   const generationRef = useRef(0);
   const visible = useRef(true);
@@ -179,7 +182,7 @@ export function Inbox({
             <Badge label={NOTIFICATION_KIND_LABELS[detail.kind as NotificationKind] ?? detail.kind} variant="secondary" />
             {detail.announcement_level ? <Badge label={ANNOUNCEMENT_LEVEL_LABELS[detail.announcement_level]} variant="outline" /> : null}
           </View>
-          <Text style={[textStyles.heading, { fontSize: 18, lineHeight: 24 }]}>{detail.title}</Text>
+          <Text style={[textStyles.heading, { fontSize: 18, lineHeight: 22 }]}>{detail.title}</Text>
           {detail.body ? <Text style={textStyles.body}>{detail.body}</Text> : null}
           <Text style={[textStyles.muted, textStyles.numeric]}>
             {new Date(detail.created_at).toLocaleString()}

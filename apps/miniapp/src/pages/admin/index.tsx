@@ -13,7 +13,6 @@ import Taro, { useDidHide, useDidShow, usePageScroll } from "@tarojs/taro";
 import { newIdempotencyKey, type QueueOwner } from "@rescene/uploader";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { currentQueueOwner, isQueueOwnerCurrent, onSessionExpired, queueClient } from "../../api";
-import { BottomNav } from "../../bottom-nav";
 import { Screen, WorkspaceEntry } from "../../screen";
 import { AvatarThumbnail, removeAvatarTemp, writeAvatarTemp } from "../../avatar-profile";
 
@@ -479,9 +478,9 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
 
   function pagination(hasNext: boolean) {
     return <View className="page-controls">
-      <Button className="button ghost compact" disabled={Boolean(busy) || page === 0} onClick={() => changePage(page - 1)}>上一页</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={Boolean(busy) || page === 0} onClick={() => changePage(page - 1)}>上一页</Button>
       <Text className="muted">第 {page + 1} 页</Text>
-      <Button className="button ghost compact" disabled={Boolean(busy) || !hasNext} onClick={() => changePage(page + 1)}>下一页</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={Boolean(busy) || !hasNext} onClick={() => changePage(page + 1)}>下一页</Button>
     </View>;
   }
 
@@ -492,7 +491,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
   </>;
   const loadFeedback = loadError
     ? <View className="card"><Text className="error">{loadError}</Text>
-      <Button className="button ghost" disabled={Boolean(busy)} onClick={retryLoad}>重试加载</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={retryLoad}>重试加载</Button>
     </View>
     : loading;
 
@@ -501,13 +500,12 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
     <View className="page-head">
       <View className="page-head-copy"><Text className="title">管理控制台</Text></View>
     </View>
-    <Button className="button ghost" onClick={leaveAdmin}>返回设置</Button>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={leaveAdmin}>返回设置</Button>
     {permission === "checking" ? loading : <Text className="error">
       {permission === "denied" ? "仅平台管理员可进入管理控制台。" : "无法确认管理员权限，请重试。"}
     </Text>}
-    {permission === "failed" && <Button className="button ghost" onClick={() => setPermissionRetry((value) => value + 1)}>重试</Button>}
+    {permission === "failed" && <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => setPermissionRetry((value) => value + 1)}>重试</Button>}
     {reports}
-    <BottomNav current="admin" />
   </Screen>;
 
   const viewTitle = view.kind === "user" ? "账号详情" : view.kind === "reset" ? "重置密码" : view.kind === "create" ? "创建账号" : view.kind === "edit" ? "发布公告" : view.kind === "preview" ? "发布预览" : view.kind === "audit" ? "审计详情" : "管理控制台";
@@ -515,7 +513,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
     <View className="page-head">
       <View className="page-head-copy"><Text className="title">{viewTitle}</Text></View>
     </View>
-    <Button className="button ghost" disabled={Boolean(busy)} onClick={back}>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={back}>
       {view.kind === "preview" ? "返回编辑" : view.kind === "reset" ? "返回账号详情" : "返回列表"}
     </Button>
     {reports}
@@ -533,19 +531,19 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       </View>
       {avatarError && <View>
         <Text className="error">{avatarError}</Text>
-        <Button className="button ghost" disabled={Boolean(busy)} onClick={() => { setAvatarError(""); setAvatarRetry((value) => value + 1); }}>重试头像</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={() => { setAvatarError(""); setAvatarRetry((value) => value + 1); }}>重试头像</Button>
       </View>}
       <Text className="label">加入或拥有的项目</Text>
       {detail.memberships.length === 0 && <Text className="muted">尚未加入任何项目。</Text>}
       {detail.memberships.map((membership) => <View className="row" key={membership.project_id}>
         <Text>{membership.name}</Text><Text className="muted">{MEMBERSHIP_ROLE_LABEL[membership.role]}</Text>
       </View>)}
-      <Button className="button ghost" loading={busy === "active"} disabled={Boolean(busy) || detail.id === owner.id}
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" loading={busy === "active"} disabled={Boolean(busy) || detail.id === owner.id}
         onClick={() => updateUser(detail, "active")}>{detail.active ? "停用账号" : "启用账号"}</Button>
-      <Button className="button ghost" loading={busy === "is_admin"} disabled={Boolean(busy) || detail.id === owner.id}
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" loading={busy === "is_admin"} disabled={Boolean(busy) || detail.id === owner.id}
         onClick={() => updateUser(detail, "is_admin")}>{detail.is_admin ? "撤销管理员权限" : "授予管理员权限"}</Button>
       {detail.id === owner.id ? <Text className="muted">不能停用或撤权当前账号。请在账户设置中修改自己的密码。</Text>
-        : <Button className="button ghost" disabled={Boolean(busy)} onClick={() => {
+        : <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={() => {
           if (readyToNavigate() && result && live(result.request)) open({ kind: "reset", user: detail });
         }}>重置密码</Button>}
     </View> : loadFeedback)}
@@ -555,7 +553,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Text className="muted">旧密码和已有登录会话将失效。</Text>
       <Input className="input" password disabled={Boolean(busy)} value={password} aria-label="新密码" placeholder="至少 12 位"
         onInput={(event) => setPassword(event.detail.value)} />
-      <Button className="button" loading={busy === "reset"} disabled={Boolean(busy)} onClick={() => resetUser(view.user)}>确认重置</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy === "reset"} disabled={Boolean(busy)} onClick={() => resetUser(view.user)}>确认重置</Button>
     </View>}
     {view.kind === "create" && <View className="card">
       <Text className="section-heading">创建账号</Text>
@@ -567,7 +565,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         onInput={(event) => setAccount({ ...account, password: event.detail.value })} />
       <View className="row"><Text>平台管理员</Text><Switch disabled={Boolean(busy)} checked={account.admin}
         onChange={(event) => setAccount({ ...account, admin: event.detail.value })} /></View>
-      <Button className="button" loading={busy === "create"} disabled={Boolean(busy)} onClick={createUser}>创建账号</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy === "create"} disabled={Boolean(busy)} onClick={createUser}>创建账号</Button>
     </View>}
     {view.kind === "edit" && <View className="card">
       <Text className="section-heading">发布公告</Text>
@@ -578,9 +576,9 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Textarea className="textarea" maxlength={4000} value={draft.body} aria-label="公告正文"
         onInput={(event) => editDraft({ ...draft, body: event.detail.value })} />
       <Text className="label">等级</Text>
-      <View className="segmented">{LEVELS.map((level) => <Button key={level} className={`button tab${draft.level === level ? " active" : ""}`}
+      <View className="segmented" style={`--index:${Math.max(0, LEVELS.indexOf(draft.level))};--tab-count:${LEVELS.length}`}><View className="segmented-indicator" aria-hidden />{LEVELS.map((level) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={level} className={`button tab${draft.level === level ? " active" : ""}`}
         aria-pressed={draft.level === level} onClick={() => editDraft({ ...draft, level })}>{ANNOUNCEMENT_LEVEL_LABELS[level]}</Button>)}</View>
-      <Button className="button" disabled={!draft.title.trim() || !draft.body.trim()} onClick={() => {
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={!draft.title.trim() || !draft.body.trim()} onClick={() => {
         if (readyToNavigate()) open({ kind: "preview", draft: { ...draft, title: draft.title.trim(), body: draft.body.trim() } });
       }}>预览公告</Button>
     </View>}
@@ -591,7 +589,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Text style={BODY_STYLE}>{view.draft.body}</Text>
       <Text>站内通知：全部启用账号。</Text>
       <Text>{view.draft.level === "critical" ? "邮件：另发给已验证并订阅重要公告的启用账号。" : "邮件：仅重要公告会发给订阅者；本公告不发邮件。"}</Text>
-      <Button className="button" loading={busy === "publish"} disabled={Boolean(busy)} onClick={() => publish(view.draft)}>确认发布</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy === "publish"} disabled={Boolean(busy)} onClick={() => publish(view.draft)}>确认发布</Button>
     </View>}
     {view.kind === "audit" && <View className="card">
       <Text className="section-heading">审计详情</Text>
@@ -605,7 +603,6 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
       <Text className="label">附加数据</Text>
       <Text selectable style={BODY_STYLE}>{JSON.stringify(view.entry.metadata, null, 2)}</Text>
     </View>}
-    <BottomNav current="admin" includeAdmin />
   </Screen>;
 
   return <Screen withNav>
@@ -615,24 +612,24 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         <Text className="page-description">用户、公告与审计日志管理。</Text>
       </View>
       <View className="page-actions">
-        <Button className="button ghost" disabled={Boolean(busy)} onClick={leaveAdmin}>返回设置</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={leaveAdmin}>返回设置</Button>
       </View>
     </View>
     <View className="admin-layout">
-      <View className="segmented admin-nav">
-        {TABS.map(([id, label]) => <Button key={id} className={`button tab${tab === id ? " active" : ""}`}
+      <View className="segmented admin-nav" style={`--index:${Math.max(0, TABS.findIndex(([id]) => id === tab))};--tab-count:${TABS.length}`}><View className="segmented-indicator" aria-hidden />
+        {TABS.map(([id, label]) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={id} className={`button tab${tab === id ? " active" : ""}`}
           aria-pressed={tab === id} disabled={Boolean(busy)} onClick={() => switchTab(id)}>{label}</Button>)}
       </View>
       <View className="admin-panel">
         <View className="project-heading">
           <Text className="section-heading">{TABS.find(([id]) => id === tab)?.[1]}</Text>
-          {tab === "users" && <Button className="button compact" disabled={Boolean(busy)} onClick={() => {
+          {tab === "users" && <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button compact" disabled={Boolean(busy)} onClick={() => {
             if (readyToNavigate()) open({ kind: "create" });
           }}>创建账号</Button>}
-          {tab === "announcements" && <Button className="button compact" disabled={Boolean(busy)} onClick={() => {
+          {tab === "announcements" && <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button compact" disabled={Boolean(busy)} onClick={() => {
             if (readyToNavigate()) open({ kind: "edit" });
           }}>发布公告</Button>}
-          {tab === "logs" && <Button className="button ghost compact" loading={busy === "csv"}
+          {tab === "logs" && <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" loading={busy === "csv"}
             disabled={Boolean(busy) || loaded?.kind !== "logs"} onClick={saveCsv}>保存 CSV</Button>}
         </View>
         {reports}
@@ -641,11 +638,11 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
             <Text className="label">用户名或邮箱</Text>
             <Input className="input" aria-label="用户名或邮箱" value={query} onInput={(event) => setQuery(event.detail.value)}
               onConfirm={() => searchUsers({ ...userFilters, query: query.trim() })} />
-            <Button className="button ghost" onClick={() => searchUsers({ ...userFilters, query: query.trim() })}>搜索</Button>
-            <View className="segmented">{STATUS.map(([value, label]) => <Button key={label}
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => searchUsers({ ...userFilters, query: query.trim() })}>搜索</Button>
+            <View className="segmented" style={`--index:${Math.max(0, STATUS.findIndex(([value]) => value === userFilters.active))};--tab-count:${STATUS.length}`}><View className="segmented-indicator" aria-hidden />{STATUS.map(([value, label]) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={label}
               className={`button tab${userFilters.active === value ? " active" : ""}`} aria-pressed={userFilters.active === value}
               onClick={() => searchUsers({ ...userFilters, active: value })}>{label}</Button>)}</View>
-            <View className="segmented">{ROLES.map(([value, label]) => <Button key={label}
+            <View className="segmented" style={`--index:${Math.max(0, ROLES.findIndex(([value]) => value === userFilters.isAdmin))};--tab-count:${ROLES.length}`}><View className="segmented-indicator" aria-hidden />{ROLES.map(([value, label]) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={label}
               className={`button tab${userFilters.isAdmin === value ? " active" : ""}`} aria-pressed={userFilters.isAdmin === value}
               onClick={() => searchUsers({ ...userFilters, isAdmin: value })}>{label}</Button>)}</View>
           </View>
@@ -653,7 +650,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
             <Text className="muted">{loaded.value.total ? `共 ${loaded.value.total} 个账号` : "没有匹配的账号。"}</Text>
             <View className="admin-list">
               <View className="admin-list-head"><Text>账号</Text><Text>角色 · 状态</Text></View>
-              {loaded.value.items.map((item) => <Button key={item.id} className="button admin-row" onClick={() => {
+              {loaded.value.items.map((item) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={item.id} className="button admin-row" onClick={() => {
                 if (readyToNavigate() && result && live(result.request)) open({ kind: "user", id: item.id });
               }}>
                 <View className="avatar-row">
@@ -674,7 +671,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         {tab === "announcements" && (loaded?.kind === "announcements" ? <>
           {!loaded.value.length && <View className="empty-state">
             <Text>暂无公告。</Text>
-            <Button className="button" disabled={Boolean(busy)} onClick={() => { if (readyToNavigate()) open({ kind: "edit" }); }}>发布公告</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={Boolean(busy)} onClick={() => { if (readyToNavigate()) open({ kind: "edit" }); }}>发布公告</Button>
           </View>}
           {loaded.value.map((item) => <View key={item.id} className="card">
             <View className="job-title-row">
@@ -685,7 +682,7 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
             <Text style={BODY_STYLE}>{item.body}</Text>
             <View className="row"><Text>站内接收 {item.recipient_count ?? "—"}</Text><Text>站内已读 {item.read_count ?? "—"}</Text></View>
             <Text className="muted">邮件：待处理 {item.mail_pending ?? "—"} · 服务器已接受 {item.mail_accepted ?? "—"} · 失败 {item.mail_failed ?? "—"} · 状态不明 {item.mail_unknown ?? "—"}</Text>
-            <Button className="button ghost" loading={busy === `retract:${item.id}`} disabled={Boolean(busy)}
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" loading={busy === `retract:${item.id}`} disabled={Boolean(busy)}
               onClick={() => retract(item)}>撤回公告</Button>
           </View>)}
           {pagination(loaded.hasNext)}
@@ -703,14 +700,14 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
               <Input className="input" aria-label={label} placeholder={placeholder} disabled={Boolean(busy)}
                 value={auditDraft[field]} onInput={(event) => setAuditDraft({ ...auditDraft, [field]: event.detail.value })} />
             </View>)}
-            <Button className="button ghost" disabled={Boolean(busy)} onClick={searchAudit}>查询</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={Boolean(busy)} onClick={searchAudit}>查询</Button>
             <Text className="muted">CSV 使用上次查询已应用的筛选，最多 10,000 条。</Text>
           </View>
           {loaded?.kind === "logs" ? <>
             <Text className="muted">{loaded.value.total ? `共 ${loaded.value.total} 条` : "没有匹配的审计日志。"}</Text>
             <View className="admin-list">
               <View className="admin-list-head"><Text>动作</Text><Text>时间</Text></View>
-              {loaded.value.items.map((item) => <Button className="button admin-row" key={item.id} disabled={Boolean(busy)} onClick={() => {
+              {loaded.value.items.map((item) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button admin-row" key={item.id} disabled={Boolean(busy)} onClick={() => {
                 if (readyToNavigate() && result && live(result.request)) open({ kind: "audit", entry: item });
               }}>
                 <Text>{item.action} · {auditActor(item)}</Text>
@@ -723,6 +720,5 @@ function AdminWorkspace({ owner }: { owner: QueueOwner }) {
         </>}
       </View>
     </View>
-    <BottomNav current="admin" includeAdmin />
   </Screen>;
 }

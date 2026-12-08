@@ -42,8 +42,9 @@ import {
 } from "./screens/Settings";
 import { ViewerScreen } from "./screens/ViewerScreen";
 import { AppearanceProvider, useAppearance } from "./appearance";
+import { Layer, StackHost, type StackTransition } from "./StackHost";
 import { StartupSplash } from "./StartupSplash";
-import { AppearanceScreen, BottomNav, Busy, Button, ErrorText, ScaledText as Text, Screen, useTextStyles, type BottomNavItem } from "./ui";
+import { AppearanceScreen, Busy, Button, ConfirmProvider, ErrorText, ScaledText as Text, Screen, TabBar, useTextStyles, type TabBarItem } from "./ui";
 
 type RootPage = "projects" | "new-project" | "claim-invite" | "notifications";
 type SettingsPage = "settings" | "settings-account" | "settings-password" | "settings-notifications" | "settings-legal";
@@ -112,6 +113,24 @@ function routeTitle(route: Route): string {
   return ROUTE_TITLES[route.name] ?? "ReScene";
 }
 
+/** Stable key for navigation transitions; drafts and queries must not retrigger one. */
+function routeIdentity(route: Route): string {
+  if (route.name === "project") return `project:${route.id}`;
+  if (route.name === "job") return `job:${route.id}`;
+  if (route.name === "settings-appearance") return `appearance:${route.section ?? ""}`;
+  if (route.name === "settings-legal-document") return `legal:${route.documentId}`;
+  if (route.name === "project-management") return `management:${route.section ?? ""}`;
+  if (route.name === "viewer") return `viewer:${route.reconstructionId}`;
+  return route.name;
+}
+
+function lastIndexWhere<T>(items: readonly T[], predicate: (item: T) => boolean): number {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    if (predicate(items[index]!)) return index;
+  }
+  return -1;
+}
+
 function OfflineSession({ notice, onRetry, onForget }: { notice: string; onRetry: () => void; onForget: () => void }) {
   const textStyles = useTextStyles();
   return (
@@ -149,7 +168,13 @@ export function AppRoot() {
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
   const [materialsRequest, setMaterialsRequest] = useState(0);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [unread, setUnread] = useState(0);
+  const [notificationDetailOpen, setNotificationDetailOpen] = useState(false);
+  const navState = useRef<{ signature: string; depth: number; transition: StackTransition }>({
+    signature: "",
+    depth: 0,
+    transition: "replace",
+  });
   const route = routes[routes.length - 1]!;
   const sessionRef = useRef<Session>("loading");
   sessionRef.current = session;
@@ -237,18 +262,10 @@ export function AppRoot() {
 
   useEffect(() => onSessionExpired(() => resetToLogin("会话已失效，请重新登录。")), [resetToLogin]);
 
-  // The admin tab only exists for administrators; a failed probe simply hides it.
+  // The tab badge belongs to the signed-in frame only.
   useEffect(() => {
-    if (session !== "signed-in") {
-      setIsAdmin(false);
-      return;
-    }
-    let active = true;
-    void client.getMe()
-      .then((user) => { if (active) setIsAdmin(user.is_admin); })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, [session, revision]);
+    if (session !== "signed-in") setUnread(0);
+  }, [session]);
 
   const bootstrap = useCallback(async () => {
     setSession("loading");
@@ -472,12 +489,27 @@ export function AppRoot() {
   } else {
     const project = [...routes].reverse().find((item): item is Extract<Route, { name: "project" }> => item.name === "project");
     const job = [...routes].reverse().find((item): item is Extract<Route, { name: "job" }> => item.name === "job");
-    const rootPage: RootPage | null = route.name === "projects" || route.name === "new-project" || route.name === "claim-invite" || route.name === "notifications" ? route.name : null;
-    const projectPage = route.name === "project" || route.name === "configure" || route.name === "project-management" ? route.name : null;
-    const jobPage = route.name === "job" ? route.entry : route.name === "job-logs" || route.name === "result" || route.name === "downloads" || route.name === "shares" ? route.name : null;
+    const rootRoute = [...routes].reverse().find((item) =>
+      item.name === "projects" || item.name === "new-project" || item.name === "claim-invite" || item.name === "notifications");
+    const rootPage = (rootRoute?.name ?? null) as RootPage | null;
+    // Covered pages keep their last visible route so the parallax shows real
+    // content instead of a blank stage while the next page slides in.
+    const projectRoute = [...routes].reverse().find((item) =>
+      item.name === "project" || item.name === "configure" || item.name === "project-management");
+    const jobRoute = [...routes].reverse().find((item) =>
+      item.name === "job" || item.name === "job-logs" || item.name === "result" || item.name === "downloads" || item.name === "shares");
+    const projectPage = projectRoute?.name === "project" || projectRoute?.name === "configure" || projectRoute?.name === "project-management"
+      ? projectRoute.name
+      : null;
+    const projectManagementSection = projectRoute?.name === "project-management" ? projectRoute.section : undefined;
+    const jobPage = jobRoute?.name === "job"
+      ? jobRoute.entry
+      : jobRoute?.name === "job-logs" || jobRoute?.name === "result" || jobRoute?.name === "downloads" || jobRoute?.name === "shares"
+        ? jobRoute.name
+        : null;
     const previousRoute = routes[routes.length - 2];
     const projectBackLabel = previousRoute?.name === "notifications" ? "返回通知" : "返回项目列表";
-    const settingsBackLabel = project ? "返回项目" : previousRoute?.name === "notifications" ? "返回通知" : "返回";
+    const settingsBackLabel = project ? "返回项目" : "返回";
     const viewerBackLabel = previousRoute?.name === "result" ? "返回结果" : previousRoute?.name === "downloads" ? "返回下载" : "返回任务";
     const jobBackLabel = previousRoute === undefined
       ? "返回"
@@ -488,123 +520,193 @@ export function AppRoot() {
           : previousRoute.name === "project"
             ? job?.entry === "result" ? "返回结果" : "返回项目"
             : previousRoute.name === "notifications" ? "返回通知" : "返回";
-    content = <>
-      <ProjectsScreen
-        page={rootPage}
-        returnToProject={Boolean(project)}
-        onReturnToProject={backToProject}
-        onNavigate={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
-        onSettings={() => push({ name: "settings" })}
-        onBack={back}
-        onJob={(id) => push({ name: "job", id, entry: "job" })}
-        onOpen={(item) => setRoutes((current) => [...(current.at(-1)?.name === "new-project" ? current.slice(0, -1) : current), { name: "project", id: item.id, label: item.name }])}
-      />
-      {project && <ProjectScreen
-        key={project.id}
-        page={projectPage}
-        managementSection={route.name === "project-management" ? route.section : undefined}
-        backLabel={projectBackLabel}
-        materialsRequest={materialsRequest}
-        onBack={back}
-        onConfigure={() => push({ name: "configure" })}
-        onManagement={(section) => push({ name: "project-management", section })}
-        onNavigateRoot={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
-        onJob={(id, draft, entry) => setRoutes((current) => {
-          const index = current.findIndex((item) => item.name === "project" && item.id === project.id);
-          if (index < 0) return current;
-          const parent = current[index];
-          if (parent.name !== "project") return current;
-          return [...current.slice(0, index), { ...parent, draft }, { name: "job", id, entry }];
-        })}
-        project={{ id: project.id, name: project.label }}
-        draft={project.draft}
-      />}
-      {job && <JobScreen
-        key={job.id}
-        jobId={job.id}
-        page={jobPage}
-        backLabel={jobBackLabel}
-        onNavigate={(name) => push({ name })}
-        onBack={back}
-        onReplaceAssets={(item) => {
-          setMaterialsRequest((value) => value + 1);
-          setRoutes((current) => {
-            const index = current.findIndex((entry) => entry.name === "project" && entry.id === item.id);
-            return index >= 0 ? current.slice(0, index + 1) : [...current.slice(0, 1), { name: "project", id: item.id, label: item.name }];
-          });
-        }}
-        onOpenScene={(reconstructionId) => push({ name: "viewer", reconstructionId })}
-      />}
-      {route.name === "settings" && <SettingsScreen
-        backLabel={settingsBackLabel}
-        onAdmin={() => push({ name: "admin" })}
-        onBack={project ? backToProject : back}
-        onOpen={(page, section) => page === "appearance"
-          ? push({ name: "settings-appearance", section })
-          : push({ name: SETTINGS_ROUTES[page] })}
-        onQueryChange={setSettingsQuery}
-        query={settingsQuery}
-      />}
-      {route.name === "settings-account" && <AccountSettingsScreen
-        backLabel="返回设置"
-        onBack={back}
-        onChangePassword={() => push({ name: "settings-password" })}
-        onSignOut={() => void signOut()}
-      />}
-      {route.name === "settings-password" && <PasswordSettingsScreen backLabel="返回账户与安全" onBack={back} />}
-      {route.name === "settings-notifications" && <NotificationSettingsScreen backLabel="返回设置" onBack={back} />}
-      {route.name === "settings-appearance" && <AppearanceScreen backLabel="返回设置" onBack={back} section={route.section} />}
-      {route.name === "settings-legal" && <LegalScreen
-        backLabel="返回设置"
-        onBack={back}
-        onOpen={(documentId) => push({ name: "settings-legal-document", documentId })}
-      />}
-      {route.name === "settings-legal-document" && <LegalDocumentScreen
-        backLabel="返回协议与许可"
-        documentId={route.documentId}
-        onBack={back}
-      />}
-      {route.name === "admin" && <AdminScreen onBack={back} />}
-      {route.name === "viewer" && <ViewerScreen backLabel={viewerBackLabel} onBack={back} reconstructionId={route.reconstructionId} />}
-    </>;
-  }
 
-  const rootTab = route.name === "projects" ? "projects"
-    : route.name === "notifications" ? "notifications"
-      : route.name === "settings" ? "settings"
-        : route.name === "admin" ? "admin"
-          : null;
-  const navItems: BottomNavItem[] = [
-    { value: "projects", label: "项目" },
-    { value: "notifications", label: "通知" },
-    { value: "settings", label: "设置" },
-    ...(isAdmin ? [{ value: "admin", label: "管理员" }] : []),
-  ];
-  const selectRootTab = (next: string) => {
-    setSettingsQuery("");
-    if (next === "projects") {
-      if (routes.some((item) => item.name === "project")) backToProject();
-      else setRoutes([{ name: "projects" }]);
-      return;
+    const topIndex = routes.length - 1;
+    const projectRouteIndex = project
+      ? lastIndexWhere(routes, (item) => item.name === "project" || item.name === "configure" || item.name === "project-management")
+      : -1;
+    const jobRouteIndex = job
+      ? lastIndexWhere(routes, (item) => item.name === "job" || item.name === "job-logs" || item.name === "result" || item.name === "downloads" || item.name === "shares")
+      : -1;
+    const settingsRootIndex = lastIndexWhere(routes, (item) => item.name === "settings");
+    const accountIndex = lastIndexWhere(routes, (item) => item.name === "settings-account");
+    const passwordIndex = lastIndexWhere(routes, (item) => item.name === "settings-password");
+    const notificationSettingsIndex = lastIndexWhere(routes, (item) => item.name === "settings-notifications");
+    const appearanceIndex = lastIndexWhere(routes, (item) => item.name === "settings-appearance");
+    const legalIndex = lastIndexWhere(routes, (item) => item.name === "settings-legal");
+    const legalDocumentIndex = lastIndexWhere(routes, (item) => item.name === "settings-legal-document");
+    const adminIndex = lastIndexWhere(routes, (item) => item.name === "admin");
+    const viewerIndex = lastIndexWhere(routes, (item) => item.name === "viewer");
+    const projectsPresent = rootPage !== null;
+    const projectsDepth = lastIndexWhere(routes, (item) =>
+      item.name === "projects" || item.name === "new-project" || item.name === "claim-invite" || item.name === "notifications");
+    const topDepth = Math.max(
+      projectsPresent ? projectsDepth : -1,
+      projectRouteIndex,
+      jobRouteIndex,
+      settingsRootIndex,
+      accountIndex,
+      passwordIndex,
+      notificationSettingsIndex,
+      appearanceIndex,
+      legalIndex,
+      legalDocumentIndex,
+      adminIndex,
+      viewerIndex,
+    );
+
+    const signature = routes.map(routeIdentity).join(">");
+    if (navState.current.signature !== signature) {
+      navState.current = {
+        signature,
+        depth: topDepth,
+        transition: topDepth > navState.current.depth ? "push" : topDepth < navState.current.depth ? "pop" : "replace",
+      };
     }
-    if (next === "notifications") {
-      setRoutes([{ name: "projects" }, { name: "notifications" }]);
-      return;
-    }
-    if (next === "settings") {
-      setRoutes([{ name: "projects" }, { name: "settings" }]);
-      return;
-    }
-    if (next === "admin" && isAdmin) {
-      setRoutes([{ name: "projects" }, { name: "settings" }, { name: "admin" }]);
-    }
-  };
+    const transition = navState.current.transition;
+
+    const selectRootTab = (next: string) => {
+      setSettingsQuery("");
+      if (next === "projects") {
+        if (routes.some((item) => item.name === "project")) backToProject();
+        else setRoutes([{ name: "projects" }]);
+        return;
+      }
+      if (next === "notifications") {
+        setRoutes([{ name: "projects" }, { name: "notifications" }]);
+        return;
+      }
+      if (next === "settings") setRoutes([{ name: "projects" }, { name: "settings" }]);
+    };
+    const rootTabValue = route.name === "projects" || route.name === "notifications" || route.name === "settings" ? route.name : null;
+    const tabItems: TabBarItem[] = [
+      { value: "projects", label: "项目列表" },
+      { value: "notifications", label: "通知", badge: unread },
+      { value: "settings", label: "设置" },
+    ];
+    const tabBar = <TabBar items={tabItems} onChange={selectRootTab} value={rootTabValue} />;
+    const tabBarVisible = rootTabValue !== null && !(route.name === "notifications" && notificationDetailOpen);
+
+    content = <View style={{ flex: 1 }}>
+      <StackHost topDepth={topDepth} transition={transition}>
+        <Layer depth={projectsDepth} keepMounted present={projectsPresent}>
+          <ProjectsScreen
+            onBack={back}
+            onDetailChange={setNotificationDetailOpen}
+            onJob={(id) => push({ name: "job", id, entry: "job" })}
+            onNavigate={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
+            onOpen={(item) => setRoutes((current) => [...(current.at(-1)?.name === "new-project" ? current.slice(0, -1) : current), { name: "project", id: item.id, label: item.name }])}
+            onReturnToProject={backToProject}
+            onSettings={() => push({ name: "settings" })}
+            onUnreadChange={setUnread}
+            page={rootPage}
+            returnToProject={Boolean(project)}
+          />
+        </Layer>
+      <Layer depth={projectRouteIndex >= 0 ? projectRouteIndex : 0} onBack={back} present={project !== undefined}>
+        {project ? <ProjectScreen
+          key={project.id}
+          backLabel={projectBackLabel}
+          draft={project.draft}
+          managementSection={projectManagementSection}
+          materialsRequest={materialsRequest}
+          onBack={back}
+          onConfigure={() => push({ name: "configure" })}
+          onJob={(id, draft, entry) => setRoutes((current) => {
+            const index = current.findIndex((item) => item.name === "project" && item.id === project.id);
+            if (index < 0) return current;
+            const parent = current[index];
+            if (parent.name !== "project") return current;
+            return [...current.slice(0, index), { ...parent, draft }, { name: "job", id, entry }];
+          })}
+          onManagement={(section) => push({ name: "project-management", section })}
+          onNavigateRoot={(name) => name === "projects" ? setRoutes([{ name: "projects" }]) : push({ name })}
+          page={projectPage}
+          project={{ id: project.id, name: project.label }}
+        /> : null}
+      </Layer>
+      <Layer depth={jobRouteIndex >= 0 ? jobRouteIndex : 0} onBack={back} present={job !== undefined}>
+        {job ? <JobScreen
+          key={job.id}
+          backLabel={jobBackLabel}
+          jobId={job.id}
+          onBack={back}
+          onNavigate={(name) => push({ name })}
+          onOpenScene={(reconstructionId) => push({ name: "viewer", reconstructionId })}
+          onReplaceAssets={(item) => {
+            setMaterialsRequest((value) => value + 1);
+            setRoutes((current) => {
+              const index = current.findIndex((entry) => entry.name === "project" && entry.id === item.id);
+              return index >= 0 ? current.slice(0, index + 1) : [...current.slice(0, 1), { name: "project", id: item.id, label: item.name }];
+            });
+          }}
+          page={jobPage}
+        /> : null}
+      </Layer>
+      <Layer
+        depth={settingsRootIndex >= 0 ? settingsRootIndex : 0}
+        onBack={project ? backToProject : undefined}
+        present={settingsRootIndex >= 0}
+      >
+        {settingsRootIndex >= 0 ? <SettingsScreen
+          backLabel={settingsBackLabel}
+          onAdmin={() => push({ name: "admin" })}
+          onBack={project ? backToProject : undefined}
+          onOpen={(page, section) => page === "appearance"
+            ? push({ name: "settings-appearance", section })
+            : push({ name: SETTINGS_ROUTES[page] })}
+          onQueryChange={setSettingsQuery}
+          query={settingsQuery}
+        /> : null}
+      </Layer>
+      <Layer depth={accountIndex >= 0 ? accountIndex : 0} onBack={back} present={accountIndex >= 0}>
+        {route.name === "settings-account" ? <AccountSettingsScreen
+          backLabel="返回设置"
+          onBack={back}
+          onChangePassword={() => push({ name: "settings-password" })}
+          onSignOut={() => void signOut()}
+        /> : null}
+      </Layer>
+      <Layer depth={passwordIndex >= 0 ? passwordIndex : 0} onBack={back} present={passwordIndex >= 0}>
+        {route.name === "settings-password" ? <PasswordSettingsScreen backLabel="返回账户与安全" onBack={back} /> : null}
+      </Layer>
+      <Layer depth={notificationSettingsIndex >= 0 ? notificationSettingsIndex : 0} onBack={back} present={notificationSettingsIndex >= 0}>
+        {route.name === "settings-notifications" ? <NotificationSettingsScreen backLabel="返回设置" onBack={back} /> : null}
+      </Layer>
+      <Layer depth={appearanceIndex >= 0 ? appearanceIndex : 0} onBack={back} present={appearanceIndex >= 0}>
+        {route.name === "settings-appearance" ? <AppearanceScreen backLabel="返回设置" onBack={back} section={route.section} /> : null}
+      </Layer>
+      <Layer depth={legalIndex >= 0 ? legalIndex : 0} onBack={back} present={legalIndex >= 0}>
+        {route.name === "settings-legal" ? <LegalScreen
+          backLabel="返回设置"
+          onBack={back}
+          onOpen={(documentId) => push({ name: "settings-legal-document", documentId })}
+        /> : null}
+      </Layer>
+      <Layer depth={legalDocumentIndex >= 0 ? legalDocumentIndex : 0} onBack={back} present={legalDocumentIndex >= 0}>
+        {route.name === "settings-legal-document" ? <LegalDocumentScreen
+          backLabel="返回协议与许可"
+          documentId={route.documentId}
+          onBack={back}
+        /> : null}
+      </Layer>
+      <Layer depth={adminIndex >= 0 ? adminIndex : 0} onBack={back} present={adminIndex >= 0}>
+        {route.name === "admin" ? <AdminScreen onBack={back} /> : null}
+      </Layer>
+      <Layer depth={viewerIndex >= 0 ? viewerIndex : 0} onBack={back} present={viewerIndex >= 0}>
+        {route.name === "viewer" ? <ViewerScreen backLabel={viewerBackLabel} onBack={back} reconstructionId={route.reconstructionId} /> : null}
+      </Layer>
+      </StackHost>
+      {tabBarVisible ? tabBar : null}
+    </View>;
+  }
 
   return (
     <AppearanceProvider active={session === "signed-in"}>
       <AppearanceFrame auth={session === "signed-out"} onLayout={handleFrameLayout}>
-        <View style={{ flex: 1 }}>{content}</View>
-        {session === "signed-in" && rootTab ? <BottomNav items={navItems} onChange={selectRootTab} value={rootTab} /> : null}
+        <ConfirmProvider>
+          {content}
+        </ConfirmProvider>
       </AppearanceFrame>
     </AppearanceProvider>
   );

@@ -52,7 +52,7 @@ function TextAction({ label, onPress, disabled }: { label: string; onPress: () =
       onPress={onPress}
       style={{ minHeight: 44, minWidth: 44, justifyContent: "center" }}
     >
-      <Text style={{ color: disabled ? theme.muted : theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" }}>
+      <Text style={{ color: disabled ? theme.muted : theme.accent, fontSize: 14, lineHeight: 21, fontWeight: "600" }}>
         {label}
       </Text>
     </Pressable>
@@ -254,7 +254,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
   const pagePadding = layout.width >= 768 ? 40 : 24;
   const cardShadow = dark ? {} : { elevation: 2, shadowColor: "#000", shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.06, shadowRadius: 12 };
   const footerRow = { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "center" } as const;
-  const body = { color: theme.muted, fontSize: 14, lineHeight: 20 } as const;
+  const body = { color: theme.muted, fontSize: 14, lineHeight: 21 } as const;
   const centeredBody = { ...body, textAlign: "center" } as const;
   const sendPurpose: SendPurpose = mode === "reset" ? "reset" : "login";
   const normalizedEmail = email.trim().toLowerCase();
@@ -279,7 +279,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
         </View>
         <Card style={{ borderColor: theme.border, gap: 24, padding: 24, width: "100%", ...cardShadow }}>
           <View style={{ gap: 8 }}>
-            <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 20, fontWeight: "600", lineHeight: 28, textAlign: "center" }}>
+            <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 20, fontWeight: "600", letterSpacing: -0.2, lineHeight: 28, textAlign: "center" }}>
               {TITLES[mode]}
             </Text>
             <Text style={centeredBody}>{DESCRIPTIONS[mode]}</Text>
@@ -355,7 +355,7 @@ export function LoginScreen({ onSignedIn, notice, mode, onModeChange }: {
                   />
                 </View>
                 {visibleHint ? (
-                  <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 14, lineHeight: 20 }}>
+                  <Text accessibilityLiveRegion="polite" style={{ color: theme.accent, fontSize: 14, lineHeight: 21 }}>
                     {visibleHint}
                   </Text>
                 ) : null}

@@ -13,9 +13,11 @@ import {
   type User,
 } from "@rescene/schemas";
 import { newIdempotencyKey } from "@rescene/uploader";
+import { animate } from "motion";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { AvatarThumbnail } from "./Avatar";
+import { motionEnabled } from "./motion";
 
 export type AdminConsoleProps = { client: ResceneClient; onMessage: (text: string) => void };
 
@@ -92,51 +94,73 @@ function ConfirmDialog({
   onSubmit?: (action: () => Promise<void>) => void;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const [password, setPassword] = useState("");
+  const [shown, setShown] = useState<ConfirmRequest | null>(request);
 
   useEffect(() => {
+    if (request) {
+      setShown(request);
+      return;
+    }
+    if (!shown) return;
+    const dialog = dialogRef.current;
+    if (dialog && motionEnabled()) {
+      void animate(dialog, { opacity: [1, 0], scale: [1, 0.97] }, { duration: 0.16, ease: [0.32, 0.72, 0, 1] })
+        .then(() => setShown(null));
+      return;
+    }
+    setShown(null);
+  }, [request, shown]);
+
+  useEffect(() => {
+    if (!shown) return;
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (!dialog.open) {
       if (typeof dialog.showModal === "function") dialog.showModal();
       else dialog.setAttribute("open", "");
     }
-  }, [request]);
+    cancelRef.current?.focus();
+    if (motionEnabled()) {
+      animate(dialog, { opacity: [0, 1], scale: [0.97, 1] }, { duration: 0.24, ease: [0.32, 0.72, 0, 1] });
+    }
+  }, [shown]);
 
-  if (!request) return null;
-  const disabled = busy || (request.password ? password.length < request.password.minLength : false);
+  if (!shown) return null;
+  const disabled = busy || (shown.password ? password.length < shown.password.minLength : false);
   const submit = () => {
     if (disabled) return;
-    if (onSubmit) onSubmit(() => request.onConfirm(password));
-    else void request.onConfirm(password);
+    if (onSubmit) onSubmit(() => shown.onConfirm(password));
+    else void shown.onConfirm(password);
   };
   return (
-    <dialog ref={dialogRef} className="admin-modal" aria-labelledby={titleId} onCancel={(event) => {
+    <dialog ref={dialogRef} className="admin-modal confirm-dialog" data-layout="dialog" aria-labelledby={titleId} onCancel={(event) => {
       event.preventDefault();
       if (!busy) onCancel();
     }}>
-      <div className="admin-modal-card">
-        <h3 id={titleId}>{request.title}</h3>
-        <div className="admin-modal-body">{request.body}</div>
-        {request.password ? (
+      <div className="admin-modal-card confirm-card">
+        <h3 id={titleId}>{shown.title}</h3>
+        <div className="admin-modal-body">{shown.body}</div>
+        {shown.password ? (
           <label>
-            {request.password.label}
+            {shown.password.label}
             <input
               type="password"
-              minLength={request.password.minLength}
+              minLength={shown.password.minLength}
               value={password}
               placeholder="输入新密码"
               onChange={(event) => setPassword(event.target.value)}
             />
           </label>
         ) : null}
-        <div className="admin-modal-actions">
-          <button type="button" className={request.danger ? "danger" : undefined} disabled={disabled} onClick={submit}>
-            {busy ? "处理中…" : request.action}
-          </button>
-          <button type="button" disabled={busy} onClick={onCancel}>
+        <div className="admin-modal-actions confirm-actions">
+          <button ref={cancelRef} type="button" className="confirm-cancel" disabled={busy} onClick={onCancel}>
             取消
+          </button>
+          <button type="button" className={shown.danger ? "danger" : "primary"} disabled={disabled} onClick={submit}>
+            {busy ? "处理中…" : shown.action}
           </button>
         </div>
       </div>

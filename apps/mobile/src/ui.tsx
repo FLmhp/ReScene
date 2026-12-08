@@ -23,10 +23,16 @@ import {
   type ModeColors,
   type Palette,
 } from "@rescene/design-tokens";
-import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode, type Ref } from "react";
+import { HYSTERESIS_PX, PRESS, SPRING, toReanimatedSpring } from "@rescene/design-tokens";
+import { BlurView } from "expo-blur";
 import {
+  createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
+  type ComponentRef, type ReactNode, type Ref,
+} from "react";
+import {
+  AccessibilityInfo,
   ActivityIndicator,
-  Alert,
+  findNodeHandle,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -38,27 +44,49 @@ import {
   Switch,
   Text as NativeText,
   TextInput,
+  useWindowDimensions,
   View,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  type PressableProps,
   type ScrollViewInstance,
   type StyleProp,
   type TextInputProps,
   type TextProps,
   type ViewStyle,
 } from "react-native";
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from "react-native-gesture-handler";
+import Animated, {
+  cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { scheduleOnRN } from "react-native-worklets";
 
 import { useAppearance } from "./appearance";
+import { projectOnUI, rubberbandOnUI, springTo, useReducedMotion } from "./motion";
 import { radii, spacing } from "./theme";
+
+const SETTLE = toReanimatedSpring(SPRING.settle);
+const SHEET = toReanimatedSpring(SPRING.sheet);
 
 const LIGHT_DARK_OPTIONS = [{ value: "light", label: "浅色" }, { value: "dark", label: "深色" }] as const;
 
 export function ScaledText({ style, ...props }: TextProps) {
   const { scale } = useAppearance();
   const flattened = StyleSheet.flatten(style);
-  return <NativeText {...props} style={[style, { fontSize: (flattened?.fontSize ?? 14) * scale, ...(flattened?.lineHeight === undefined ? {} : { lineHeight: flattened.lineHeight * scale }) }]} />;
+  const size = flattened?.fontSize ?? 14;
+  const weight = flattened?.fontWeight;
+  const bold = weight === "bold"
+    || (typeof weight === "number" && weight >= 600)
+    || (typeof weight === "string" && Number.parseInt(weight, 10) >= 600);
+  // Chinese copy keeps only the subtle negative tracking of large headings.
+  const tracking = flattened?.letterSpacing ?? (bold ? -0.01 * size : 0);
+  return <NativeText {...props} style={[style, {
+    fontSize: size * scale,
+    letterSpacing: tracking,
+    ...(flattened?.lineHeight === undefined ? {} : { lineHeight: flattened.lineHeight * scale }),
+  }]} />;
 }
 const Text = ScaledText;
 
@@ -156,15 +184,93 @@ export function Screen({
   );
 }
 
-/** Flat application chrome: panel surface with one 1px hairline, never glass. */
+/**
+ * Tinted surface with a bright top edge; solid when the user asks for it.
+ * iOS blurs what is behind it, Android draws the tint alone.
+ */
+export function AcrylicSurface({ children, style, edge = false }: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  edge?: boolean;
+}) {
+  const { theme, dark, display } = useAppearance();
+  const highContrast = useHighTextContrast();
+  const reduceTransparency = useReduceTransparency();
+  const solid = highContrast || reduceTransparency || display.surface === "solid";
+  const blurred = !solid && Platform.OS === "ios";
+  return <View style={[
+    {
+      backgroundColor: solid ? theme.panel : blurred ? undefined : theme.panelAlt,
+      borderColor: theme.border,
+    },
+    solid && (edge ? null : { borderWidth: 1 }),
+    edge && { borderTopWidth: 1 },
+    blurred && { overflow: "hidden" },
+    style,
+  ]}>
+    {blurred ? <>
+      <BlurView
+        intensity={20}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        tint={dark ? "dark" : "light"}
+      />
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.panel, opacity: dark ? 0.6 : 0.72 }]}
+      />
+    </> : null}
+    {children}
+  </View>;
+}
+
+/** iOS reduce-transparency; Android reports false. */
+function useReduceTransparency(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let mounted = true;
+    const subscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", (value) => {
+      if (mounted) setEnabled(value);
+    });
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => { if (mounted) setEnabled(value); })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
+}
+
+/** Android's high-text-contrast setting; iOS reports false. */
+function useHighTextContrast(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    const subscription = AccessibilityInfo.addEventListener("highTextContrastChanged", (value) => {
+      if (mounted) setEnabled(value);
+    });
+    void AccessibilityInfo.isHighTextContrastEnabled()
+      .then((value) => { if (mounted) setEnabled(value); })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
+}
+
+/** Flat application chrome: one material layer, never glass on glass. */
 function ChromeSurface({ children, footer = false }: { children: ReactNode; footer?: boolean }) {
-  const { theme, display } = useAppearance();
-  return <View style={{
-    backgroundColor: display.surface === "solid" ? theme.panel : theme.panelAlt,
-    borderColor: theme.border,
-    borderTopWidth: footer ? 1 : 0,
-    borderBottomWidth: footer ? 0 : 1,
-  }}>{children}</View>;
+  return <AcrylicSurface
+    style={{
+      borderTopWidth: footer ? 1 : 0,
+      borderBottomWidth: footer ? 0 : 1,
+    }}
+  >{children}</AcrylicSurface>;
 }
 
 const badgeStyles = StyleSheet.create({
@@ -354,7 +460,42 @@ function EyeIcon({ color, off }: { color: string; off: boolean }) {
   );
 }
 
-export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive";
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+type PressableScaleProps = Omit<PressableProps, "style" | "children"> & {
+  style?: StyleProp<ViewStyle>;
+  children?: ReactNode;
+};
+
+/**
+ * Press feedback on pointer-down: a 100 ms scale on capable devices, an
+ * opacity dim under reduced motion. The wrapper keeps all Pressable props.
+ */
+export function PressableScale({ style, children, onPressIn, onPressOut, disabled, ...props }: PressableScaleProps) {
+  const reduced = useReducedMotion();
+  const pressed = useSharedValue(0);
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: reduced ? 1 - 0.2 * pressed.value : 1,
+    transform: [{ scale: reduced ? 1 : 1 - (1 - PRESS.scale) * pressed.value }],
+  }));
+  const handlePressIn: PressableProps["onPressIn"] = (event) => {
+    pressed.value = withTiming(1, { duration: PRESS.durationMs });
+    onPressIn?.(event);
+  };
+  const handlePressOut: PressableProps["onPressOut"] = (event) => {
+    pressed.value = withTiming(0, { duration: PRESS.durationMs });
+    onPressOut?.(event);
+  };
+  return <AnimatedPressable
+    {...props}
+    disabled={disabled}
+    onPressIn={handlePressIn}
+    onPressOut={handlePressOut}
+    style={[style, animatedStyle]}
+  >{children}</AnimatedPressable>;
+}
+
+export type ButtonVariant = "default" | "secondary" | "outline" | "ghost" | "destructive" | "danger-outline";
 
 export function Button({
   label,
@@ -385,34 +526,35 @@ export function Button({
   const appearanceStyle = appearance === "default" ? styles.primary
     : appearance === "secondary" ? styles.secondary
       : appearance === "destructive" ? styles.destructive
-        : appearance === "ghost" ? styles.ghost
-          : styles.outline;
+        : appearance === "danger-outline" ? styles.dangerOutline
+          : appearance === "ghost" ? styles.ghost
+            : styles.outline;
   const textStyle = appearance === "default" ? styles.primaryText
     : appearance === "destructive" ? styles.destructiveText
-      : styles.outlineText;
+      : appearance === "danger-outline" ? styles.dangerText
+        : styles.outlineText;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: blocked, busy }}
       disabled={blocked}
       hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [
+      style={[
         styles.button,
         auth && styles.buttonAuth,
         appearanceStyle,
         auth && appearance === "outline" && styles.ghostAuth,
         blocked && styles.buttonDisabled,
-        pressed && styles.buttonPressed,
       ]}
     >
-      {busy ? <ActivityIndicator color={appearance === "default" || appearance === "destructive" ? theme.onAccent : theme.fg} size="small" /> : null}
+      {busy ? <ActivityIndicator color={appearance === "default" || appearance === "destructive" ? theme.onAccent : appearance === "danger-outline" ? theme.danger : theme.fg} size="small" /> : null}
       <Text style={[
         textStyle,
         auth && styles.buttonTextAuth,
       ]}>{label}</Text>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -438,7 +580,7 @@ export function EmptyState({ title, description, actionLabel, onAction }: {
       <View style={{ backgroundColor: theme.muted, borderRadius: 2, height: 2, marginTop: 4, width: 10 }} />
     </View>
     <Text style={{ color: theme.fg, fontSize: 16, fontWeight: "600", lineHeight: 22, textAlign: "center" }}>{title}</Text>
-    {description ? <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: "center" }}>{description}</Text> : null}
+    {description ? <Text style={{ color: theme.muted, fontSize: 14, lineHeight: 21, textAlign: "center" }}>{description}</Text> : null}
     {actionLabel && onAction ? <View style={{ marginTop: spacing.sm, minWidth: 160 }}>
       <Button label={actionLabel} onPress={onAction} />
     </View> : null}
@@ -447,7 +589,8 @@ export function EmptyState({ title, description, actionLabel, onAction }: {
 
 /**
  * Bottom sheet for secondary dialogs (admin confirmations, option pickers).
- * Rendered as a native Modal so the Android back button closes it.
+ * A native Modal keeps the Android back button working; the grab handle owns
+ * the pan so scrollable content underneath stays untouched.
  */
 export function Sheet({ visible, title, onClose, children, footer }: {
   visible: boolean;
@@ -456,100 +599,331 @@ export function Sheet({ visible, title, onClose, children, footer }: {
   children: ReactNode;
   footer?: ReactNode;
 }) {
-  const { theme, dark, reduceMotion } = useAppearance();
+  const { theme } = useAppearance();
+  const reduced = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [mounted, setMounted] = useState(visible);
+  const [sheetHeight, setSheetHeight] = useState(0);
+  const fallbackHeight = Math.round(windowHeight);
+  const height = sheetHeight || fallbackHeight;
+  const heightRef = useRef(height);
+  heightRef.current = height;
+  const heightValue = useSharedValue(height);
+  heightValue.value = height;
+  const translateY = useSharedValue(height);
+  const dragStart = useSharedValue(0);
+  const backdrop = useSharedValue(0);
+  const closing = useRef(false);
+  const closeTimer = useRef<number | null>(null);
+
+  const animateClose = useCallback((notify: boolean) => {
+    if (closing.current) return;
+    closing.current = true;
+    cancelAnimation(translateY);
+    const delay = reduced ? 160 : SHEET.duration + 100;
+    if (reduced) {
+      translateY.value = heightRef.current;
+      backdrop.value = withTiming(0, { duration: 150 });
+    } else {
+      translateY.value = withSpring(heightRef.current, { ...SHEET });
+      backdrop.value = withTiming(0, { duration: 180 });
+    }
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      setMounted(false);
+      if (notify) onClose();
+    }, delay);
+  }, [backdrop, onClose, reduced, translateY]);
+
+  useEffect(() => {
+    if (!visible) {
+      if (mounted && !closing.current) animateClose(false);
+      return;
+    }
+    closing.current = false;
+    clearTimeout(closeTimer.current ?? undefined);
+    setMounted(true);
+    cancelAnimation(translateY);
+    if (reduced) {
+      translateY.value = 0;
+      backdrop.value = withTiming(1, { duration: 150 });
+    } else {
+      translateY.value = heightRef.current;
+      translateY.value = withSpring(0, { ...SETTLE });
+      backdrop.value = withTiming(1, { duration: 200 });
+    }
+    // Height changes after measuring must not restart the entrance.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, reduced]);
+
+  useEffect(() => () => {
+    clearTimeout(closeTimer.current ?? undefined);
+  }, []);
+
+  const closeFromGesture = useCallback(() => animateClose(true), [animateClose]);
+
+  const dismiss = usePanGesture({
+    enabled: visible && mounted,
+    activeOffsetY: [-HYSTERESIS_PX, HYSTERESIS_PX],
+    onBegin: () => {
+      "worklet";
+      cancelAnimation(translateY);
+      dragStart.value = translateY.value;
+    },
+    onUpdate: (event) => {
+      "worklet";
+      const raw = dragStart.value + event.translationY;
+      translateY.value = raw < 0 ? -rubberbandOnUI(-raw, heightValue.value) : raw;
+    },
+    onDeactivate: (event) => {
+      "worklet";
+      const distance = translateY.value < 0 ? 0 : translateY.value;
+      const projected = distance + Math.max(0, projectOnUI(event.velocityY));
+      if (projected > heightValue.value / 2) {
+        translateY.value = withSpring(heightValue.value, { ...SHEET });
+        scheduleOnRN(closeFromGesture);
+      } else {
+        springTo(translateY, 0, "sheet", event.velocityY, false, true);
+      }
+    },
+    onFinalize: (event) => {
+      "worklet";
+      if (event.canceled) springTo(translateY, 0, "sheet", 0, false, true);
+    },
+  });
+
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
+  const backdropStyle = useAnimatedStyle(() => ({ opacity: backdrop.value }));
+
+  if (!mounted) return null;
   return <Modal
-    animationType={reduceMotion ? "none" : "fade"}
-    onRequestClose={onClose}
+    animationType="none"
+    onRequestClose={() => animateClose(true)}
     statusBarTranslucent
     transparent
-    visible={visible}
+    visible
   >
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end" }}>
-      <Pressable accessibilityLabel={`关闭${title}`} accessibilityRole="button" onPress={onClose} style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }]} />
-      <View
-        accessibilityViewIsModal
-        style={{
-          backgroundColor: theme.panel,
-          borderColor: theme.border,
-          borderTopLeftRadius: radii.lg,
-          borderTopRightRadius: radii.lg,
-          borderTopWidth: 1,
-          maxHeight: "88%",
-          paddingBottom: spacing.lg + insets.bottom,
+      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }, backdropStyle]}>
+        <Pressable accessibilityLabel={`关闭${title}`} accessibilityRole="button" onPress={() => animateClose(true)} style={StyleSheet.absoluteFill} />
+      </Animated.View>
+      <Animated.View
+        onLayout={(event) => {
+          const next = Math.round(event.nativeEvent.layout.height);
+          setSheetHeight((current) => current === next ? current : next);
         }}
+        style={sheetStyle}
       >
-        <View style={{ alignItems: "center", paddingTop: spacing.sm }}>
-          <View style={{ backgroundColor: theme.border, borderRadius: radii.full, height: 4, width: 36 }} />
-        </View>
-        <View style={{
-          alignItems: "center",
-          flexDirection: "row",
-          gap: spacing.md,
-          minHeight: 52,
-          paddingHorizontal: spacing.lg,
-        }}>
-          <Text accessibilityRole="header" style={{ color: theme.fg, flex: 1, fontSize: 18, fontWeight: "600", lineHeight: 24 }}>{title}</Text>
-          <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={8} onPress={onClose} style={{ alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 44 }}>
-            <Text style={{ color: theme.accent, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>关闭</Text>
-          </Pressable>
-        </View>
-        <ScrollView
-          contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.lg }}
-          keyboardShouldPersistTaps="handled"
-          style={{ flexGrow: 0, flexShrink: 1 }}
+        <AcrylicSurface
+          edge
+          style={{
+            borderTopLeftRadius: radii.lg,
+            borderTopRightRadius: radii.lg,
+            maxHeight: Math.round(windowHeight * 0.88),
+            overflow: "hidden",
+            paddingBottom: spacing.lg + insets.bottom,
+          }}
         >
-          {children}
-        </ScrollView>
-        {footer ? <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>{footer}</View> : null}
-      </View>
+          <View accessibilityViewIsModal style={{ flexShrink: 1 }}>
+            <GestureDetector gesture={dismiss}>
+              <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ alignItems: "center", justifyContent: "center", minHeight: 44, paddingTop: spacing.sm }}>
+                <View style={{ backgroundColor: theme.border, borderRadius: radii.full, height: 4, width: 36 }} />
+              </View>
+            </GestureDetector>
+            <View style={{
+              alignItems: "center",
+              flexDirection: "row",
+              gap: spacing.md,
+              minHeight: 52,
+              paddingHorizontal: spacing.lg,
+            }}>
+              <Text accessibilityRole="header" style={{ color: theme.fg, flex: 1, fontSize: 18, fontWeight: "600", letterSpacing: -0.18, lineHeight: 22 }}>{title}</Text>
+              <Pressable accessibilityLabel="关闭" accessibilityRole="button" hitSlop={8} onPress={() => animateClose(true)} style={{ alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 44 }}>
+                <Text style={{ color: theme.accent, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>关闭</Text>
+              </Pressable>
+            </View>
+            <ScrollView
+              contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.sm, paddingHorizontal: spacing.lg }}
+              keyboardShouldPersistTaps="handled"
+              style={{ flexGrow: 0, flexShrink: 1 }}
+            >
+              {children}
+            </ScrollView>
+            {footer ? <View style={{ paddingHorizontal: spacing.lg, paddingTop: spacing.md }}>{footer}</View> : null}
+          </View>
+        </AcrylicSurface>
+      </Animated.View>
     </KeyboardAvoidingView>
+    </GestureHandlerRootView>
   </Modal>;
 }
 
-export type BottomNavItem = { value: string; label: string; badge?: number };
+export type ConfirmRequest = {
+  title: string;
+  message?: string;
+  consequences?: string[];
+  confirmLabel: string;
+  cancelLabel?: string;
+  destructive?: boolean;
+};
 
-/** Label-first tab bar for the four signed-in roots. Safe-area padding is owned by the frame. */
-export function BottomNav({ value, items, onChange }: {
+type NormalizedConfirmRequest = ConfirmRequest & { cancelLabel: string };
+type PendingConfirmation = { id: number; request: NormalizedConfirmRequest; resolve: (confirmed: boolean) => void };
+
+const ConfirmContext = createContext<(request: ConfirmRequest) => Promise<boolean>>(
+  () => Promise.resolve(false),
+);
+
+/** Ask for confirmation with the shared sheet; resolves false on cancel/Esc/back. */
+export function useConfirm() {
+  return useContext(ConfirmContext);
+}
+
+export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [current, setCurrent] = useState<PendingConfirmation | null>(null);
+  const active = useRef<PendingConfirmation | null>(null);
+  const queue = useRef<PendingConfirmation[]>([]);
+  const lastRequest = useRef<PendingConfirmation | null>(null);
+  const requestId = useRef(0);
+  const cancelRef = useRef<ComponentRef<typeof Pressable>>(null);
+
+  const confirm = useCallback((request: ConfirmRequest) => new Promise<boolean>((resolve) => {
+    const item: PendingConfirmation = {
+      id: requestId.current++,
+      request: { ...request, cancelLabel: request.cancelLabel ?? "取消" },
+      resolve,
+    };
+    if (active.current) {
+      queue.current.push(item);
+      return;
+    }
+    active.current = item;
+    lastRequest.current = item;
+    setCurrent(item);
+  }), []);
+
+  const finish = useCallback((confirmed: boolean) => {
+    const item = active.current;
+    if (!item) return;
+    active.current = null;
+    item.resolve(confirmed);
+    const next = queue.current.shift() ?? null;
+    active.current = next;
+    if (next) lastRequest.current = next;
+    setCurrent(next);
+  }, []);
+
+  useEffect(() => {
+    if (!current) return;
+    const timer = setTimeout(() => {
+      if (cancelRef.current == null) return;
+      const tag = findNodeHandle(cancelRef.current);
+      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [current]);
+
+  const { theme } = useAppearance();
+  const textStyles = useTextStyles();
+  // Keep rendering the request that is still sliding out after `current`
+  // cleared, and remount the sheet per request so a queued confirmation always
+  // gets a fresh open instead of inheriting a closed sheet.
+  const shown = current?.request ?? lastRequest.current?.request;
+  return <ConfirmContext.Provider value={confirm}>
+    {children}
+    <Sheet
+      key={current?.id ?? lastRequest.current?.id ?? "idle"}
+      footer={<View style={{ flexDirection: "row", gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <Pressable
+            accessibilityLabel={shown?.cancelLabel ?? "取消"}
+            accessibilityRole="button"
+            onPress={() => finish(false)}
+            ref={cancelRef}
+            style={{
+              alignItems: "center",
+              borderColor: theme.border,
+              borderRadius: radii.sm,
+              borderWidth: 1,
+              justifyContent: "center",
+              minHeight: 44,
+              paddingHorizontal: spacing.lg,
+              paddingVertical: spacing.sm,
+            }}
+          >
+            <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 20, textAlign: "center" }}>
+              {shown?.cancelLabel ?? "取消"}
+            </Text>
+          </Pressable>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Button
+            label={shown?.confirmLabel ?? "确认"}
+            onPress={() => finish(true)}
+            variant={shown?.destructive ? "danger-outline" : "default"}
+          />
+        </View>
+      </View>}
+      onClose={() => finish(false)}
+      title={shown?.title ?? ""}
+      visible={current !== null}
+    >
+      {shown?.message ? <Text style={textStyles.body}>{shown.message}</Text> : null}
+      {shown?.consequences?.length ? <View style={{ gap: spacing.xs }}>
+        {shown.consequences.map((line, index) => <Text key={index} style={textStyles.muted}>• {line}</Text>)}
+      </View> : null}
+    </Sheet>
+  </ConfirmContext.Provider>;
+}
+
+export type TabBarItem = { value: string; label: string; badge?: number };
+
+/**
+ * Label-first root tab bar: exactly three destinations, 44+ logical pixels
+ * each. The safe-area inset is owned by the surrounding frame, so the bar
+ * itself only contributes its 56 px row.
+ */
+export function TabBar({ value, items, onChange }: {
   value: string | null;
-  items: readonly BottomNavItem[];
+  items: readonly TabBarItem[];
   onChange: (value: string) => void;
 }) {
   const { theme } = useAppearance();
-  return <View accessibilityRole="tablist" style={{
-    backgroundColor: theme.panel,
-    borderColor: theme.border,
-    borderTopWidth: 1,
-    flexDirection: "row",
-    minHeight: 56,
-  }}>
+  const insets = useSafeAreaInsets();
+  return <AcrylicSurface
+    edge
+    style={{
+      flexDirection: "row",
+      marginBottom: -insets.bottom,
+      minHeight: 56 + insets.bottom,
+      paddingBottom: insets.bottom,
+    }}
+  >
     {items.map((item) => {
       const selected = item.value === value;
-      const label = item.badge ? `${item.label}，${item.badge} 条未读` : item.label;
-      return <Pressable
-        accessibilityLabel={label}
+      const badge = item.badge && item.badge > 0 ? item.badge : null;
+      const visibleLabel = badge ? `${item.label}（${badge > 99 ? "99+" : badge}）` : item.label;
+      return <PressableScale
+        accessibilityLabel={badge ? `${item.label}，${badge > 99 ? "99+" : badge} 条未读` : item.label}
         accessibilityRole="tab"
         accessibilityState={{ selected }}
         key={item.value}
         onPress={() => onChange(item.value)}
-        style={{ alignItems: "center", flex: 1, gap: 2, justifyContent: "center", minHeight: 56, paddingHorizontal: 4, paddingVertical: spacing.sm }}
+        style={{ alignItems: "center", flex: 1, justifyContent: "center", minHeight: 44, paddingHorizontal: 6, paddingVertical: spacing.sm }}
       >
         {selected ? <View style={{ backgroundColor: theme.accent, borderRadius: radii.full, height: 2, position: "absolute", top: 0, width: 28 }} /> : null}
-        <View style={{ alignItems: "center", flexDirection: "row", gap: 4 }}>
-          <Text style={{ color: selected ? theme.fg : theme.muted, fontSize: 12, fontWeight: selected ? "600" : "500", lineHeight: 16 }}>{item.label}</Text>
-          {item.badge ? <View style={{
-            alignItems: "center",
-            backgroundColor: theme.bgDeep,
-            borderRadius: radii.full,
-            justifyContent: "center",
-            minWidth: 18,
-            paddingHorizontal: 5,
-            paddingVertical: 1,
-          }}><Text style={{ color: theme.fg, fontSize: 11, fontWeight: "600", lineHeight: 14 }}>{item.badge > 99 ? "99+" : item.badge}</Text></View> : null}
-        </View>
-      </Pressable>;
+        <Text numberOfLines={1} style={{
+          color: selected ? theme.fg : theme.muted,
+          fontSize: 12,
+          fontWeight: selected ? "600" : "500",
+          lineHeight: 16,
+          textAlign: "center",
+        }}>{visibleLabel}</Text>
+      </PressableScale>;
     })}
-  </View>;
+  </AcrylicSurface>;
 }
 
 export function Busy({ label }: { label: string }) {
@@ -574,20 +948,48 @@ export function Segmented<T extends string>({
 }) {
   const { theme } = useAppearance();
   const styles = stylesFor(theme);
+  const [positions, setPositions] = useState<{ x: number; width: number }[]>([]);
+  const selectedIndex = options.findIndex((option) => option.value === value);
+  const indicatorX = useSharedValue(0);
+  const indicatorWidth = useSharedValue(0);
+
+  useEffect(() => {
+    const box = positions[selectedIndex];
+    if (!box) return;
+    indicatorX.value = withSpring(box.x, { ...SETTLE });
+    indicatorWidth.value = withSpring(box.width, { ...SETTLE });
+  }, [indicatorWidth, indicatorX, positions, selectedIndex]);
+
+  const indicatorStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: indicatorX.value }],
+    width: indicatorWidth.value,
+  }));
+
   return (
     <View accessibilityRole="tablist" style={styles.segmented}>
-      {options.map((option) => {
+      {positions.length > 0 ? <Animated.View pointerEvents="none" style={[styles.segmentIndicator, indicatorStyle]} /> : null}
+      {options.map((option, index) => {
         const selected = option.value === value;
         return (
-          <Pressable
+          <PressableScale
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             key={option.value}
+            onLayout={(event) => {
+              const { x, width } = event.nativeEvent.layout;
+              setPositions((current) => {
+                const previous = current[index];
+                if (previous && previous.x === x && previous.width === width) return current;
+                const next = [...current];
+                next[index] = { x, width };
+                return next;
+              });
+            }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && styles.segmentActive]}
+            style={styles.segment}
           >
-            <Text style={selected ? styles.segmentTextActive : styles.segmentText}>{option.label}</Text>
-          </Pressable>
+            <Text numberOfLines={1} style={selected ? styles.segmentTextActive : styles.segmentText}>{option.label}</Text>
+          </PressableScale>
         );
       })}
     </View>
@@ -611,7 +1013,7 @@ function AppearanceGroup({ title, onLayout, children }: {
   const { theme } = useAppearance();
   return <View onLayout={onLayout} style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}>
     <Card style={{ gap: spacing.md }}>
-      <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>{title}</Text>
+      <Text accessibilityRole="header" style={{ color: theme.fg, fontSize: 16, lineHeight: 19, fontWeight: "600" }}>{title}</Text>
       {children}
     </Card>
   </View>;
@@ -733,6 +1135,7 @@ export function AppearanceScreen({ onBack, backLabel = "返回", section }: {
   section?: AppearanceSectionId;
 }) {
   const { theme, dark, preference, display, saveError, density, setPreference, setDisplay, resetAppearance } = useAppearance();
+  const confirm = useConfirm();
   const target = section ? appearanceSection(section) : undefined;
   const [advancedOpen, setAdvancedOpen] = useState(target?.advanced === true);
   const [editMode, setEditMode] = useState<"light" | "dark">(dark ? "dark" : "light");
@@ -813,30 +1216,30 @@ export function AppearanceScreen({ onBack, backLabel = "返回", section }: {
     if (value) setEditMode(dark ? "dark" : "light");
     setDisplay({ splitColors: value });
   };
-  const confirmReset = () => Alert.alert(SECTION_TITLES.reset, DISPLAY_COPY.reset, [
-    { text: "取消", style: "cancel" },
-    {
-      text: "恢复默认",
-      style: "destructive",
-      onPress: () => {
-        resetAppearance();
-        setEditMode(dark ? "dark" : "light");
-        setDraft(colorDraft({ colorway: DEFAULT_COLORWAY, primary: DEFAULT_PRIMARY, background: null, foreground: null }));
-        setColorError("");
-      },
-    },
-  ]);
+  const confirmReset = async () => {
+    const confirmed = await confirm({
+      title: SECTION_TITLES.reset,
+      message: DISPLAY_COPY.reset,
+      confirmLabel: "恢复默认",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    resetAppearance();
+    setEditMode(dark ? "dark" : "light");
+    setDraft(colorDraft({ colorway: DEFAULT_COLORWAY, primary: DEFAULT_PRIMARY, background: null, foreground: null }));
+    setColorError("");
+  };
   const locateTarget = (event: LayoutChangeEvent) => {
     if (located.current) return;
     located.current = true;
     setScrollY(event.nativeEvent.layout.y);
   };
   const targetLayout = (id: AppearanceSectionId) => section === id ? locateTarget : undefined;
-  const muted = { color: theme.muted, fontSize: 14, lineHeight: 20 } as const;
-  const sublabel = { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" } as const;
+  const muted = { color: theme.muted, fontSize: 14, lineHeight: 21 } as const;
+  const sublabel = { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "600" } as const;
   return <Screen title="外观" scroll onBack={onBack} backLabel={backLabel} scrollToY={scrollY}>
     <Text style={muted}>仅此设备 · 外观不会同步到其他设备。</Text>
-    {saveError ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: theme.danger, fontSize: 14, lineHeight: 20 }}>{saveError}</Text> : null}
+    {saveError ? <Text accessibilityLiveRegion="polite" accessibilityRole="alert" style={{ color: theme.danger, fontSize: 14, lineHeight: 21 }}>{saveError}</Text> : null}
     <AppearanceGroup title={SECTION_TITLES.mode} onLayout={targetLayout("mode")}>
       <View style={{ flexDirection: "row", gap: spacing.sm }}>
         {THEME_OPTIONS.map((option) => <ThemeChoice
@@ -927,7 +1330,7 @@ export function AppearanceScreen({ onBack, backLabel = "返回", section }: {
         }}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <Text style={{ color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" }}>高级设置</Text>
+          <Text style={{ color: theme.fg, fontSize: 16, lineHeight: 19, fontWeight: "600" }}>高级设置</Text>
           <Text style={muted}>运行日志、动效与恢复默认外观</Text>
         </View>
         <Text aria-hidden style={{ color: theme.muted, fontSize: 20, lineHeight: 24 }}>{advancedOpen ? "▴" : "▾"}</Text>
@@ -978,14 +1381,14 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
   titleBlock: { flex: 1, minWidth: 0, gap: 2 },
   backButton: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", gap: 6, justifyContent: "center", paddingHorizontal: 2, flexShrink: 0 },
-  backText: { color: theme.accent, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  backText: { color: theme.accent, fontSize: 14, lineHeight: 21, fontWeight: "600" },
   brand: { width: 28, height: 28, borderRadius: radii.sm, flexShrink: 0 },
   stage: { flex: 1, backgroundColor: theme.bg },
   scroll: { flex: 1, backgroundColor: "transparent" },
   scrollContent: { flexGrow: 1, width: "100%", maxWidth: 1120, alignSelf: "center", padding: spacing.lg, gap: spacing.lg },
   screen: { flex: 1, width: "100%", maxWidth: 1120, alignSelf: "center", padding: spacing.lg, gap: spacing.lg },
-  title: { color: theme.fg, fontSize: 22, fontWeight: "600", lineHeight: 28 },
-  description: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+  title: { color: theme.fg, fontSize: 22, fontWeight: "600", letterSpacing: -0.22, lineHeight: 26 },
+  description: { color: theme.muted, fontSize: 14, lineHeight: 21 },
   card: {
     backgroundColor: theme.panel,
     borderColor: theme.border,
@@ -1001,9 +1404,9 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   field: { gap: spacing.xs },
   fieldAuth: { gap: spacing.sm },
   labelRow: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between", minHeight: 20 },
-  label: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  labelAuth: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  fieldHint: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+  label: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "500" },
+  labelAuth: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "500" },
+  fieldHint: { color: theme.muted, fontSize: 14, lineHeight: 21 },
   input: {
     backgroundColor: theme.bgSoft,
     borderColor: theme.border,
@@ -1049,48 +1452,56 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   outline: { backgroundColor: "transparent", borderColor: theme.border, borderWidth: 1 },
   ghost: { backgroundColor: "transparent" },
   destructive: { backgroundColor: theme.danger },
+  dangerOutline: { backgroundColor: "transparent", borderColor: theme.danger, borderWidth: 1 },
   ghostAuth: { borderColor: theme.border, backgroundColor: "transparent" },
-  primaryText: { color: theme.onAccent, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
-  outlineText: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
-  destructiveText: { color: theme.bg, fontSize: 14, lineHeight: 20, fontWeight: "600", textAlign: "center" },
-  buttonTextAuth: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  primaryText: { color: theme.onAccent, fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  outlineText: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  destructiveText: { color: theme.bg, fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  dangerText: { color: theme.danger, fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
+  buttonTextAuth: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
   buttonDisabled: { opacity: 0.5 },
-  buttonPressed: { opacity: 0.7 },
-  muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
+  muted: { color: theme.muted, fontSize: 14, lineHeight: 21 },
   busy: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: spacing.md },
   segmented: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: spacing.xs,
     padding: 4,
     borderWidth: 1,
     borderColor: theme.divider,
     borderRadius: radii.sm,
     backgroundColor: theme.bgDeep,
+    position: "relative",
+  },
+  segmentIndicator: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    left: 0,
+    borderWidth: 1,
+    borderColor: theme.border,
+    borderRadius: radii.sm,
+    backgroundColor: theme.panel,
   },
   segment: {
     flexGrow: 1,
     flexBasis: 0,
-    minWidth: 64,
+    minWidth: 0,
     minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
     paddingVertical: 10,
-    paddingHorizontal: spacing.sm,
-    borderWidth: 1,
-    borderColor: "transparent",
+    paddingHorizontal: 6,
     borderRadius: radii.sm,
   },
-  segmentActive: { backgroundColor: theme.panel, borderColor: theme.border },
-  segmentText: { color: theme.muted, fontSize: 14, lineHeight: 20, fontWeight: "500" },
-  segmentTextActive: { color: theme.fg, fontSize: 14, lineHeight: 20, fontWeight: "600" },
+  segmentText: { color: theme.muted, fontSize: 14, lineHeight: 21, fontWeight: "500" },
+  segmentTextActive: { color: theme.fg, fontSize: 14, lineHeight: 21, fontWeight: "600" },
 }));
 
 const textStylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
-  heading: { color: theme.fg, fontSize: 16, lineHeight: 22, fontWeight: "600" },
-  body: { color: theme.fg, fontSize: 14, lineHeight: 20 },
-  muted: { color: theme.muted, fontSize: 14, lineHeight: 20 },
-  error: { color: theme.danger, fontSize: 14, lineHeight: 20 },
+  heading: { color: theme.fg, fontSize: 16, lineHeight: 19, fontWeight: "600" },
+  body: { color: theme.fg, fontSize: 14, lineHeight: 21 },
+  muted: { color: theme.muted, fontSize: 14, lineHeight: 21 },
+  error: { color: theme.danger, fontSize: 14, lineHeight: 21 },
   numeric: { fontVariant: ["tabular-nums"] },
 }));
 

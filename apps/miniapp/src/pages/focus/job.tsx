@@ -1,5 +1,5 @@
 import { explainError } from "@rescene/api-client";
-import { canRetryJob, formatDateTime, jobFailureText, JOB_STATUS_LABELS, queuedJobHint, RECONSTRUCTION_PROFILES, stageLabel, stageMetricsSummary, stageStatusLabel, type Job, type JobLog, type JobStage, type ProjectSummary, type ShareSummary } from "@rescene/schemas";
+import { canRetryJob, formatDateTime, jobErrorHint, jobErrorMessage, JOB_STATUS_LABELS, queuedJobHint, RECONSTRUCTION_PROFILES, stageLabel, stageMetricsSummary, stageStatusLabel, type Job, type JobLog, type JobStage, type ProjectSummary, type ShareSummary } from "@rescene/schemas";
 import { Button, Image, Progress, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -11,6 +11,14 @@ import { createJobLogReader, type JobLogReader } from "../project/job-logs";
 const ACTIVE: Record<string, boolean> = { QUEUED: true, LEASED: true, RUNNING: true };
 const PRESETS = [{ label: "永久", ms: 0 }, { label: "1 天", ms: 86400000 }, { label: "7 天", ms: 604800000 }, { label: "30 天", ms: 2592000000 }];
 function message(reason: unknown, fallback: string) { return explainError(reason, fallback); }
+
+/** Engine metrics are arbitrary JSON; keep them readable and bounded. */
+function metricRows(metrics: Record<string, unknown>): [string, string][] {
+  return Object.entries(metrics).map(([key, value]) => {
+    const raw = value !== null && typeof value === "object" ? JSON.stringify(value) : String(value ?? "");
+    return [key, raw.length > 80 ? `${raw.slice(0, 80)}…` : raw];
+  });
+}
 
 export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId: string; view: string }) {
   const palette = useScreenPalette(); const [job, setJob] = useState<Job | null>(null); const [project, setProject] = useState<ProjectSummary | null>(null);
@@ -80,7 +88,7 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
         : null;
   return <>{error ? <View className="card">
     <Text className="error">{error}</Text>
-    {retry ? <Button className="button ghost" onClick={retry}>重试</Button> : null}
+    {retry ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={retry}>重试</Button> : null}
   </View> : null}{!job && !error ? <View className="skeleton-stack" aria-live="polite">
     <Text className="muted">正在加载任务…</Text>
     <View className="skeleton-line" />
@@ -92,7 +100,7 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
           <Text className="job-title">{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
           <Text className={`status-chip status-${job.status.toLowerCase()}`}>{JOB_STATUS_LABELS[job.status]}</Text>
         </View>
-        <Text className="muted">{job.id.slice(0, 8)} · {job.status === "CANCELLED" || job.status === "FAILED" ? "已结束" : stageLabel(job.current_stage)}</Text>
+        <Text className="muted">{job.id.slice(0, 8)} · 第 {job.attempt} 次尝试 · {job.status === "CANCELLED" || job.status === "FAILED" ? "已结束" : stageLabel(job.current_stage)}</Text>
         {job.status === "CANCELLED" || job.status === "FAILED" ? <Text className="muted">{job.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</Text> : <View>
           <View className="job-title-row">
             <Text className="label">进度</Text>
@@ -110,18 +118,25 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
       </View>
       {job.status === "FAILED" && (job.error_code || job.error_message) ? <View className="card">
         <Text className="section-heading">失败原因</Text>
-        <Text className="error">{jobFailureText(job)}</Text>
+        <Text className="error">{jobErrorMessage(job.error_code, job.error_message) || jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text>
         {job.error_code === "INVALID_INPUT" ? <Text className="muted">更换无效素材后创建新任务。</Text> : null}
-        <Button className="details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? "收起技术详情" : "技术详情"}</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? "收起技术详情" : "技术详情"}</Button>
         {detailsOpen ? <View className="details-body">
           <Text className="details-label">错误代码</Text>
           <Text className="details-pre">{job.error_code || "—"}</Text>
           <Text className="details-label">原始信息（计算节点返回，英文）</Text>
-          <Text className="details-pre">{job.error_message || "—"}</Text>
+          <View className="details-scroll"><Text className="details-pre">{job.error_message || "—"}</Text></View>
           <Text className="details-label">阶段数据</Text>
-          <Text className="details-pre">{stages.length ? JSON.stringify(stages, null, 2) : "—"}</Text>
+          <View className="details-scroll"><Text className="details-pre">{stages.length ? JSON.stringify(stages, null, 2) : "—"}</Text></View>
         </View> : null}
       </View> : null}
+      <View className="card job-actions">
+        {canWrite && ACTIVE[job.status] ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={busy || job.cancel_requested} onClick={() => void change("cancel")}>{job.cancel_requested ? "取消中" : "取消任务"}</Button> : null}
+        {canWrite && canRetryJob(job) ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={busy} onClick={() => void change("retry")}>重试任务</Button> : null}
+        {canWrite && job.error_code === "INVALID_INPUT" ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void replaceAssets()}>更换素材</Button> : null}
+        {reconstruction ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => open("result")}>查看结果</Button> : null}
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => open("job-logs")}>运行日志</Button>
+      </View>
       <View className="card">
         <Text className="section-heading">阶段</Text>
         {stageRows.length ? <View className="stage-list">
@@ -134,35 +149,34 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
               <Text className="stage-name">{stageLabel(stage.stage)}</Text>
               <Text className="stage-meta">{stageStatusLabel(stage.status)} · {Math.round(stage.progress * 100)}%{stageMetricsSummary(stage.metrics) ? ` · ${stageMetricsSummary(stage.metrics)}` : ""}</Text>
               {stage.message ? <Text className="stage-meta">{stage.message}</Text> : null}
+              {metricRows(stage.metrics).length ? <View className="metric-list">
+                {metricRows(stage.metrics).map(([key, value]) => <View className="metric-row" key={key}>
+                  <Text className="metric-key">{key}</Text>
+                  <Text className="metric-value">{value}</Text>
+                </View>)}
+              </View> : null}
             </View>
           </View>)}
         </View> : <Text className="muted">暂无阶段信息。</Text>}
-      </View>
-      <View className="card job-actions">
-        {canWrite && ACTIVE[job.status] ? <Button className="button ghost" disabled={busy || job.cancel_requested} onClick={() => void change("cancel")}>{job.cancel_requested ? "取消中" : "取消任务"}</Button> : null}
-        {canWrite && canRetryJob(job) ? <Button className="button ghost" disabled={busy} onClick={() => void change("retry")}>重试任务</Button> : null}
-        {canWrite && job.error_code === "INVALID_INPUT" ? <Button className="button ghost" onClick={() => void replaceAssets()}>更换素材</Button> : null}
-        {reconstruction ? <Button className="button" onClick={() => open("result")}>查看结果</Button> : null}
-        <Button className="button ghost" onClick={() => open("job-logs")}>运行日志</Button>
       </View>
     </> : null}
     {view === "job-logs" ? <>
       <View className="card">
         <Text className="section-heading">筛选日志</Text>
         <View className="chip-row">{([["", "全部"], ["debug", "调试"], ["info", "信息"], ["warning", "警告"], ["error", "错误"]] as const).map(([value, label]) => (
-          <Button key={value || "all"} className={`${level === value ? "button" : "button ghost"} filter-chip`} aria-pressed={level === value} onClick={() => setLevel(value)}>{label}</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={value || "all"} className={`${level === value ? "button" : "button ghost"} filter-chip`} aria-pressed={level === value} onClick={() => setLevel(value)}>{label}</Button>
         ))}</View>
       </View>
       <View className="card">
         <View className="job-title-row"><Text className="section-heading">运行日志</Text><Text className="muted">{logs.length} 条</Text></View>
         {logError ? <View>
           <Text className="error">{logError.message}</Text>
-          <Button className="button ghost" disabled={logError.older && logBusy} onClick={() => {
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={logError.older && logBusy} onClick={() => {
             if (logError.older) void earlier();
             else { setLogError(null); void reader.current?.poll(); }
           }}>重试</Button>
         </View> : null}
-        {reader.current?.canLoadEarlier() ? <Button className="button ghost" disabled={logBusy} loading={logBusy} onClick={() => void earlier()}>加载更早</Button> : null}
+        {reader.current?.canLoadEarlier() ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={logBusy} loading={logBusy} onClick={() => void earlier()}>加载更早</Button> : null}
         {!logs.length && !logError ? <Text className="muted">{logReady ? "暂无运行日志。" : "正在加载运行日志…"}</Text> : null}
         <ScrollView scrollY className="log-panel">{logs.map((row) => <Text className="log" key={row.id}>{formatDateTime(row.created_at)} · {row.attempt == null ? "轮次未知" : `第 ${row.attempt} 轮`} · {row.level} · {row.message}</Text>)}</ScrollView>
       </View>
@@ -171,28 +185,28 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
       {reconstruction ? <>
         <Text className="section-heading">{RECONSTRUCTION_PROFILES[job.profile].title} · {formatDateTime(job.created_at)}</Text>
         <Text className="muted">复制链接到手机浏览器，用 ReScene 账号登录后查看场景。</Text>
-        <Button className="button" onClick={() => void copyViewer()}>复制浏览器查看链接</Button>
-        {canWrite ? <Button className="button ghost" onClick={() => open("shares")}>分享管理</Button> : null}
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => void copyViewer()}>复制浏览器查看链接</Button>
+        {canWrite ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => open("shares")}>分享管理</Button> : null}
       </> : <Text className="muted">此任务暂无重建结果。</Text>}
     </View> : null}
     {view === "shares" ? <View className="card">
       {reconstruction && canWrite ? <>
         <Text className="section-heading">分享管理</Text>
         <Text className="label">分享有效期</Text>
-        <View className="chip-row">{PRESETS.map((item, index) => <Button key={item.label} className={`${preset === index ? "button" : "button ghost"} filter-chip`} aria-pressed={preset === index} onClick={() => setPreset(index)}>{item.label}</Button>)}</View>
-        <Button className="button" disabled={busy} loading={busy} onClick={() => void createShare()}>创建分享</Button>
+        <View className="chip-row">{PRESETS.map((item, index) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={item.label} className={`${preset === index ? "button" : "button ghost"} filter-chip`} aria-pressed={preset === index} onClick={() => setPreset(index)}>{item.label}</Button>)}</View>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy} loading={busy} onClick={() => void createShare()}>创建分享</Button>
         {token ? <View className="details-body">
           <Text className="muted">链接仅在创建时显示，请及时复制。</Text>
-          <Button className="button ghost" onClick={() => void Taro.setClipboardData({ data: `${(webBaseUrl ?? "").replace(/\/+$/, "")}/share/${encodeURIComponent(token)}` })}>复制新链接</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void Taro.setClipboardData({ data: `${(webBaseUrl ?? "").replace(/\/+$/, "")}/share/${encodeURIComponent(token)}` })}>复制新链接</Button>
           {apiBaseUrl ? <Image className="qr" src={client.shareQrUrl(token)} mode="aspectFit" /> : null}
-          <Button className="button ghost" onClick={() => void Taro.navigateTo({ url: `/pages/viewer/index?share=${encodeURIComponent(token)}` })}>打开转发页面</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void Taro.navigateTo({ url: `/pages/viewer/index?share=${encodeURIComponent(token)}` })}>打开转发页面</Button>
         </View> : null}
         {shares.length ? <View className="stage-list">{shares.map((share) => <View className="row" key={share.id}>
           <View className="admin-user-copy">
             <Text className="label">{share.id}</Text>
             <Text className="muted">{share.revoked_at ? `已撤销 ${formatDateTime(share.revoked_at)}` : `有效期 ${formatDateTime(share.expires_at) || "不限"}`}</Text>
           </View>
-          {!share.revoked_at ? <Button className="button ghost compact" onClick={() => void revoke(share.id)}>撤销</Button> : null}
+          {!share.revoked_at ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => void revoke(share.id)}>撤销</Button> : null}
         </View>)}</View> : null}
       </> : <Text className="error">{reconstruction ? "此成果不可分享，或你没有分享权限。" : "此任务暂无重建结果。"}</Text>}
     </View> : null}

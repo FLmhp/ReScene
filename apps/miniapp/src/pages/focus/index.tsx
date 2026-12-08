@@ -83,7 +83,7 @@ function SettingsRedirect({ section }: { section: string | null }) {
   }, [target]);
   return <Screen>
     <Text className={failed ? "error" : "muted"}>{failed ? "无法打开设置，请返回首页后重试。" : "正在打开设置…"}</Text>
-    <Button className="button ghost" onClick={() => void openHome().catch(() => undefined)}>返回首页</Button>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void openHome().catch(() => undefined)}>返回首页</Button>
   </Screen>;
 }
 

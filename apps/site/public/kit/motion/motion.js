@@ -344,7 +344,7 @@ function enter() {
   if (!h1) return done(true);
   const media = [...hero.querySelectorAll(ENTER_MEDIA)].filter((m, i, all) => !all.some(o => o !== m && o.contains(m)));
   const steps = enterSteps(hero, h1, media);
-  const EASE = 'cubic-bezier(.22, 1, .36, 1)';
+  const EASE = 'cubic-bezier(.32, .72, 0, 1)';
   const anims = [];
   let masks = null, over = false;
   const finish = () => {

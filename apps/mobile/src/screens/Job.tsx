@@ -1,14 +1,16 @@
 import { explainError } from "@rescene/api-client";
 import type { Palette } from "@rescene/design-tokens";
-import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobFailureText, queuedJobHint, stageLabel, stageMetricsSummary, stageStatusLabel } from "@rescene/schemas";
+import { JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, queuedJobHint, stageLabel, stageMetricsSummary, stageStatusLabel } from "@rescene/schemas";
 import type { Artifact, Job, JobLog, ShareSummary } from "@rescene/schemas";
 import { useEffect, useRef, useState } from "react";
-import { Alert, AppState, Image, Linking, Share, StyleSheet, View } from "react-native";
+import { AppState, Image, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient, webBaseUrl } from "../api";
 import { useAppearance } from "../appearance";
 import { radii, spacing } from "../theme";
-import { Button, Card, LogText, ScaledText as Text, Screen, Segmented, StatusChip, useTextStyles } from "../ui";
+import { Button, Card, LogText, ScaledText as Text, Screen, Segmented, StatusChip, useConfirm, useTextStyles } from "../ui";
+import { springTo, useReducedMotion } from "../motion";
 
 const ACTIVE: Record<string, true> = { QUEUED: true, LEASED: true, RUNNING: true };
 const LOG_POLL_MS = 3000;
@@ -44,6 +46,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   onBack: () => void;
 }) {
   const { theme } = useAppearance();
+  const confirm = useConfirm();
   const textStyles = useTextStyles();
   const styles = stylesFor(theme);
   const [job, setJob] = useState<Job | null>(null);
@@ -65,7 +68,9 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   const [tailRevision, setTailRevision] = useState(0);
   const [logReady, setLogReady] = useState(false);
   const [earlierBusy, setEarlierBusy] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
+  const [showMetrics, setShowMetrics] = useState(false);
+  const [stageOpen, setStageOpen] = useState(false);
   const [hasEarlier, setHasEarlier] = useState(false);
   const logTail = useRef(0);
   const earlierPending = useRef<number | null>(null);
@@ -121,7 +126,7 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
     return () => { active = false; clearInterval(timer); subscription.remove(); };
   }, [jobId, page, job?.status]);
 
-  useEffect(() => { setShareToken(""); setTimeline([]); setShowDetails(false); }, [jobId]);
+  useEffect(() => { setShareToken(""); setTimeline([]); setShowRaw(false); setShowMetrics(false); setStageOpen(false); }, [jobId]);
   useEffect(() => { setError(""); }, [page]);
 
   useEffect(() => {
@@ -229,6 +234,30 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
     setBusy(true); setError("");
     try { await fn(); } catch (reason) { setError(explainError(reason, "操作失败，请检查网络后重试")); } finally { setBusy(false); }
   }
+  async function cancelCurrentJob(current: Job) {
+    const confirmed = await confirm({
+      title: "取消任务",
+      message: "确定取消此任务？",
+      confirmLabel: "取消任务",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await action(async () => setJob(await client.cancelJob(current.id)));
+  }
+  async function revokeShare(share: ShareSummary) {
+    const confirmed = await confirm({
+      title: "撤销分享",
+      message: "撤销后链接将立即失效。",
+      confirmLabel: "撤销",
+      destructive: true,
+    });
+    if (!confirmed || !job?.reconstruction_id) return;
+    await action(async () => {
+      await client.revokeShare(share.id);
+      setShares(await client.listShares(job.reconstruction_id!));
+      if (shareToken) setShareToken("");
+    });
+  }
   async function loadEarlier() {
     const oldest = logs[0]?.id;
     const owner = currentQueueOwner();
@@ -280,34 +309,32 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
       {page === "job" ? <Card>
         {job ? <StatusChip status={job.status} label={JOB_STATUS_LABELS[job.status]} /> : <Text accessibilityLiveRegion="polite" style={textStyles.muted}>加载中…</Text>}
         {job ? <>
-          {job.status === "CANCELLED" || job.status === "FAILED" ? <Text style={textStyles.body}>{job.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</Text> : <>
-            <Text style={textStyles.body}>{stageLabel(job.current_stage)} · {progress}%</Text>
-            <View
-              accessible accessibilityRole="progressbar" accessibilityLabel="重建进度"
-              accessibilityValue={{ min: 0, max: 100, now: progress }}
-              style={styles.progressTrack}
-            >
-              <View style={{ width: `${progress}%`, height: 6, backgroundColor: theme.accent }} />
-            </View>
-          </>}
+          <Text style={[textStyles.body, textStyles.numeric]}>{stageLabel(job.current_stage)} · {progress}%</Text>
+          <JobProgress progress={progress} />
+          {job.status === "CANCELLED" || job.status === "FAILED" ? <Text style={textStyles.body}>{job.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</Text> : null}
           <Text selectable style={[textStyles.muted, textStyles.numeric]}>{RECONSTRUCTION_PROFILES[job.profile].title} · 第 {job.attempt} 次 · {job.id.slice(0, 8)}</Text>
           {startedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>开始时间：{startedAt}</Text> : null}
           {finishedAt ? <Text selectable style={[textStyles.muted, textStyles.numeric]}>结束时间：{finishedAt}</Text> : null}
         </> : null}
         {job?.status === "QUEUED" ? <Text style={textStyles.muted}>{queuedJobHint(online)}</Text> : null}
-        {job?.status === "FAILED" && (job.error_code || job.error_message) ? <>
-          <View style={styles.failure}>
-            <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 20 }}>任务失败</Text>
-            <Text accessibilityLiveRegion="polite" style={textStyles.error}>{jobFailureText(job)}</Text>
-          </View>
-          {job.error_message ? <Button
-            label={showDetails ? "收起技术详情" : "技术详情"}
-            onPress={() => setShowDetails((value) => !value)}
-            variant="outline"
-          /> : null}
-          {showDetails && job.error_message ? <LogText selectable accessibilityLabel="计算节点返回的原始信息（英文）" style={styles.rawDetail}>{job.error_message}</LogText> : null}
-        </> : null}
-        {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => Alert.alert("取消任务", "确定取消此任务？", [{ text: "返回", style: "cancel" }, { text: "取消任务", style: "destructive", onPress: () => void action(async () => setJob(await client.cancelJob(job.id))) }])} /> : null}
+        {job?.status === "FAILED" && (job.error_code || job.error_message) ? <View style={styles.failure}>
+          <Text style={{ color: theme.fg, fontSize: 14, fontWeight: "600", lineHeight: 21 }}>任务失败</Text>
+          <Text accessibilityLiveRegion="polite" style={textStyles.error}>
+            {jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}
+          </Text>
+          {job.error_message ? <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showRaw }}
+            onPress={() => setShowRaw((value) => !value)}
+            style={styles.detailsToggle}
+          >
+            <Text style={textStyles.body}>{showRaw ? "收起技术详情" : "技术详情"}</Text>
+          </Pressable> : null}
+          {showRaw && job.error_message ? <ScrollView nestedScrollEnabled style={styles.rawScroll}>
+            <LogText selectable accessibilityLabel="计算节点返回的原始信息（英文）" style={styles.rawDetail}>{job.error_message}</LogText>
+          </ScrollView> : null}
+        </View> : null}
+        {writer && job && ACTIVE[job.status] ? <Button accessibilityLabel="取消任务" label={job.cancel_requested ? "取消中" : "取消任务"} tone="ghost" disabled={busy || job.cancel_requested} onPress={() => void cancelCurrentJob(job)} /> : null}
         {writer && job?.error_code === "INVALID_INPUT" ? <Button label="更换素材" disabled={busy} onPress={() => void action(async () => onReplaceAssets(await client.getProjectSummary(job.project_id)))} /> : null}
         {writer && job && canRetryJob(job) ? <Button label="重试任务" disabled={busy} onPress={() => void action(async () => {
           setJob(await client.retryJob(job.id));
@@ -355,39 +382,51 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
         /> : null}
         {shares.map((share) => <View key={share.id} style={styles.shareRow}>
           <Text style={textStyles.muted}>{share.revoked_at ? "已撤销" : "有效或等待到期"} · 到期：{formatDateTime(share.expires_at) || "无期限"}</Text>
-          {!share.revoked_at ? <Button label="撤销分享" disabled={busy} tone="ghost" onPress={() => Alert.alert("撤销分享", "撤销后链接将立即失效。", [{ text: "返回", style: "cancel" }, { text: "撤销", style: "destructive", onPress: () => void action(async () => { await client.revokeShare(share.id); setShares(await client.listShares(job.reconstruction_id!)); if (shareToken) setShareToken(""); }) }])} /> : null}
+          {!share.revoked_at ? <Button label="撤销分享" disabled={busy} tone="ghost" onPress={() => void revokeShare(share)} /> : null}
         </View>)}
       </Card> : null}
       {page === "job" && timeline.length > 0 ? <Card>
-        <View style={styles.stageHeader}>
-          <Text accessibilityRole="header" style={textStyles.heading}>阶段记录</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: stageOpen }}
+          onPress={() => setStageOpen((value) => !value)}
+          style={styles.stageHeader}
+        >
+          <Text accessibilityRole="header" style={textStyles.heading}>阶段记录 · {timeline.length} 条</Text>
+          <Text style={textStyles.muted}>{stageOpen ? "收起" : "展开"}</Text>
+        </Pressable>
+        {stageOpen ? <>
           {timeline.some((row) => Object.keys(row.metrics).length > 0) ? <Button
-            label={showDetails ? "收起详情" : "查看详情"}
-            onPress={() => setShowDetails((value) => !value)}
+            label={showMetrics ? "收起指标详情" : "指标详情"}
+            onPress={() => setShowMetrics((value) => !value)}
             variant="outline"
           /> : null}
-        </View>
-        {timeline.map((row, index) => {
-          const last = index === timeline.length - 1;
-          const tone = row.status === "failed" ? theme.danger
-            : row.status === "running" ? theme.accent
-              : row.status === "success" ? theme.success
-                : theme.muted;
-          return <View key={row.key} style={styles.stepRow}>
-            <View style={styles.stepRail}>
-              <View style={[styles.stepDot, { backgroundColor: tone }]} />
-              {last ? null : <View style={styles.stepLine} />}
-            </View>
-            <View style={[styles.stepBody, last && { paddingBottom: 0 }]}>
-              <Text style={[textStyles.body, textStyles.numeric, { fontWeight: "600" }]}>{stageLabel(row.stage)} · {stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%</Text>
-              {row.message && row.stage !== "queued" ? <Text style={textStyles.muted}>{row.message}</Text> : null}
-              {stageMetricsSummary(row.metrics) ? <Text style={textStyles.muted}>{stageMetricsSummary(row.metrics)}</Text> : null}
-              {showDetails && Object.keys(row.metrics).length > 0
-                ? <LogText selectable style={styles.rawDetail}>{JSON.stringify(row.metrics)}</LogText>
-                : null}
-            </View>
-          </View>;
-        })}
+          {timeline.map((row, index) => {
+            const last = index === timeline.length - 1;
+            const tone = row.status === "failed" ? theme.danger
+              : row.status === "running" ? theme.accent
+                : row.status === "success" ? theme.success
+                  : theme.muted;
+            const metrics = showMetrics ? metricEntries(row.metrics) : [];
+            return <View key={row.key} style={styles.stepRow}>
+              <View style={styles.stepRail}>
+                <View style={[styles.stepDot, { backgroundColor: tone }]} />
+                {last ? null : <View style={styles.stepLine} />}
+              </View>
+              <View style={[styles.stepBody, last && { paddingBottom: 0 }]}>
+                <Text style={[textStyles.body, textStyles.numeric, { fontWeight: "600" }]}>{stageLabel(row.stage)} · {stageStatusLabel(row.status)} · {Math.round(row.progress * 100)}%</Text>
+                {row.message && row.stage !== "queued" ? <Text style={textStyles.muted}>{row.message}</Text> : null}
+                {stageMetricsSummary(row.metrics) ? <Text style={textStyles.muted}>{stageMetricsSummary(row.metrics)}</Text> : null}
+                {metrics.length > 0 ? <View style={styles.metricList}>
+                  {metrics.map((entry) => <View key={entry.key} style={styles.metricRow}>
+                    <Text style={styles.metricKey}>{entry.key}</Text>
+                    <Text selectable style={[textStyles.body, textStyles.numeric]}>{entry.value}</Text>
+                  </View>)}
+                </View> : null}
+              </View>
+            </View>;
+          })}
+        </> : null}
       </Card> : null}
       {page === "job-logs" ? <Card>
         <Segmented value={logLevel} onChange={setLogLevel} options={LOG_LEVELS} />
@@ -412,6 +451,38 @@ export function JobScreen({ jobId, page, backLabel = "返回", onNavigate, onOpe
   );
 }
 
+function metricEntries(metrics: Record<string, unknown>): { key: string; value: string }[] {
+  return Object.entries(metrics).map(([key, value]) => {
+    let text: string;
+    if (value !== null && typeof value === "object") {
+      try { text = JSON.stringify(value) ?? String(value); } catch { text = String(value); }
+    } else {
+      text = String(value);
+    }
+    return { key, value: text.length > 80 ? `${text.slice(0, 79)}…` : text };
+  });
+}
+
+function JobProgress({ progress }: { progress: number }) {
+  const { theme } = useAppearance();
+  const styles = stylesFor(theme);
+  const reduced = useReducedMotion();
+  const fill = useSharedValue(progress / 100);
+  useEffect(() => {
+    springTo(fill, progress / 100, "settle", 0, reduced, true);
+  }, [fill, progress, reduced]);
+  const fillStyle = useAnimatedStyle(() => ({ transform: [{ scaleX: fill.value }] }));
+  return <View
+    accessible
+    accessibilityLabel="任务进度"
+    accessibilityRole="progressbar"
+    accessibilityValue={{ min: 0, max: 100, now: progress }}
+    style={styles.progressTrack}
+  >
+    <Animated.View style={[styles.progressFill, fillStyle]} />
+  </View>;
+}
+
 function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) => T {
   const cache = new WeakMap<Palette, T>();
   return (theme) => {
@@ -425,6 +496,7 @@ function createStyleCache<T>(create: (theme: Palette) => T): (theme: Palette) =>
 
 const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   progressTrack: { height: 6, borderRadius: radii.full, overflow: "hidden", backgroundColor: theme.bgDeep },
+  progressFill: { backgroundColor: theme.accent, height: 6, transformOrigin: "left", width: "100%" },
   artifactRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -446,6 +518,8 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     gap: spacing.xs,
     padding: spacing.md,
   },
+  detailsToggle: { alignItems: "flex-start", minHeight: 44, justifyContent: "center" },
+  rawScroll: { maxHeight: 216 },
   rawDetail: {
     backgroundColor: theme.bgDeep,
     borderColor: theme.divider,
@@ -456,7 +530,10 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     lineHeight: 18,
     padding: spacing.md,
   },
-  stageHeader: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between" },
+  metricList: { gap: 2, paddingTop: spacing.xs },
+  metricRow: { flexDirection: "row", gap: spacing.sm, paddingVertical: 2 },
+  metricKey: { color: theme.muted, flexShrink: 0, fontSize: 12, lineHeight: 18, minWidth: 96 },
+  stageHeader: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, justifyContent: "space-between", minHeight: 44 },
   stepRow: { flexDirection: "row", gap: spacing.md },
   stepRail: { alignItems: "center", width: 12 },
   stepDot: { borderRadius: radii.full, height: 10, marginTop: 5, width: 10 },
