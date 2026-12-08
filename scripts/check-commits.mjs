@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Enforce Conventional Commits, the shared scope list, and codex/ branch names.
+ * Enforce Conventional Commits, the shared scope list, and lowercase functional
+ * branch names without a codex/ prefix.
  *
  * Modes:
  *   --message-file <path>  Validate the first line of a commit message file.
