@@ -117,13 +117,13 @@ function ProjectTile({ project, view, owner, onError, onStale }: {
   const open = () => openProject(project, owner, onError, onStale);
   const updated = formatDateTime(project.latest_job?.updated_at ?? project.created_at);
   if (view === "compact") {
-    return <View className="project-row project-row-compact" role="button" onClick={open}>
+    return <View className="project-row project-row-compact" role="button" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={open}>
       <Text className="label project-row-name">{project.name}</Text>
       <View className="project-row-end"><ProjectStatus project={project} /><Text className="project-chevron" aria-hidden>›</Text></View>
     </View>;
   }
   if (view === "tiles") {
-    return <View className="project-card" role="button" onClick={open}>
+    return <View className="project-card" role="button" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={open}>
       <View className="project-card-cover">{project.cover ? <AssetThumbnail asset={project.cover} /> : <View className="preview-image preview-placeholder"><Text>项目</Text></View>}</View>
       <View className="project-card-body">
         <Text className="label project-row-name">{project.name}</Text>
@@ -133,7 +133,7 @@ function ProjectTile({ project, view, owner, onError, onStale }: {
     </View>;
   }
   if (view === "detail") {
-    return <View className="project-row project-row-detail" role="button" onClick={open}>
+    return <View className="project-row project-row-detail" role="button" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={open}>
       {project.cover ? <View className="project-cover"><AssetThumbnail asset={project.cover} /></View> : <View className="project-cover preview-placeholder"><Text>项目</Text></View>}
       <View className="project-tile-body">
         <View className="project-row-title"><Text className="label">{project.name}</Text><ProjectStatus project={project} /></View>
@@ -142,7 +142,7 @@ function ProjectTile({ project, view, owner, onError, onStale }: {
       </View>
     </View>;
   }
-  return <View className="project-tile" role="button" onClick={open}>
+  return <View className="project-tile" role="button" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={open}>
     {project.cover ? <View className="project-cover"><AssetThumbnail asset={project.cover} /></View> : <View className="project-cover preview-placeholder"><Text>项目</Text></View>}
     <View className="project-tile-body">
       <Text className="label">{project.name}</Text>
@@ -622,7 +622,7 @@ export default function IndexPage() {
               </View>
               {mode === "login" ? (
                 <>
-                  <Button className="auth-button auth-outline" disabled={authBusy} onClick={() => switchMode("code")}>使用邮箱验证码登录</Button>
+                  <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-outline" disabled={authBusy} onClick={() => switchMode("code")}>使用邮箱验证码登录</Button>
                   <View className="auth-divider">
                     <View className="auth-divider-line" />
                     <Text className="auth-divider-text">或使用密码登录</Text>
@@ -655,13 +655,13 @@ export default function IndexPage() {
                   <View className="field">
                     <View className="auth-label-row">
                       <Label className="label" for="auth-password">密码</Label>
-                      <Button className="auth-link" disabled={authBusy} onClick={() => switchMode("reset")}>忘记密码</Button>
+                      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => switchMode("reset")}>忘记密码</Button>
                     </View>
                     <View className="input-group">
                       <Input id="auth-password" className="input input-group-field" aria-label="密码"
                         password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)}
                         confirmType="go" onConfirm={() => void login()} />
-                      <Button className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
                         onClick={() => setShowPassword(!showPassword)}><View className={`eye-icon${showPassword ? " eye-icon-off" : ""}`} /></Button>
                     </View>
                   </View>
@@ -674,7 +674,7 @@ export default function IndexPage() {
                         <View className="input-group">
                           <Input id="auth-password" className="input input-group-field" aria-label="密码" aria-describedby="auth-password-hint"
                             password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
-                          <Button className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
                         onClick={() => setShowPassword(!showPassword)}><View className={`eye-icon${showPassword ? " eye-icon-off" : ""}`} /></Button>
                         </View>
                       </View>
@@ -684,7 +684,7 @@ export default function IndexPage() {
                           <Input id="auth-confirm" className="input input-group-field" aria-label="确认密码" aria-describedby="auth-password-hint"
                             password={!showConfirm} value={confirm} onInput={(event) => setConfirm(event.detail.value)}
                             confirmType="go" onConfirm={() => void register()} />
-                          <Button className="button ghost input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
+                          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
                         onClick={() => setShowConfirm(!showConfirm)}><View className={`eye-icon${showConfirm ? " eye-icon-off" : ""}`} /></Button>
                         </View>
                       </View>
@@ -700,7 +700,7 @@ export default function IndexPage() {
                         placeholder="6 位验证码" value={code} onInput={(event) => setCode(event.detail.value)}
                         confirmType={mode === "code" ? "go" : undefined}
                         onConfirm={mode === "code" ? () => void loginWithCode() : undefined} />
-                      <Button className="auth-button auth-outline code-send" loading={codePending}
+                      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-outline code-send" loading={codePending}
                         disabled={codePending || busy || codeCooldown > 0} onClick={() => void sendCode()}>
                         {codeCooldown > 0 ? `${codeCooldown} 秒后重发` : codePending ? "发送中…" : "发送验证码"}
                       </Button>
@@ -721,7 +721,7 @@ export default function IndexPage() {
                       <View className="input-group">
                         <Input id="auth-new-password" className="input input-group-field" aria-label="新密码" aria-describedby="auth-password-hint"
                           password={!showPassword} value={password} onInput={(event) => setPassword(event.detail.value)} />
-                        <Button className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
+                        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost input-group-action" aria-label={showPassword ? "隐藏密码" : "显示密码"}
                         onClick={() => setShowPassword(!showPassword)}><View className={`eye-icon${showPassword ? " eye-icon-off" : ""}`} /></Button>
                       </View>
                       <Text id="auth-password-hint" className="field-hint">至少 12 位。</Text>
@@ -732,7 +732,7 @@ export default function IndexPage() {
                         <Input id="auth-new-confirm" className="input input-group-field" aria-label="确认新密码"
                           password={!showConfirm} value={confirm} onInput={(event) => setConfirm(event.detail.value)}
                           confirmType="go" onConfirm={() => void resetPassword()} />
-                        <Button className="button ghost input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
+                        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost input-group-action" aria-label={showConfirm ? "隐藏密码" : "显示密码"}
                         onClick={() => setShowConfirm(!showConfirm)}><View className={`eye-icon${showConfirm ? " eye-icon-off" : ""}`} /></Button>
                       </View>
                     </View>
@@ -742,33 +742,33 @@ export default function IndexPage() {
               {error ? <Text className="error auth-feedback" aria-role="alert" aria-live="assertive">{error} · {serverLabel()}</Text> : null}
               {notice ? <Text className="success-state auth-feedback" aria-role="status" aria-live="polite">{notice}</Text> : null}
               {mode === "login" ? (
-                <Button className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void login()}>{busy ? "正在登录…" : "登录"}</Button>
+                <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void login()}>{busy ? "正在登录…" : "登录"}</Button>
               ) : null}
               {mode === "code" ? (
-                <Button className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void loginWithCode()}>{busy ? "正在登录…" : "登录"}</Button>
+                <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void loginWithCode()}>{busy ? "正在登录…" : "登录"}</Button>
               ) : null}
               {mode === "reset" ? (
-                <Button className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void resetPassword()}>{busy ? "正在重置…" : "重置并登录"}</Button>
+                <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void resetPassword()}>{busy ? "正在重置…" : "重置并登录"}</Button>
               ) : null}
               {mode === "register" ? (
-                <Button className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void register()}>{busy ? "正在创建…" : "创建账号"}</Button>
+                <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-button auth-primary" loading={busy} disabled={authBusy} onClick={() => void register()}>{busy ? "正在创建…" : "创建账号"}</Button>
               ) : null}
               <View className="auth-switch">
                 {mode === "login" ? <>
                   <Text className="auth-switch-text">还没有账号？</Text>
-                  <Button className="auth-link" disabled={authBusy} onClick={() => switchMode("register")}>注册账号</Button>
+                  <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => switchMode("register")}>注册账号</Button>
                 </> : null}
                 {mode === "register" ? <>
                   <Text className="auth-switch-text">已有账号？</Text>
-                  <Button className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button>
+                  <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button>
                 </> : null}
-                {mode === "code" ? <Button className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>使用密码登录</Button> : null}
-                {mode === "reset" ? <Button className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button> : null}
+                {mode === "code" ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>使用密码登录</Button> : null}
+                {mode === "reset" ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => switchMode("login")}>返回登录</Button> : null}
               </View>
             </View>
             {hasToken() ? (
               <View className="auth-session">
-                <Button className="auth-link" disabled={authBusy} onClick={() => void recover()}>重试恢复登录</Button>
+                <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="auth-link" disabled={authBusy} onClick={() => void recover()}>重试恢复登录</Button>
                 <Text className="auth-queue-notice">{QUEUE_PAUSED}</Text>
               </View>
             ) : null}
@@ -800,10 +800,10 @@ export default function IndexPage() {
           <Text className="page-description">上传素材、创建重建任务并查看结果。</Text>
         </View>
         <View className="page-actions">
-          <Button className="button" onClick={() => openFocus("new-project")}>新建项目</Button>
-          <Button className="button ghost" onClick={() => openFocus("claim-invite")}>领取邀请</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => openFocus("new-project")}>新建项目</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => openFocus("claim-invite")}>领取邀请</Button>
         </View>
-        <Button className="button ghost compact quick-actions-toggle" onClick={() => {
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact quick-actions-toggle" onClick={() => {
           if (quickOpen) closeQuickActions();
           else { setQuickQuery(""); setQuickOpen(true); }
         }}>{QUICK_ACTION_COPY.title}</Button>
@@ -811,18 +811,18 @@ export default function IndexPage() {
       {quickOpen ? <View className="quick-actions">
         <View className="quick-actions-head">
           <Text className="label">{QUICK_ACTION_COPY.title}</Text>
-          <Button className="button ghost compact" onClick={closeQuickActions}>收起</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={closeQuickActions}>收起</Button>
         </View>
         <Input className="input" value={quickQuery} placeholder={QUICK_ACTION_COPY.search} aria-label={QUICK_ACTION_COPY.search}
           onInput={event => setQuickQuery(event.detail.value)} />
         <View className="quick-action-list">
-          {quickActions.map(action => <Button key={action.id} className="button ghost quick-action-item" onClick={() => {
+          {quickActions.map(action => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={action.id} className="button ghost quick-action-item" onClick={() => {
             closeQuickActions();
             runQuickAction(action.id);
           }}>{action.label}</Button>)}
           {quickProjects.length ? <>
             <Text className="quick-action-group-label">项目</Text>
-            {quickProjects.map(project => <Button key={project.id} className="button ghost quick-action-item" onClick={() => chooseQuickProject(project)}>{project.name}</Button>)}
+            {quickProjects.map(project => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={project.id} className="button ghost quick-action-item" onClick={() => chooseQuickProject(project)}>{project.name}</Button>)}
           </> : null}
           {projectHint ? <Text className="quick-actions-empty">{projectHint}</Text> : null}
           {quickNoResults ? <Text className="quick-actions-empty">{QUICK_ACTION_COPY.noResults}</Text> : null}
@@ -853,13 +853,13 @@ export default function IndexPage() {
           </Picker>
         </View>
         <View className="collection-actions">
-          <Button className="button ghost compact collection-direction"
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact collection-direction"
             aria-label={`当前按${projectSortLabel}${projectPrefs.direction === "asc" ? "升序" : "降序"}，点击切换`}
             onClick={() => updateProjectPrefs({ direction: projectPrefs.direction === "asc" ? "desc" : "asc" })}>
             {projectPrefs.direction === "asc" ? "升序 ↑" : "降序 ↓"}
           </Button>
           <View className="collection-views" role="group" aria-label="显示方式">
-            {PROJECT_VIEWS.map(view => <Button key={view.id}
+            {PROJECT_VIEWS.map(view => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={view.id}
               className={`button ghost compact${projectPrefs.view === view.id ? " selected" : ""}`}
               aria-pressed={projectPrefs.view === view.id}
               onClick={() => updateProjectPrefs({ view: view.id })}>{view.label}</Button>)}
@@ -871,9 +871,9 @@ export default function IndexPage() {
           onError={() => setError("无法打开页面，请重试。")} onStale={clearStaleWorkspace} />)}
       </View>
       {library.pages > 1 ? <View className="page-controls">
-        <Button className="button ghost compact" disabled={library.index === 0} onClick={() => setProjectPage(library.index - 1)}>上一页</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={library.index === 0} onClick={() => setProjectPage(library.index - 1)}>上一页</Button>
         <Text className="muted">第 {library.index + 1} / {library.pages} 页</Text>
-        <Button className="button ghost compact" disabled={library.index + 1 === library.pages} onClick={() => setProjectPage(library.index + 1)}>下一页</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={library.index + 1 === library.pages} onClick={() => setProjectPage(library.index + 1)}>下一页</Button>
       </View> : null}
       <Text className="collection-foot" aria-live="polite">
         {collectionSummary(arrangedProjects.length, workspaceProjects.length, "个项目", projectSortLabel, projectPrefs.direction)}
@@ -885,15 +885,15 @@ export default function IndexPage() {
       </View> : null}
       {projectsFailed && !workspaceProjects.length ? <View className="empty-state" role="status">
         <Text className="error">项目加载失败，请稍后重试。</Text>
-        <Button className="button ghost" onClick={reloadProjects}>重试加载</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={reloadProjects}>重试加载</Button>
       </View> : null}
       {!projectsLoading && !projectsFailed && !workspaceProjects.length ? <View className="empty-state">
         <Text>还没有项目。创建第一个项目开始上传素材。</Text>
-        <Button className="button" onClick={() => openFocus("new-project")}>新建项目</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => openFocus("new-project")}>新建项目</Button>
       </View> : null}
       {library.count === 0 && (search.trim() || projectFilter !== "all") && workspaceProjects.length ? <View className="empty-state">
         <Text>没有符合条件的内容。</Text>
-        <Button className="button ghost" onClick={() => {
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => {
           setSearch(""); setProjectFilter("all"); setProjectPage(0);
         }}>清除筛选</Button>
       </View> : null}

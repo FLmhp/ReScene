@@ -38,8 +38,8 @@ export function LibraryFocus({ view, onUnreadChange }: { view: string; onUnreadC
     finally { lock.current = false; setBusy(false); }
   }
   return <>
-    {view === "new-project" ? <View className="card"><Text className="label">项目名称</Text><Input className="input" maxlength={200} value={name} onInput={(e) => setName(e.detail.value)} /><Button className="button" disabled={busy || !name.trim()} loading={busy} onClick={() => void create()}>创建项目</Button></View> : null}
-    {view === "claim-invite" ? <View className="card"><Text className="label">领取码</Text><Input className="input" maxlength={128} value={code} onInput={(e) => setCode(e.detail.value)} /><Button className="button" disabled={busy || !code.trim()} loading={busy} onClick={() => void claim()}>领取邀请</Button></View> : null}
+    {view === "new-project" ? <View className="card"><Text className="label">项目名称</Text><Input className="input" maxlength={200} value={name} onInput={(e) => setName(e.detail.value)} /><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy || !name.trim()} loading={busy} onClick={() => void create()}>创建项目</Button></View> : null}
+    {view === "claim-invite" ? <View className="card"><Text className="label">领取码</Text><Input className="input" maxlength={128} value={code} onInput={(e) => setCode(e.detail.value)} /><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy || !code.trim()} loading={busy} onClick={() => void claim()}>领取邀请</Button></View> : null}
     {view === "notifications" ? <NotificationInbox onUnreadChange={onUnreadChange} /> : null}
     {error ? <View className="card"><Text className="error">{error}</Text></View> : null}
   </>;

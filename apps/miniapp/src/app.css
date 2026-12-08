@@ -1,4 +1,14 @@
-page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; line-height: 1.5; }
+/* Motion tokens mirror packages/design-tokens/src/web.css literals; keep both in
+   sync by hand because the mini program cannot import host CSS variables. */
+page {
+  font-family: -apple-system, 'PingFang SC', sans-serif;
+  font-size: 32px;
+  line-height: 1.5;
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 100ms;
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+}
 .screen {
   color-scheme: light;
   --chrome-tint: var(--panel);
@@ -28,14 +38,15 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   font-size: var(--mini-font-24);
   font-weight: 600;
   line-height: 1.4;
+  letter-spacing: 0.02em;
 }
 
 .title {
   color: var(--fg);
   font-size: var(--mini-font-44);
   font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.27;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
   margin: 0;
   overflow-wrap: anywhere;
   word-break: break-word;
@@ -45,8 +56,9 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   color: var(--fg);
   font-size: var(--mini-font-36);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
   overflow-wrap: anywhere;
+  letter-spacing: -0.01em;
 }
 
 .card {
@@ -147,7 +159,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   color: var(--fg);
   font-size: var(--mini-font-40);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.2;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
@@ -155,7 +167,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 .auth-description {
   color: var(--muted);
   font-size: var(--mini-font-28);
-  line-height: 1.43;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -256,7 +268,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   display: block;
   color: var(--muted);
   font-size: var(--mini-font-28);
-  line-height: 1.43;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -544,7 +556,10 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   font-size: var(--mini-font-28);
   line-height: 1.4;
   box-shadow: none;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+  transition: background-color var(--dur-fast) var(--ease-spring),
+    border-color var(--dur-fast) var(--ease-spring),
+    color var(--dur-fast) var(--ease-spring),
+    transform var(--dur-press) ease-out;
 }
 
 .button::after {
@@ -567,7 +582,9 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 }
 
 .button-hover {
-  opacity: 0.85;
+  opacity: 0.9;
+  transform: scale(0.97);
+  transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
 }
 
 .button[disabled] {
@@ -575,8 +592,9 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 }
 
 .segmented {
+  position: relative;
   display: flex;
-  gap: 4rpx;
+  gap: 0;
   padding: 4rpx;
   background: var(--bg-deep);
   border: 1px solid var(--border);
@@ -584,7 +602,28 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   box-sizing: border-box;
 }
 
+/* One sliding selection block per segmented control. The active index and the
+   item count come from inline --index/--tab-count, so items stay equal width
+   and the block can move one slot at a time. */
+.segmented-indicator {
+  position: absolute;
+  z-index: 0;
+  top: 4rpx;
+  bottom: 4rpx;
+  left: 4rpx;
+  width: calc((100% - 8rpx) / var(--tab-count, 1));
+  border: 1px solid var(--border-soft);
+  border-radius: 8rpx;
+  box-sizing: border-box;
+  background: var(--panel);
+  pointer-events: none;
+  transition: transform var(--dur-base) var(--ease-spring);
+  transform: translateX(calc(var(--index, 0) * 100%));
+}
+
 .segmented .tab {
+  position: relative;
+  z-index: 1;
   flex: 1;
   display: flex;
   align-items: center;
@@ -596,11 +635,12 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   color: var(--muted);
   font-size: var(--mini-font-26);
   line-height: 1.2;
+  transition: color var(--dur-fast) var(--ease-spring);
 }
 
 .segmented .tab.active {
-  background: var(--panel);
-  border-color: var(--border-soft);
+  background: transparent;
+  border-color: transparent;
   color: var(--fg);
   font-weight: 600;
 }
@@ -612,10 +652,11 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 }
 
 .segmented .button.tab.active {
-  background: var(--panel);
-  border-color: var(--border-soft);
+  background: transparent;
+  border-color: transparent;
   color: var(--fg);
 }
+
 
 .row {
   display: flex;
@@ -880,27 +921,6 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   justify-content: center;
   font-size: var(--mini-font-26);
   color: var(--muted);
-}
-
-.library-top {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.library-actions {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.library-actions .button:first-child {
-  flex: 1;
-}
-
-.library-actions .button.ghost {
-  flex: none;
 }
 
 /* Project workspace */
@@ -2286,6 +2306,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   padding: 8rpx 4rpx;
   box-sizing: border-box;
   border-radius: 8rpx;
+  transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
 }
 
 .bottom-nav-indicator {
@@ -2318,21 +2339,39 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   font-weight: 600;
 }
 
-.bottom-nav-badge {
-  position: absolute;
-  top: 6rpx;
-  left: 50%;
-  min-width: 28rpx;
-  margin-left: 32rpx;
-  padding: 0 6rpx;
-  border: 1PX solid var(--panel);
-  border-radius: 999px;
-  background: var(--danger);
-  color: var(--on-accent);
-  font-size: var(--mini-font-22);
-  font-weight: 600;
-  line-height: 1.4;
-  text-align: center;
+
+
+/* Shared chrome material for fixed bars. The translucent fill is layered on
+   top of an opaque --chrome-tint so WebViews without backdrop-filter, color-mix
+   or the transparency media queries still render a readable bar. */
+.chrome-bar {
+  border-top: 1px solid var(--border);
+  background: var(--chrome-tint);
+}
+
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .chrome-bar {
+    background: color-mix(in srgb, var(--panel) 78%, transparent);
+    border-top-color: color-mix(in srgb, #fff 40%, transparent);
+    -webkit-backdrop-filter: blur(20PX) saturate(180%);
+    backdrop-filter: blur(20PX) saturate(180%);
+  }
+}
+
+.screen.surface-solid .chrome-bar {
+  background: var(--chrome-tint);
+  border-top-color: var(--border);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .chrome-bar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Shared empty, loading and failure states */
@@ -2418,7 +2457,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   color: var(--fg);
   font-size: var(--mini-font-36);
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
@@ -2445,7 +2484,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   color: var(--fg);
   font-size: var(--mini-font-28);
   font-variant-numeric: tabular-nums;
-  line-height: 1.4;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
@@ -2531,7 +2570,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 .stage-meta {
   color: var(--muted);
   font-size: var(--mini-font-24);
-  line-height: 1.45;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -2633,7 +2672,7 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
 .settings-row-summary {
   color: var(--muted);
   font-size: var(--mini-font-24);
-  line-height: 1.45;
+  line-height: 1.5;
   text-align: left;
 }
 
@@ -2714,4 +2753,122 @@ page { font-family: -apple-system, 'PingFang SC', sans-serif; font-size: 32px; l
   .bottom-nav-label {
     font-size: var(--mini-font-22);
   }
+}
+
+/* Upload queue: one row per file, text then progress fill. */
+.upload-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.upload-row-actions {
+  display: flex;
+  align-items: stretch;
+  gap: 12rpx;
+}
+
+.upload-row-actions .button {
+  flex: 1;
+  min-width: 0;
+}
+
+.upload-bar {
+  height: 8rpx;
+  border-radius: 999rpx;
+  background: var(--divider);
+  overflow: hidden;
+}
+
+.upload-bar-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--accent);
+  transform-origin: left center;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+/* Stage metrics as key/value rows. */
+.metric-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  margin-top: 4rpx;
+}
+
+.metric-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+  min-width: 0;
+}
+
+.metric-key {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--mini-font-22);
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--fg);
+  font-size: var(--mini-font-22);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* Raw engine output stays readable but bounded inside 技术详情. */
+.details-scroll {
+  max-height: 216PX;
+  overflow-y: auto;
+}
+
+.screen.motion-reduce .button-hover {
+  transform: none;
+  opacity: 0.8;
+  transition: none;
+}
+
+.screen.motion-reduce .segmented-indicator,
+.screen.motion-reduce .upload-bar-fill {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .button-hover {
+    transform: none;
+    opacity: 0.8;
+  }
+}
+
+/* Tappable cards animate the same press scale as buttons. */
+.project-tile,
+.project-row,
+.project-card,
+.notification-row,
+.appearance-mode-option,
+.colorway-option {
+  transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
+}
+
+.screen.motion-reduce .project-tile,
+.screen.motion-reduce .project-row,
+.screen.motion-reduce .project-card,
+.screen.motion-reduce .notification-row,
+.screen.motion-reduce .appearance-mode-option,
+.screen.motion-reduce .colorway-option {
+  transition: none;
 }

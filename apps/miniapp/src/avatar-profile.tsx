@@ -400,20 +400,20 @@ export function AvatarProfile({ client }: { client: ClientLike }) {
         </View>
       </View>
       <View className="avatar-actions">
-        <Button className="button ghost" disabled={busy || !user} onClick={() => void chooseAvatar()}>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={busy || !user} onClick={() => void chooseAvatar()}>
           {hasAvatar || pending ? "更换头像" : "选择头像"}
         </Button>
         {hasAvatar && !pending ? (
-          <Button className="button ghost danger-action" disabled={busy} onClick={() => void removeAvatar()}>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost danger-action" disabled={busy} onClick={() => void removeAvatar()}>
             移除头像
           </Button>
         ) : null}
         {pending ? (
           <>
-            <Button className="button" loading={busy} disabled={busy} onClick={() => void saveAvatar()}>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy} disabled={busy} onClick={() => void saveAvatar()}>
               保存头像
             </Button>
-            <Button className="button ghost" disabled={busy} onClick={clearPending}>取消</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={busy} onClick={clearPending}>取消</Button>
           </>
         ) : null}
       </View>
@@ -426,7 +426,7 @@ export function AvatarProfile({ client }: { client: ClientLike }) {
         onInput={(e) => setUsernameDraft(e.detail.value)}
         placeholder="设置显示用户名（3–32 个字符）"
       />
-      <Button className="button" loading={busy} disabled={busy || !usernameDraft.trim()} onClick={() => void saveUsername()}>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy} disabled={busy || !usernameDraft.trim()} onClick={() => void saveUsername()}>
         保存用户名
       </Button>
 

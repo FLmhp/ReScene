@@ -81,7 +81,7 @@ export default function SettingsPage() {
   }, [section]);
   return <WorkspaceEntry>
     {section
-      ? <Screen withNav><SectionShell section={section}><SectionBody section={section} target={target} /></SectionShell><BottomNav current="settings" /></Screen>
+      ? <Screen><SectionShell section={section}><SectionBody section={section} target={target} /></SectionShell></Screen>
       : <Screen fill withNav><SettingsDirectory /><BottomNav current="settings" /></Screen>}
   </WorkspaceEntry>;
 }
@@ -94,7 +94,7 @@ function SettingsNav({ active, onSelect, scrollIntoView }: {
   return <ScrollView scrollX scrollWithAnimation className="settings-categories" scrollIntoView={scrollIntoView}>
     <View className="settings-category-row">
       {SECTIONS.map(item => <View id={`settings-nav-${item.id}`} key={item.id} className="settings-category-anchor">
-        <Button className={`button ghost compact settings-category${active === item.id ? " selected" : ""}`}
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className={`button ghost compact settings-category${active === item.id ? " selected" : ""}`}
           aria-pressed={active === item.id} onClick={() => onSelect(item.id)}>{item.title}</Button>
       </View>)}
     </View>
@@ -105,7 +105,7 @@ function SectionShell({ section, children }: { section: Section; children: React
   const active = section === "password" ? "account" : section;
   return <>
     <View className="settings-head">
-      <Button className="button ghost compact" onClick={leaveSection}>返回</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={leaveSection}>返回</Button>
       <Text className="title">{TITLES[section]}</Text>
     </View>
     <SettingsNav active={active} scrollIntoView={`settings-nav-${active}`} onSelect={(next) => {
@@ -130,7 +130,7 @@ function SettingsEntryButton({ title, summary, scope, onClick }: {
   scope: "所有设备" | "仅此设备" | null;
   onClick: () => void;
 }) {
-  return <Button className="button ghost settings-row" onClick={onClick}>
+  return <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost settings-row" onClick={onClick}>
     <View className="settings-row-head">
       <Text className="settings-row-title">{title}</Text>
       <View className="settings-row-end">
@@ -198,7 +198,7 @@ function SettingsDirectory() {
         <View className="search-row">
           <Input className="input" value={settingsQuery} placeholder={DISPLAY_COPY.search} aria-label={DISPLAY_COPY.search}
             onInput={event => setSettingsQuery(event.detail.value)} />
-          {settingsQuery ? <Button className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button> : null}
+          {settingsQuery ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => setSettingsQuery("")}>清除</Button> : null}
         </View>
       </View>
       {needle ? <View className="settings-search-results">
@@ -215,7 +215,7 @@ function SettingsDirectory() {
             }} /> : null}
         </View> : <View className="empty-state">
           <Text>{DISPLAY_COPY.noResults}</Text>
-          <Button className="button ghost" onClick={() => setSettingsQuery("")}>清除</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => setSettingsQuery("")}>清除</Button>
         </View>}
       </View> : <View className="settings-group">
         <View className="card settings-group-card">
@@ -227,12 +227,12 @@ function SettingsDirectory() {
         {loading ? <Text className="muted" aria-live="polite">正在加载账户信息…</Text> : null}
         {error ? <View className="card">
           <Text className="error">{error}</Text>
-          <Button className="button ghost" onClick={() => void load()}>重试</Button>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void load()}>重试</Button>
         </View> : null}
         {showAdmin && !needle ? <View className="card settings-admin">
           <Text className="section-heading">管理控制台</Text>
           <Text className="muted">用户管理、公告管理与审计日志。仅平台管理员可见。</Text>
-          <Button className="button" onClick={() => {
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => {
             // Admin is outside this settings page stack; a return starts fresh.
             setSettingsQuery("");
             void Taro.navigateTo({ url: "/pages/admin/index" }).catch(() => Taro.showToast({ title: "无法打开页面，请重试", icon: "none" }));
@@ -258,8 +258,8 @@ function AccountSection() {
     <View className="card">
       <Text className="label">安全</Text>
       <Text className="muted">修改密码会更新当前会话，并让其他设备退出登录。邮箱为只读，用于登录和验证码。</Text>
-      <Button className="button ghost" onClick={() => openSection("password")}>修改密码</Button>
-      <Button className="button ghost" disabled={busy} loading={busy} onClick={() => void logout()}>退出登录</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => openSection("password")}>修改密码</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={busy} loading={busy} onClick={() => void logout()}>退出登录</Button>
     </View>
   </>;
 }
@@ -305,7 +305,7 @@ function PasswordSection() {
     <Input className="input" password value={next} onInput={(event) => setNext(event.detail.value)} />
     <Text className="label">确认新密码</Text>
     <Input className="input" password value={confirm} onInput={(event) => setConfirm(event.detail.value)} />
-    <Button className="button" disabled={busy || !current || !next || !confirm} loading={busy} onClick={() => void submit()}>更新密码</Button>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={busy || !current || !next || !confirm} loading={busy} onClick={() => void submit()}>更新密码</Button>
     {error ? <Text className="error">{error}</Text> : null}
     {notice ? <Text className="success-state">{notice}</Text> : null}
   </View>;
@@ -417,7 +417,7 @@ function NotificationSection() {
   if (loading && !preferences) return <Text className="muted">正在加载通知偏好…</Text>;
   if (!preferences) return <View className="card">
     <Text className="error">{error || "无法加载通知偏好。"}</Text>
-    <Button className="button ghost" onClick={() => void load()}>重试</Button>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void load()}>重试</Button>
   </View>;
   const verified = preferences.email_verified;
   return <>
@@ -428,9 +428,9 @@ function NotificationSection() {
       <Text className={verified ? "success-state" : "muted"}>{verified ? "已验证" : "尚未验证"}</Text>
       {!verified ? <>
         <Text className="muted">开启任一订阅前需要验证当前账户邮箱。验证码会发送到该邮箱。</Text>
-        <Button className="button ghost" loading={busy === "verify-request"} disabled={Boolean(busy)} onClick={() => void requestCode()}>发送验证码</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" loading={busy === "verify-request"} disabled={Boolean(busy)} onClick={() => void requestCode()}>发送验证码</Button>
         <Input className="input" type="number" maxlength={6} placeholder="6 位验证码" value={code} onInput={(event) => setCode(event.detail.value)} />
-        <Button className="button" loading={busy === "verify-confirm"} disabled={Boolean(busy) || code.trim().length !== 6} onClick={() => void confirmCode()}>确认验证</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={busy === "verify-confirm"} disabled={Boolean(busy) || code.trim().length !== 6} onClick={() => void confirmCode()}>确认验证</Button>
       </> : null}
       {error ? <Text className="error">{error}</Text> : null}
       {notice ? <Text className="success-state">{notice}</Text> : null}
@@ -462,7 +462,7 @@ function LegalSection() {
   const doc = legalDocuments.find((item) => item.id === active) ?? null;
   if (doc) return <>
     <View className="settings-section-head">
-      <Button className="button ghost compact" onClick={() => setActive(null)}>返回协议与许可</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => setActive(null)}>返回协议与许可</Button>
     </View>
     <Text className="title">{doc.title}</Text>
     {doc.status ? <Text className="legal-status">{doc.status}</Text> : null}
@@ -472,7 +472,7 @@ function LegalSection() {
   </>;
   return <>
     <Text className="muted">协议与许可内容随应用提供，可离线阅读。用户协议和隐私说明为审核稿，尚未生效。</Text>
-    {legalDocuments.map((item) => <Button key={item.id} className="button ghost settings-entry" onClick={() => setActive(item.id)}>
+    {legalDocuments.map((item) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={item.id} className="button ghost settings-entry" onClick={() => setActive(item.id)}>
       <View className="settings-entry-head">
         <Text className="settings-entry-title">{item.title}</Text>
         {item.status ? <Text className="legal-status">{item.status}</Text> : <Text className="settings-scope">开源许可</Text>}

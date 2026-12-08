@@ -21,6 +21,7 @@ import { ManagementFocus } from "../focus/management";
 import { chooseMedia, inspectChosenFiles, persistChosenFile, removeManagedMedia, UploadError, UploadSelectionError, MINIAPP_FILE_COUNT, MINIAPP_FILE_LIMIT, type ChosenFile } from "../../upload";
 
 type UploadItem = { owner: QueueOwner; id: string; file: ChosenFile; progress: number; status: "waiting" | "uploading" | "failed" | "done"; error?: string };
+const UPLOAD_STATUS_LABELS: Record<UploadItem["status"], string> = { waiting: "等待上传", uploading: "上传中", failed: "上传失败", done: "已上传" };
 type PageCandidate = { kind: "assets" | "jobs"; stack: string[]; projectId: string };
 type Channel = { emit: (name: string, data: ConfigureState) => void };
 const profiles: Profile[] = ["fast", "balanced", "quality"];
@@ -71,11 +72,11 @@ function AssetItem({ asset, view, chosen, canWrite, onChoose, onRemove }: {
         {checkbox}
         {asset.status === "FAILED" ? <Text className="asset-failed">上传失败</Text> : null}
       </View>
-      {view === "large" ? <View className="asset-photo-caption" onClick={toggle}>
+      {view === "large" ? <View className="asset-photo-caption" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={toggle}>
         <Text className="asset-name">{asset.filename}</Text>
         <Text className="muted">{fileSize(asset.size)} · {ASSET_STATUS_LABELS[asset.status]}</Text>
       </View> : null}
-      {canWrite ? <Button className="button ghost compact danger-action asset-delete" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
+      {canWrite ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact danger-action asset-delete" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
     </View>;
   }
   return <View className={`asset-row-view${chosen ? " selected" : ""}`}>
@@ -91,7 +92,7 @@ function AssetItem({ asset, view, chosen, canWrite, onChoose, onRemove }: {
       </View>
     </View>
     {asset.status === "FAILED" ? <Text className="status-chip status-failed">上传失败</Text> : null}
-    {canWrite ? <Button className="button ghost compact danger-action" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
+    {canWrite ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact danger-action" aria-label={`删除 ${asset.filename}`} onClick={onRemove}>删除</Button> : null}
   </View>;
 }
 
@@ -422,9 +423,9 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     const pages = kind === "assets" ? assetPages : jobPages;
     if (pages.length === 1 && !next && !pendingPage && !failedPage) return null;
     return <View className="page-controls">
-      <Button className="button ghost compact" disabled={Boolean(pendingPage) || pages.length === 1} onClick={() => movePage({ kind, stack: pages.slice(0, -1), projectId })}>上一页</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={Boolean(pendingPage) || pages.length === 1} onClick={() => movePage({ kind, stack: pages.slice(0, -1), projectId })}>上一页</Button>
       <Text className="muted">第 {pages.length} 页</Text>
-      <Button className="button ghost compact" disabled={Boolean(pendingPage) || !next || pages.includes(next)} onClick={() => { if (next && !pages.includes(next)) movePage({ kind, stack: [...pages, next], projectId }); }}>下一页</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={Boolean(pendingPage) || !next || pages.includes(next)} onClick={() => { if (next && !pages.includes(next)) movePage({ kind, stack: [...pages, next], projectId }); }}>下一页</Button>
       {pendingPage?.kind === kind ? <Text className="muted">正在加载第 {pendingPage.stack.length} 页…</Text> : null}
     </View>;
   }
@@ -438,7 +439,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     const back = () => { inlineConfigureRef.current = false; setInlineConfigure(false); };
     return <Screen>
       {configureState.chosenCount ? <ConfigureForm state={configureState} onPick={pickProfile} onSubmit={(value) => void createJob(value)} onBack={back} onOpenJob={() => { if (createdJob) void openFocus("job", createdJob).then((opened) => { if (opened) back(); }); }} />
-        : <><Text className="error">无法恢复选材，请返回素材重新选择。</Text><Button className="button ghost" onClick={back}>返回素材</Button></>}
+        : <><Text className="error">无法恢复选材，请返回素材重新选择。</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={back}>返回素材</Button></>}
     </Screen>;
   }
   const jobs = detail?.jobs ?? [];
@@ -459,7 +460,9 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       </View>
     </View>
     {detail ? <View className="workspace-tabs">
-      <View className="segmented">{WORKSPACE_PANES.map(({ value, label }) => {
+      <View className="segmented" style={`--index:${Math.max(0, WORKSPACE_PANES.findIndex(({ value }) => value === section))};--tab-count:${WORKSPACE_PANES.length}`}>
+        <View className="segmented-indicator" aria-hidden />
+        {WORKSPACE_PANES.map(({ value, label }) => {
         const count = value === "materials" ? detail.asset_count : value === "tasks" ? detail.job_count : value === "results" ? jobs.filter((item) => item.status === "SUCCEEDED" && item.reconstruction_id).length : null;
         return <Button key={value} className={'button tab' + (section === value ? ' active' : '')} aria-pressed={section === value} onClick={() => showSection(value)}>{label}{count !== null ? <Text className="pane-count">{count}</Text> : null}</Button>;
       })}</View>
@@ -472,16 +475,31 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     </View> : null}
     {error ? <View className="empty-state" role="status">
       <Text className="error">{error}</Text>
-      <Button className="button ghost" onClick={() => failedPage ? movePage(failedPage) : void load()}>{failedPage ? "重试翻页" : "重试加载"}</Button>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => failedPage ? movePage(failedPage) : void load()}>{failedPage ? "重试翻页" : "重试加载"}</Button>
     </View> : null}
-    {notice ? <View className="page-head-meta"><Text>{notice}</Text>{createdJob ? <Button className="button ghost compact" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
-    {configureError && !inlineConfigure ? <View className="card"><Text className="error">{configureError}</Text><Button className="button ghost" onClick={() => void openConfigure()}>重新配置</Button></View> : null}
+    {notice ? <View className="page-head-meta"><Text>{notice}</Text>{createdJob ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
+    {configureError && !inlineConfigure ? <View className="card"><Text className="error">{configureError}</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void openConfigure()}>重新配置</Button></View> : null}
     {detail && !canWrite ? <Text className="muted">你在此项目中只有查看权限，无法选择素材或创建任务。</Text> : null}
     {detail && (section === "members" || section === "settings") ? <ManagementFocus projectId={projectId} pane={section} /> : null}
     {detail && section === "materials" ? <View id="materials-list">
       <View className="project-heading"><Text className="section-heading">素材</Text></View>
-      {canWrite ? <><Button className="button" disabled={uploading} onClick={upload}>选择图片或视频</Button><Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text></> : null}
-      {uploads.map((item, index) => <View className="row" key={item.id}><Text>{item.file.name} · {item.status === "failed" ? item.error : item.progress + "%"}</Text>{item.status === "failed" ? <><Button className="button ghost" disabled={uploading} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button><Button className="button ghost" disabled={uploading} onClick={() => void abandonUpload(item)}>移除此项</Button></> : null}</View>)}
+      {canWrite ? <><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={uploading} onClick={upload}>选择图片或视频</Button><Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text></> : null}
+      {uploads.map((item, index) => {
+        const percent = Math.max(0, Math.min(100, Math.round(item.progress)));
+        const failed = item.status === "failed";
+        return <View className="row upload-row" key={item.id}>
+          <Text>{item.file.name} · {UPLOAD_STATUS_LABELS[item.status]} · {percent}%</Text>
+          {failed && item.error ? <Text className="muted">{item.error}</Text> : null}
+          <View className="upload-bar" role="progressbar" aria-label={`${item.file.name} 上传进度`}
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
+            <View className="upload-bar-fill" style={{ transform: `scaleX(${percent / 100})` }} />
+          </View>
+          {failed ? <View className="upload-row-actions">
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading} onClick={() => void abandonUpload(item)}>移除此项</Button>
+          </View> : null}
+        </View>;
+      })}
       <View className="collection-toolbar">
         <View className="field">
           <Text className="label">搜索文件名</Text>
@@ -507,13 +525,13 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
           </Picker>
         </View>
         <View className="collection-actions">
-          <Button className="button ghost compact collection-direction"
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact collection-direction"
             aria-label={`当前按${assetSortLabel}${assetPrefs.direction === "asc" ? "升序" : "降序"}，点击切换`}
             onClick={() => updateAssetPrefs({ direction: assetPrefs.direction === "asc" ? "desc" : "asc" })}>
             {assetPrefs.direction === "asc" ? "升序 ↑" : "降序 ↓"}
           </Button>
           <View className="collection-views" role="group" aria-label="显示方式">
-            {ASSET_VIEWS.map(view => <Button key={view.id}
+            {ASSET_VIEWS.map(view => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={view.id}
               className={`button ghost compact${assetPrefs.view === view.id ? " selected" : ""}`}
               aria-pressed={assetPrefs.view === view.id}
               onClick={() => updateAssetPrefs({ view: view.id })}>{view.label}</Button>)}
@@ -523,9 +541,9 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       {!detail.assets.length && !uploads.length ? <Text className="muted">暂无素材</Text> : null}
       {detail.assets.length > 0 && !arrangedAssets.length ? <View className="collection-empty">
         <Text className="muted">没有符合条件的内容。</Text>
-        <Button className="button ghost compact" onClick={() => { setAssetQuery(""); setAssetFilter("all"); }}>清除筛选</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => { setAssetQuery(""); setAssetFilter("all"); }}>清除筛选</Button>
       </View> : null}
-      {canWrite && detail.assets.some((asset) => asset.status === "READY") ? <View className="selection-tools"><Button className="button ghost compact" onClick={() => choose(detail.assets, true)}>全选本页图片</Button><Button className="button ghost compact" disabled={!selected.length} onClick={() => setSelected([])}>清空选择</Button></View> : canWrite && detail.assets.length ? <Text className="muted">本页没有可选择的素材。</Text> : null}
+      {canWrite && detail.assets.some((asset) => asset.status === "READY") ? <View className="selection-tools"><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => choose(detail.assets, true)}>全选本页图片</Button><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" disabled={!selected.length} onClick={() => setSelected([])}>清空选择</Button></View> : canWrite && detail.assets.length ? <Text className="muted">本页没有可选择的素材。</Text> : null}
       <View className={assetPrefs.view === "small" ? "asset-photos small" : assetPrefs.view === "large" ? "asset-photos large" : "asset-rows"}>
         {arrangedAssets.map((asset) => <AssetItem key={asset.id} asset={asset} view={assetPrefs.view}
           chosen={selectedIds.has(asset.id)} canWrite={canWrite}
@@ -539,19 +557,19 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     {detail && (section === "tasks" || section === "results") ? <View id="jobs-list">
       <Text className="section-heading">{section === "tasks" ? "任务" : "结果"}</Text>
       {section === "results" ? <Text className="muted">结果按任务页显示。</Text> : null}
-      {displayedJobs.map((item: Job) => <Button className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}>
+      {displayedJobs.map((item: Job) => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button route-option" key={item.id} onClick={() => void openFocus(section === "tasks" ? "job" : "result", item.id)}>
         <View className="job-head"><Text className="label">{RECONSTRUCTION_PROFILES[item.profile].title}</Text><Text className={`status-chip status-${item.status.toLowerCase()}`}>{JOB_STATUS_LABELS[item.status]}</Text></View>
         <Text className="muted">{formatDateTime(item.created_at)} · {item.id.slice(0, 8)}</Text>
       </Button>)}
       {!displayedJobs.length ? <View className="empty-state">
         <Text>{section === "results" ? "本页暂无重建结果" : "本页暂无任务"}</Text>
-        {section === "results" ? <Button className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}
+        {section === "results" ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => showSection("tasks")}>查看任务</Button> : null}
       </View> : null}
       {pageControls("jobs", detail.nextJobCursor)}
     </View> : null}
     {canWrite && detail && section === "materials" ? <>
       {barHeight !== null ? <View className="selection-spacer" style={{ height: barHeight + "px" }} /> : null}
-      <View id="selection-bar" className={'selection-bar' + (barHeight === null ? ' inline' : '')}><Text className="label">已选 {selected.length} 个</Text><Button className="button" disabled={!selected.length || uploading} onClick={() => void openConfigure()}>配置重建</Button></View>
+      <View id="selection-bar" className={'selection-bar' + (barHeight === null ? ' inline' : '')}><Text className="label">已选 {selected.length} 个</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={!selected.length || uploading} onClick={() => void openConfigure()}>配置重建</Button></View>
     </> : null}
   </Screen>;
 }

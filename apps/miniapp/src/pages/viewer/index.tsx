@@ -55,12 +55,12 @@ export default function ViewerPage() {
           ) : (
             <Text className="muted">复制链接到手机浏览器，用 ReScene 账号登录后查看场景。</Text>
           )}
-          <Button className="button" onClick={() => void Taro.setClipboardData({ data: src }).catch(() => Taro.showToast({ title: "复制失败", icon: "none" }))}>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => void Taro.setClipboardData({ data: src }).catch(() => Taro.showToast({ title: "复制失败", icon: "none" }))}>
             复制查看链接
           </Button>
         </View>
       )}
-      {Taro.getCurrentPages().length <= 1 ? <Button className="button ghost" onClick={() => void openHome().catch(() => undefined)}>返回首页</Button> : null}
+      {Taro.getCurrentPages().length <= 1 ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void openHome().catch(() => undefined)}>返回首页</Button> : null}
     </Screen>
   );
 }

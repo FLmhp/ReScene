@@ -62,7 +62,7 @@ export function StartupSplash({ onBack }: { onBack?: () => void } = {}) {
         </View>
         <Text className="startup-text">正在启动 ReScene…</Text>
       </View>
-      {onBack ? <Button className="button ghost" onClick={onBack}>返回首页</Button> : null}
+      {onBack ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={onBack}>返回首页</Button> : null}
     </View>
   );
 }

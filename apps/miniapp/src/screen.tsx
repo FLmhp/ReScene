@@ -318,7 +318,7 @@ function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
         {THEME_OPTIONS.map(option => {
           const selected = preference === option.value;
           const sample = option.value === "light" ? previewLight : option.value === "dark" ? previewDark : null;
-          return <View key={option.value} className={`appearance-mode-option${selected ? " active" : ""}`} role="radio" aria-checked={selected} aria-label={`外观模式：${option.label}`} onClick={() => setPreference(option.value)}>
+          return <View key={option.value} className={`appearance-mode-option${selected ? " active" : ""}`} role="radio" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} aria-checked={selected} aria-label={`外观模式：${option.label}`} onClick={() => setPreference(option.value)}>
             <View className="appearance-mode-swatch">
               {sample ? <ModePreview palette={sample} /> : <>
                 <ModePreview palette={previewLight} />
@@ -340,14 +340,15 @@ function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
           setDisplay({ ...display, splitColors: event.detail.value });
         }} />
       </View>
-      {display.splitColors ? <View className="segmented appearance-target" role="radiogroup" aria-label="编辑浅色或深色">
-        {(["light", "dark"] as const).map(mode => <Button key={mode} className={`button tab${activeEditor === mode ? " active" : ""}`} aria-pressed={activeEditor === mode} onClick={() => setEditor(mode)}>{mode === "light" ? "浅色" : "深色"}</Button>)}
+      {display.splitColors ? <View className="segmented appearance-target" role="radiogroup" aria-label="编辑浅色或深色" style={`--index:${activeEditor === "dark" ? 1 : 0};--tab-count:2`}>
+        <View className="segmented-indicator" aria-hidden />
+        {(["light", "dark"] as const).map(mode => <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} key={mode} className={`button tab${activeEditor === mode ? " active" : ""}`} aria-pressed={activeEditor === mode} onClick={() => setEditor(mode)}>{mode === "light" ? "浅色" : "深色"}</Button>)}
       </View> : null}
       <Text className="muted">{activeEditor ? "仅编辑当前模式的配色；切换目标不会改变整端主题。" : "统一配色同时用于浅色和深色。"}</Text>
       <View className="colorway-grid" role="radiogroup" aria-label="配色预设">
         {COLORWAY_OPTIONS.map(option => {
           const selected = option.value === selection.colorway;
-          return <View key={option.value} className={`colorway-option${selected ? " active" : ""}`} role="radio" aria-checked={selected}
+          return <View key={option.value} className={`colorway-option${selected ? " active" : ""}`} role="radio" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} aria-checked={selected}
             aria-label={`配色：${option.label}`} onClick={() => chooseColorway(option.value)}>
             <View className="colorway-chip" style={`background:${colorwayPrimary(option.value, normalizePrimary(draft.primary) ?? selection.primary)}`} />
             <Text>{option.label}</Text>
@@ -370,10 +371,10 @@ function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
       </> : null}
       <Text className="muted">主色、背景和文字色一次提交；主色留空使用默认主色，背景或文字留空表示跟随预设。</Text>
       {draftError ? <Text className="error">{draftError}</Text> : null}
-      <Button className="button" onClick={applyColors}>{DISPLAY_COPY.apply}</Button>
-      {draftDirty ? <Button className="button ghost compact" onClick={() => { setDraft(committedDraft); setDraftError(""); }}>取消修改</Button> : null}
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={applyColors}>{DISPLAY_COPY.apply}</Button>
+      {draftDirty ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => { setDraft(committedDraft); setDraftError(""); }}>取消修改</Button> : null}
       {activeEditor && display.modeColors[activeEditor]
-        ? <Button className="button ghost compact" onClick={() => {
+        ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => {
           if (!activeEditor) return;
           setDisplay({ ...display, modeColors: modeColorsWith(display.modeColors, activeEditor, null) });
           resetDraft(inherited);
@@ -404,7 +405,7 @@ function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
         onChange={value => setDisplay({ ...display, surface: value as DisplayPreferences["surface"] })} />
     </View>
 
-    <Button className="button ghost" onClick={() => setAdvancedOpen(open => !open)}>{advancedOpen ? "收起高级设置" : "高级设置：运行日志、动效与重置"}</Button>
+    <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => setAdvancedOpen(open => !open)}>{advancedOpen ? "收起高级设置" : "高级设置：运行日志、动效与重置"}</Button>
     {advancedOpen ? <View className="appearance-advanced">
       <View id="appearance-logs" className="appearance-section">
         <Text className="label">{appearanceLabel("logs")}</Text>
@@ -422,7 +423,7 @@ function AppearanceForm({ target }: { target?: AppearanceSectionId }) {
       <View id="appearance-reset" className="appearance-section">
         <Text className="label">{appearanceLabel("reset")}</Text>
         <Text className="muted">{DISPLAY_COPY.reset}</Text>
-        <Button className="button ghost" onClick={() => void resetAppearance()}>{appearanceLabel("reset")}</Button>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void resetAppearance()}>{appearanceLabel("reset")}</Button>
       </View>
     </View> : null}
 
@@ -494,8 +495,8 @@ export function WorkspaceEntry({ children, hasTarget = true }: PropsWithChildren
     <Screen>
       <Text className="title">{checking ? "正在恢复登录…" : error ? "无法确认登录状态" : "请先登录"}</Text>
       {!checking && error ? <Text className="error">{error}</Text> : null}
-      {!checking && error && hasToken() ? <Button className="button" onClick={() => void verify()}>重试</Button> : null}
-      <Button className="button ghost" onClick={goHome}>返回首页</Button>
+      {!checking && error && hasToken() ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" onClick={() => void verify()}>重试</Button> : null}
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={goHome}>返回首页</Button>
     </Screen>
   );
 }

@@ -145,7 +145,7 @@ export function NotificationInbox({ onUnreadChange }: { onUnreadChange?: (count:
         </View>
         <View className="page-head-meta">
           <Text className={`status-chip${unread > 0 ? " status-running" : ""}`}>{unread > 0 ? `未读 ${unread}` : "全部已读"}</Text>
-          <Button
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} 
             className="button ghost compact"
             disabled={marking || unread === 0}
             loading={marking}
@@ -157,16 +157,16 @@ export function NotificationInbox({ onUnreadChange }: { onUnreadChange?: (count:
       </View>
       <View className="card">
         <View className="filter-row">
-          <Button className={!unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(false, kind)}>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className={!unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(false, kind)}>
             全部
           </Button>
-          <Button className={unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(true, kind)}>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className={unreadOnly ? "button filter-chip" : "button ghost filter-chip"} onClick={() => selectFilters(true, kind)}>
             未读
           </Button>
         </View>
         <View className="chip-row">
           {KINDS.map(([k, label]) => (
-            <Button
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} 
               key={k || "all"}
               className={kind === k ? "button filter-chip" : "button ghost filter-chip"}
               onClick={() => selectFilters(unreadOnly, k)}
@@ -179,17 +179,17 @@ export function NotificationInbox({ onUnreadChange }: { onUnreadChange?: (count:
       {error ? (
         <View className="card">
           <Text className="error">{error}</Text>
-          <Button className="button ghost" onClick={() => void refresh()}>
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void refresh()}>
             重试
           </Button>
         </View>
       ) : null}
       {items.length === 0 && !loading && !error ? <View className="empty-state">
         <Text>{unreadOnly || kind ? "没有符合筛选条件的通知。" : "暂无通知。"}</Text>
-        {unreadOnly || kind ? <Button className="button ghost" onClick={() => selectFilters(false, "")}>清除筛选</Button> : null}
+        {unreadOnly || kind ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => selectFilters(false, "")}>清除筛选</Button> : null}
       </View> : null}
       {items.map((item) => (
-        <View className="notification-row" key={item.id} role="button" onClick={() => void openDetail(item)}>
+        <View className="notification-row" key={item.id} role="button" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} onClick={() => void openDetail(item)}>
           <View className="notification-head">
             {!item.read_at ? <View className="notification-dot" aria-hidden /> : null}
             <Text className="label">{item.title}</Text>
@@ -200,7 +200,7 @@ export function NotificationInbox({ onUnreadChange }: { onUnreadChange?: (count:
         </View>
       ))}
       {nextOffset !== null && !loading && !marking ? (
-        <Button className="button ghost" onClick={() => void refresh(nextOffset)}>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void refresh(nextOffset)}>
           加载更多
         </Button>
       ) : null}
@@ -226,7 +226,7 @@ function DetailView({
 }) {
   return (
     <View className="card">
-      <Button className="button ghost compact" onClick={onBack}>
+      <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={onBack}>
         返回列表
       </Button>
       <Text className="section-heading" aria-role="heading">{item.title}</Text>
@@ -237,12 +237,12 @@ function DetailView({
       <Text>{item.body || ""}</Text>
       {error ? <Text className="error">{error}</Text> : null}
       {!item.read_at ? (
-        <Button className="button" loading={marking} onClick={onMark}>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" loading={marking} onClick={onMark}>
           标记已读
         </Button>
       ) : null}
       {item.project_id ? (
-        <Button className="button ghost" onClick={onViewTask}>
+        <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={onViewTask}>
           {item.job_id ? "查看任务" : "打开项目"}
         </Button>
       ) : null}
