@@ -23,7 +23,7 @@ const SCOPES = new Set([
   'viewer', 'web', 'workbench', 'worker',
 ]);
 const SUBJECT = /^(?<type>[a-z]+)(?:\((?<scope>[a-z0-9-]+)\))?!?: (?<description>.+)$/;
-const BRANCH = /^codex\/[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/;
+const BRANCH = /^(?!codex(?:\/|$))[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/;
 const TYPE_LIST = [...TYPES].join(', ');
 const SCOPE_LIST = [...SCOPES].sort().join(', ');
 
@@ -71,9 +71,10 @@ if (messageFile) {
 } else if (branch) {
   if (!BRANCH.test(branch)) {
     fail([
-      `branch "${branch}" must use the codex/ prefix and lowercase slug segments`,
-      'example: codex/perf-cross-platform',
-      'example: codex/docs/release-0.7.0',
+      `branch "${branch}" must be a lowercase functional name without a codex/ prefix`,
+      'example: ui-fix-display',
+      'example: worker-parallel',
+      'example: docs/acceptance',
     ]);
   }
   console.log(`Branch name looks valid: ${branch}`);

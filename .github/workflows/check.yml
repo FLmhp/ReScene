@@ -61,7 +61,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Reject non-codex PR branches
+      - name: Reject invalid PR branch names
         if: github.event_name == 'pull_request'
         env:
           HEAD_REF: ${{ github.head_ref }}
