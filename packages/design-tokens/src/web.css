@@ -152,3 +152,36 @@
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --duration: 160ms;
 }
+:root {
+  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 100ms;
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --press-scale: 0.97;
+  --blur-thin: 12px;
+  --blur-regular: 20px;
+  --blur-thick: 32px;
+  --material-saturate: 180%;
+  --material-regular: color-mix(in srgb, var(--panel) 72%, transparent);
+  --material-thick: color-mix(in srgb, var(--panel) 84%, transparent);
+  --material-edge: color-mix(in srgb, #fff 40%, transparent);
+  --shadow-sheet: 0 -10px 40px rgba(0,0,0,0.18);
+  --tabbar-height: 3.5rem;
+}
+/* Materials turn solid when the user asks for less transparency, more contrast, or solid panels. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --material-regular: var(--panel);
+    --material-thick: var(--panel);
+    --blur-thin: 0px;
+    --blur-regular: 0px;
+    --blur-thick: 0px;
+  }
+}
+:root[data-surface="solid"] {
+  --material-regular: var(--panel);
+  --material-thick: var(--panel);
+  --blur-thin: 0px;
+  --blur-regular: 0px;
+  --blur-thick: 0px;
+}
