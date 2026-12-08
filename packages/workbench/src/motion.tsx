@@ -76,6 +76,7 @@ export type DragDismissOptions = {
   disabled?: boolean;
   /** Follow-the-finger offset; negative offsets are rubber-banded. */
   onProgress?: (offset: number) => void;
+  /** Called once the element has left the screen; it is already off-screen, so skip any exit animation. */
   onDismiss?: () => void;
   onCancel?: () => void;
 };
@@ -116,9 +117,11 @@ export function useDragDismiss(options: DragDismissOptions) {
     const rect = element.getBoundingClientRect();
     const axis = optionsRef.current.axis ?? "y";
     const measured = axis === "y" ? rect.height : rect.width;
+    // Grab from the painted position: stop() samples the spring at "now", which is ahead of the last frame.
+    const base = value.get();
     controls.current?.stop();
     controls.current = null;
-    const base = value.get();
+    value.set(base);
     gesture.current = {
       pointerId: event.pointerId,
       start: axis === "y" ? event.clientY : event.clientX,
@@ -137,8 +140,20 @@ export function useDragDismiss(options: DragDismissOptions) {
     const snap = nearestSnap([0, state.dimension], projected);
     controls.current?.stop();
     if (snap >= state.dimension) {
+      // The spring carries the release velocity off-screen; commit as soon as the element is gone
+      // instead of waiting for the spring to come to rest.
+      let done = false;
+      const commit = () => {
+        if (done) return;
+        done = true;
+        unsubscribe();
+        controls.current?.stop();
+        controls.current = null;
+        optionsRef.current.onDismiss?.();
+      };
+      const unsubscribe = value.on("change", (next) => { if (next >= state.dimension) commit(); });
       controls.current = animate(value, state.dimension, { type: "spring", velocity, ...toMotionSpring(SPRING.sheet) });
-      void controls.current.then(() => optionsRef.current.onDismiss?.());
+      void controls.current.then(commit);
     } else {
       controls.current = animate(value, 0, { type: "spring", velocity, ...toMotionSpring(SPRING.sheet) });
       optionsRef.current.onCancel?.();
@@ -170,7 +185,7 @@ export function useDragDismiss(options: DragDismissOptions) {
     state.active = false;
     if (!state.decided) {
       controls.current?.stop();
-      animate(value, 0, { type: "spring", ...toMotionSpring(SPRING.settle) });
+      controls.current = animate(value, 0, { type: "spring", ...toMotionSpring(SPRING.settle) });
       return;
     }
     if (cancelled) {

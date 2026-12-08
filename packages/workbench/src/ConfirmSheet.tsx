@@ -71,7 +71,7 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
   const messageId = useId();
   const narrow = narrowViewport();
 
-  const close = useCallback((value: boolean) => {
+  const close = useCallback((value: boolean, animated = true) => {
     if (closing.current) return;
     closing.current = true;
     const dialog = dialogRef.current;
@@ -82,7 +82,7 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
       restoreFocus.current = null;
       onSettle(value, request);
     };
-    if (dialog && motionEnabled()) {
+    if (dialog && animated && motionEnabled()) {
       const card = cardRef.current;
       const animation = narrow && card
         ? animate(dialog, { y: ["0%", "100%"], opacity: [1, 0.35] }, { type: "spring", ...toMotionSpring(SPRING.sheet) })
@@ -104,13 +104,7 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
     onProgress: (offset) => {
       if (cardRef.current) cardRef.current.style.transform = offset === 0 ? "" : `translateY(${offset}px)`;
     },
-    onDismiss: () => {
-      if (cardRef.current) cardRef.current.style.transform = "";
-      close(false);
-    },
-    onCancel: () => {
-      if (cardRef.current) cardRef.current.style.transform = "";
-    },
+    onDismiss: () => close(false, false),
   });
 
   useEffect(() => {

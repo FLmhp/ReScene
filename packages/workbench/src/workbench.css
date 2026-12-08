@@ -4434,8 +4434,8 @@ h1, h2, h3, h4 { letter-spacing: normal; }
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1024px) {
-  .shell { grid-template-columns: minmax(0, 1fr); }
-  .shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); }
+  /* The zero-height sidebar row must not share the leftover height with the workspace. */
+  .shell, .shell.sidebar-collapsed { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
   /* The sidebar collapses into a bottom tab bar; the brand, shortcuts and account live in Settings. */
   .shell > .app-sidebar {
     position: static;
@@ -4731,7 +4731,8 @@ button:active:not(:disabled),
   .admin-modal-card,
   .quick-dialog,
   .login-card,
-  .shell > .app-sidebar {
+  .shell > .app-sidebar,
+  .shell > .app-sidebar .sidebar-nav {
     background: var(--panel);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -4748,7 +4749,8 @@ button:active:not(:disabled),
 :root[data-surface="solid"] .admin-modal-card,
 :root[data-surface="solid"] .quick-dialog,
 :root[data-surface="solid"] .login-card,
-:root[data-surface="solid"] .shell > .app-sidebar {
+:root[data-surface="solid"] .shell > .app-sidebar,
+:root[data-surface="solid"] .shell > .app-sidebar .sidebar-nav {
   background: var(--panel);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

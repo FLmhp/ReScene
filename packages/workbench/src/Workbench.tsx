@@ -1552,7 +1552,8 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
     setScene({ reconstructionId: id, kind: artifactRow.kind });
   }
 
-  function closeScene() {
+  /** `animated: false` when a drag already carried the sheet off-screen. */
+  function closeScene(animated = true) {
     const dialog = sceneDialog.current;
     if (!dialog || sceneClosing.current) return;
     sceneClosing.current = true;
@@ -1563,7 +1564,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
       setScene(null);
       sceneClosing.current = false;
     };
-    if (!motionEnabled()) { finish(); return; }
+    if (!animated || !motionEnabled()) { finish(); return; }
     if (sceneNarrow) {
       void animate(dialog, { y: ["0%", "100%"], opacity: [1, 0.35] }, { type: "spring", ...toMotionSpring(SPRING.sheet) }).then(finish);
       return;
@@ -1609,15 +1610,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
       const dialog = sceneDialog.current;
       if (dialog) dialog.style.transform = offset === 0 ? "" : `translateY(${offset}px)`;
     },
-    onDismiss: () => {
-      const dialog = sceneDialog.current;
-      if (dialog) dialog.style.transform = "";
-      closeScene();
-    },
-    onCancel: () => {
-      const dialog = sceneDialog.current;
-      if (dialog) dialog.style.transform = "";
-    },
+    onDismiss: () => closeScene(false),
   });
   async function copy(text: string) { try { await navigator.clipboard.writeText(text); } catch { const area = document.createElement("textarea"); area.value = text; document.body.append(area); area.select(); document.execCommand("copy"); area.remove(); } setMessage("链接已复制"); }
   async function shareLink(text: string) {
@@ -2557,7 +2550,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
                     </div>
                     <div className="scene-actions">
                       <a href={artifact.url} download target="_blank" rel="noreferrer">下载 {artifact.kind.toUpperCase()}</a>
-                      <button autoFocus onClick={closeScene}>关闭查看器</button>
+                      <button autoFocus onClick={() => closeScene()}>关闭查看器</button>
                     </div>
                     {viewerStatus ? <span className="viewer-status" role="status">{viewerStatus}</span> : null}
                   </dialog>
@@ -2611,11 +2604,11 @@ function Toast({ message, onDismiss }: { message: string; onDismiss: () => void 
   const dismissRef = useRef(onDismiss);
   dismissRef.current = onDismiss;
   const closing = useRef(false);
-  const dismiss = useCallback(() => {
+  const dismiss = useCallback((animated = true) => {
     if (closing.current) return;
     closing.current = true;
     const element = card.current;
-    if (element && motionEnabled()) {
+    if (element && animated && motionEnabled()) {
       void animate(element, { opacity: [1, 0], y: [0, 8] }, { duration: 0.18, ease: [0.32, 0.72, 0, 1] })
         .then(() => dismissRef.current());
       return;
@@ -2628,19 +2621,19 @@ function Toast({ message, onDismiss }: { message: string; onDismiss: () => void 
     onProgress: (offset) => {
       if (card.current) card.current.style.transform = offset === 0 ? "" : `translateX(${offset}px)`;
     },
-    onDismiss: dismiss,
+    onDismiss: () => dismiss(false),
   });
   useEffect(() => {
     const element = card.current;
     if (element && motionEnabled()) animate(element, { opacity: [0, 1], y: [16, 0] }, { type: "spring", ...toMotionSpring(SPRING.settle) });
-    const timer = window.setTimeout(dismiss, 8000);
+    const timer = window.setTimeout(() => dismiss(), 8000);
     return () => window.clearTimeout(timer);
   }, [dismiss]);
   return (
     <div className="toast-wrap">
       <div ref={card} className="toast" role="status" {...drag}>
         {message}
-        <button aria-label="关闭通知" onClick={dismiss}>×</button>
+        <button aria-label="关闭通知" onClick={() => dismiss()}>×</button>
       </div>
     </div>
   );
