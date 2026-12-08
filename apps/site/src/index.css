@@ -52,7 +52,9 @@ body {
    link is first painted (its visited state) reads as a reveal on the screen. */
 a,
 .link {
-  transition-property: background-size !important;
+  /* the underline still draws at once; transform is listed so the press token's 3% shrink
+     animates instead of snapping (the colour keeps changing at once) */
+  transition-property: background-size, transform !important;
 }
 
 /* ---------------------------------------------------------------- buttons */
