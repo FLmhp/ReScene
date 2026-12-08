@@ -75,7 +75,12 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
     if (closing.current) return;
     closing.current = true;
     const dialog = dialogRef.current;
+    let settled = false;
+    let timer = 0;
     const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
       if (dialog?.open && typeof dialog.close === "function") dialog.close();
       else dialog?.removeAttribute("open");
       restoreFocus.current?.focus?.();
@@ -87,10 +92,12 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
       const animation = narrow && card
         ? animate(dialog, { y: ["0%", "100%"], opacity: [1, 0.35] }, { type: "spring", ...toMotionSpring(SPRING.sheet) })
         : card
-          ? animate(card, { opacity: [1, 0], scale: [1, 0.97] }, { duration: 0.16, ease: [0.32, 0.72, 0, 1] })
+          ? animate(card, { opacity: [1, 0], scale: [1, 0.96], filter: ["blur(0px)", "blur(6px)"] }, { duration: 0.16, ease: [0.32, 0.72, 0, 1] })
           : null;
       if (animation) {
         void animation.then(finish);
+        // A stalled compositor must never leave the confirm sheet on screen.
+        timer = window.setTimeout(finish, 700);
         return;
       }
     }
@@ -128,7 +135,7 @@ function ConfirmDialog({ request, onSettle }: { request: Pending; onSettle: (val
     if (narrow) {
       animate(dialog, { y: ["100%", "0%"], opacity: [0.65, 1] }, { type: "spring", ...toMotionSpring(SPRING.sheet) });
     } else if (card) {
-      animate(card, { opacity: [0, 1], scale: [0.96, 1] }, { type: "spring", ...toMotionSpring(SPRING.settle) });
+      animate(card, { opacity: [0, 1], scale: [0.96, 1], filter: ["blur(6px)", "blur(0px)"] }, { type: "spring", ...toMotionSpring(SPRING.settle) });
     }
   }, [narrow]);
 

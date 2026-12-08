@@ -14,7 +14,6 @@ from playwright.sync_api import Browser, Page, expect, sync_playwright
 
 def verify_media_selection(page: Page, output: Path, client: str) -> None:
     requests = []
-    dialogs = []
 
     def record(request):
         if "/upload-session" in request.url:
@@ -29,16 +28,18 @@ def verify_media_selection(page: Page, output: Path, client: str) -> None:
         Image.new("RGB", (96, 96), (128, 128, 128)).save(raw, format="JPEG")
         photo = raw.getvalue()
 
-    def dismiss(dialog):
-        dialogs.append(dialog.message)
-        dialog.dismiss()
-
-    page.once("dialog", dismiss)
     upload.set_input_files(
         [{"name": name, "mimeType": "image/jpeg", "buffer": photo} for name in ("blur.jpg", "copy.jpg")]
     )
+    sheet = page.get_by_role("dialog", name="素材检查提示")
+    expect(sheet).to_be_visible()
+    expect(sheet).to_contain_text("可能模糊")
+    expect(sheet).to_contain_text("可能重复")
+    page.wait_for_timeout(600)
+    page.screenshot(path=str(output / f"{client}-material-warning-sheet.png"))
+    sheet.get_by_role("button", name="重新选择", exact=True).click()
+    expect(sheet).to_have_count(0)
     expect(upload).to_be_enabled()
-    assert len(dialogs) == 1 and "可能模糊" in dialogs[0] and "可能重复" in dialogs[0], dialogs
     assert not requests, requests
     page.remove_listener("request", record)
 
@@ -98,11 +99,14 @@ def verify_project_library(browser: Browser, desktop_url: str, output: Path) -> 
     shortcuts = page.get_by_role("navigation", name="项目快捷列表").get_by_role("button")
     expect(shortcuts).to_have_count(6)
     expect(shortcuts.first).to_have_text(projects[0]["name"])
-    expect(page.locator(".aside-account")).to_be_in_viewport(ratio=1)
+    expect(page.locator(".sidebar-account")).to_be_in_viewport(ratio=1)
     assert shortcuts.first.evaluate("""button => {
       const rail = button.closest('aside').getBoundingClientRect();
-      return button.getBoundingClientRect().right < rail.right
-        && button.scrollWidth > button.clientWidth;
+      const box = button.getBoundingClientRect();
+      const text = document.createRange();
+      text.selectNodeContents(button);
+      const content = text.getBoundingClientRect();
+      return box.right <= rail.right && content.right <= box.right + 0.5;
     }""")
     assert rows.evaluate_all("""items => items.every(button => {
       const bounds = button.getBoundingClientRect();
@@ -230,6 +234,82 @@ def verify_viewer(browser: Browser, web_url: str, output: Path, scene: Path) -> 
     downloads.get_by_text("校验值（SHA-256）", exact=True).click()
     expect(downloads.get_by_text(digest).first).to_be_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.get_by_role("button", name="← 返回成果", exact=True).click()
+    page.get_by_role("button", name="打开三维场景", exact=True).click()
+    sheet = page.get_by_role("dialog", name="场景查看器")
+    expect(sheet).to_be_visible()
+    grab = sheet.locator(".sheet-grab")
+    expect(grab).to_be_visible()
+
+    def sheet_offset() -> float:
+        return sheet.evaluate("""dialog => {
+          const transform = getComputedStyle(dialog).transform;
+          return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+        }""")
+
+    def wait_for_sheet_rest() -> None:
+        page.wait_for_function("""() => {
+          const dialog = document.querySelector('dialog.scene');
+          if (!dialog || !dialog.open || (dialog.style.transform !== '' && dialog.style.transform !== 'none')) return false;
+          const transform = getComputedStyle(dialog).transform;
+          return transform === 'none' || Math.abs(new DOMMatrixReadOnly(transform).m42) < 0.01;
+        }""")
+
+    def drag_from(selector: str, distance: int, steps: int, delay: int) -> None:
+        box = page.locator(selector).bounding_box()
+        assert box
+        x = box["x"] + box["width"] / 2
+        y = box["y"] + box["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        for step in range(1, steps + 1):
+            page.mouse.move(x, y + distance * step / steps)
+            page.wait_for_timeout(delay)
+        page.mouse.up()
+
+    wait_for_sheet_rest()
+    grab_box = grab.bounding_box()
+    assert grab_box and grab_box["height"] >= 44
+    assert sheet.evaluate("""dialog => {
+      const box = dialog.getBoundingClientRect();
+      return getComputedStyle(dialog).position === 'fixed'
+        && Math.abs(box.bottom - innerHeight) <= 1 && box.width === innerWidth;
+    }""")
+    page.screenshot(path=str(output / "web-viewer-sheet.png"))
+    drag_from("dialog.scene .sheet-grab", 40, 8, 40)
+    wait_for_sheet_rest()
+    assert abs(sheet_offset()) < 0.5
+    assert sheet.evaluate("dialog => dialog.open")
+    drag_from("dialog.scene .scene-panel", 120, 6, 30)
+    page.wait_for_timeout(300)
+    assert abs(sheet_offset()) < 0.5
+    assert sheet.evaluate("dialog => dialog.open")
+    box = grab.bounding_box()
+    assert box
+    x = box["x"] + box["width"] / 2
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    for step in range(1, 5):
+        page.mouse.move(x, y + 60 * step)
+        page.wait_for_timeout(30)
+    # Time the dismissal inside the page: headless WebGL starves requestAnimationFrame, so
+    # rAF-polled waits measure the harness, not the sheet. A MutationObserver does not.
+    sheet.evaluate("""dialog => {
+      window.__flingReleasedAt = undefined;
+      window.__flingClosedAt = undefined;
+      dialog.addEventListener('pointerup', () => { window.__flingReleasedAt = performance.now(); }, { capture: true, once: true });
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('dialog.scene')) return;
+        window.__flingClosedAt = performance.now();
+        observer.disconnect();
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }""")
+    page.mouse.up()
+    page.wait_for_function("() => window.__flingClosedAt !== undefined", polling=100, timeout=15_000)
+    elapsed = page.evaluate("window.__flingClosedAt - window.__flingReleasedAt")
+    assert elapsed < 1_000, f"fling took {elapsed:.0f}ms to dismiss the viewer sheet"
     page.close()
 
 
@@ -364,24 +444,23 @@ def verify(web_url: str, desktop_url: str, output: Path, image: Path, scene: Pat
                     )
                     sign_in(page, base)
                     page.screenshot(path=str(output / f"{client}-{width}-{appearance}-projects.png"), full_page=True)
+                    shell = page.locator("main.shell")
+                    if width <= 1024:
+                        nav = page.get_by_role("navigation", name="主导航")
+                        expect(nav).to_be_visible()
+                        expect(shell).to_have_attribute("data-tabbar", "visible")
+                        expect(nav.get_by_role("button")).to_have_count(3)
+                        assert nav.evaluate("""element => {
+                          const box = element.getBoundingClientRect();
+                          const buttons = [...element.querySelectorAll('button')];
+                          return Math.abs(box.bottom - innerHeight) <= 1 && box.height >= 48
+                            && buttons.every(button => button.getBoundingClientRect().height >= 44);
+                        }""")
                     page.get_by_role("button", name=project["name"], exact=True).click()
                     expect(page.get_by_role("heading", name=project["name"])).to_be_visible()
                     if width <= 1024:
-                        drawer = page.locator("aside")
-                        toggle = page.locator(".nav-toggle")
-                        expect(drawer).to_have_attribute("inert", "")
-                        expect(toggle).to_have_attribute("aria-expanded", "false")
-                        toggle.focus()
-                        page.keyboard.press("Tab")
-                        assert not drawer.evaluate("element => element.contains(document.activeElement)")
-                        toggle.click()
-                        expect(toggle).to_have_attribute("aria-expanded", "true")
-                        expect(drawer).not_to_have_attribute("inert", "")
-                        assert drawer.evaluate("element => element.contains(document.activeElement)")
-                        page.keyboard.press("Escape")
-                        expect(toggle).to_be_focused()
-                        expect(toggle).to_have_attribute("aria-expanded", "false")
-                        expect(drawer).to_have_attribute("inert", "")
+                        expect(shell).to_have_attribute("data-tabbar", "hidden")
+                        expect(page.get_by_role("navigation", name="主导航")).to_be_hidden()
                     panes = page.get_by_role("navigation", name="项目工作区")
                     expect(page.locator(".upload-panel")).to_have_count(1)
                     expect(page.locator(".task-detail, .result-panel")).to_have_count(0)
@@ -422,8 +501,11 @@ def verify(web_url: str, desktop_url: str, output: Path, image: Path, scene: Pat
                     expect(quality).to_have_attribute("aria-pressed", "true")
                     assert page.locator(".profiles button").evaluate_all("""items => items.every((button, index) => {
                       const box = button.getBoundingClientRect();
-                      const previous = items[index-1]?.getBoundingClientRect();
-                      return box.height >= 44 && (!previous || previous.bottom <= box.top);
+                      return box.height >= 44 && items.slice(index + 1).every(other => {
+                        const next = other.getBoundingClientRect();
+                        return box.right <= next.left || next.right <= box.left
+                          || box.bottom <= next.top || next.bottom <= box.top;
+                      });
                     })""")
                     page.screenshot(path=str(output / f"{client}-{width}-{appearance}-configure.png"))
                     page.get_by_role("button", name="返回素材", exact=True).click()
@@ -435,14 +517,22 @@ def verify(web_url: str, desktop_url: str, output: Path, image: Path, scene: Pat
                         page.evaluate("window.scrollTo(0, 0)")
                         expect(action_bar.get_by_role("button")).to_have_count(1)
                         assert action_bar.evaluate(
-                            "element => Math.abs(element.getBoundingClientRect().bottom - innerHeight) <= 1"
-                        )
+                            """element => Math.abs(element.getBoundingClientRect().bottom - innerHeight) <= 1"""
+                        ), action_bar.evaluate("""element => ({
+                            bottom: element.getBoundingClientRect().bottom,
+                            top: element.getBoundingClientRect().top,
+                            height: element.getBoundingClientRect().height,
+                            innerHeight,
+                            position: getComputedStyle(element).position,
+                            gridStyle: element.parentElement.getAttribute('style'),
+                            tabbar: document.querySelector('main.shell').dataset.tabbar,
+                        })""")
                         page.screenshot(path=str(output / f"{client}-{width}-{appearance}-workspace.png"))
                         page.evaluate("window.scrollTo(0, document.documentElement.scrollHeight)")
                         last_asset = page.locator(".asset-row").last.bounding_box()
                         pager = page.get_by_role("navigation", name="素材分页").bounding_box()
                         bar = action_bar.bounding_box()
-                        top = page.locator(".mobile-bar").bounding_box()
+                        top = page.locator(".topbar").bounding_box()
                         assert last_asset and pager and bar and top
                         assert last_asset["y"] >= top["y"] + top["height"]
                         assert pager["y"] + pager["height"] < bar["y"]

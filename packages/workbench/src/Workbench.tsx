@@ -22,7 +22,7 @@ import type {
   User,
   WorkerStatus,
 } from "@rescene/schemas";
-import { inspectMedia, newIdempotencyKey, SAMPLE_SIDE, summarizeMediaWarnings, type UploadAdapter } from "@rescene/uploader";
+import { inspectMedia, MediaPreflightError, newIdempotencyKey, SAMPLE_SIDE, summarizeMediaWarnings, type UploadAdapter } from "@rescene/uploader";
 import { animate } from "motion";
 import { type ComponentType, type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { COLORWAY_STORAGE_KEY, DISPLAY_STORAGE_KEY, SPRING, THEME_STORAGE_KEY, applyDisplayToRoot, displayPreferences, themePreference, toMotionSpring } from "@rescene/design-tokens";
@@ -541,19 +541,19 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
   const materialActionsRef = useCallback((actions: HTMLElement | null) => {
     const grid = actions?.parentElement;
     if (!actions || !grid || typeof ResizeObserver === "undefined") return;
-    const query = window.matchMedia("(max-width: 768px)");
+    const inner = actions.closest<HTMLElement>(".workspace-inner");
     const measure = () => {
-      if (query.matches) grid.style.setProperty("--material-actions-height", `${actions.getBoundingClientRect().height}px`);
-      else grid.style.removeProperty("--material-actions-height");
+      const height = `${actions.getBoundingClientRect().height}px`;
+      grid.style.setProperty("--material-actions-height", height);
+      inner?.style.setProperty("--material-actions-height", height);
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(actions);
-    query.addEventListener("change", measure);
     return () => {
       observer.disconnect();
-      query.removeEventListener("change", measure);
       grid.style.removeProperty("--material-actions-height");
+      inner?.style.removeProperty("--material-actions-height");
     };
   }, []);
 
@@ -1497,7 +1497,10 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
       }
       if (selectedRef.current === projectId) await refresh();
     } catch (error) {
-      if (selectedRef.current === projectId) { setMessage(""); setMaterialError(explainError(error, "素材检查失败")); }
+      if (selectedRef.current === projectId) {
+        setMessage("");
+        setMaterialError(error instanceof MediaPreflightError ? error.message : explainError(error, "素材检查失败"));
+      }
     } finally {
       settleUploads(projectId);
     }
@@ -1557,7 +1560,12 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
     const dialog = sceneDialog.current;
     if (!dialog || sceneClosing.current) return;
     sceneClosing.current = true;
+    let done = false;
+    let timer = 0;
     const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
       if (dialog.open && typeof dialog.close === "function") dialog.close();
       else dialog.removeAttribute("open");
       dialog.style.transform = "";
@@ -1567,14 +1575,27 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
     if (!animated || !motionEnabled()) { finish(); return; }
     if (sceneNarrow) {
       void animate(dialog, { y: ["0%", "100%"], opacity: [1, 0.35] }, { type: "spring", ...toMotionSpring(SPRING.sheet) }).then(finish);
+      timer = window.setTimeout(finish, 700);
       return;
     }
     const panel = dialog.querySelector<HTMLElement>(".scene-panel");
     if (!panel) { finish(); return; }
-    panel.animate(
-      [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.96)", opacity: 0 }],
-      { duration: 180, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" },
-    ).addEventListener("finish", finish);
+    const rect = panel.getBoundingClientRect();
+    const origin = sceneOrigin.current;
+    const to: Keyframe = rect.width && rect.height && origin
+      ? {
+          transform: `translate(${origin.left + origin.width / 2 - (rect.left + rect.width / 2)}px, ${origin.top + origin.height / 2 - (rect.top + rect.height / 2)}px) scale(${Math.max(0.2, Math.min(1, origin.width / rect.width))})`,
+          opacity: 0,
+        }
+      : { transform: "scale(0.96)", opacity: 0 };
+    const animation = panel.animate(
+      [{ transform: "translate(0, 0) scale(1)", opacity: 1 }, to],
+      { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" },
+    );
+    animation.addEventListener("finish", finish);
+    animation.addEventListener("cancel", finish);
+    // A stalled compositor must never trap the user behind a modal.
+    timer = window.setTimeout(finish, 500);
   }
 
   useEffect(() => {
@@ -1706,6 +1727,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
   const unread = unreadCount ?? derivedUnread;
   const tabbarVisible = narrow && !keyboardOpen && view !== "admin"
     && (rootPage === "notifications" ? !notifyItem : rootPage === "settings" ? true : !selected && !page);
+  const materialActionsVisible = canWrite && pane === "materials" && page !== "project-management" && selectedAssets.length > 0;
   const transitionKey = `${rootPage}|${selected}|${page}|${pane}|${view}`;
   const transitionDepth = view === "admin" ? 1 : page ? 2 : selected ? 1 : 0;
 
@@ -1998,7 +2020,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
           </div>
         </header>
         <div className="workspace-inner">
-        <Transition transitionKey={transitionKey} depth={transitionDepth} className="view-transition">
+        <Transition transitionKey={transitionKey} depth={transitionDepth} className="view-transition" slide={!(narrow && materialActionsVisible)}>
         {view === "admin" ? (
           <AdminConsole client={client} onMessage={setMessage} />
         ) : (
@@ -2608,12 +2630,21 @@ function Toast({ message, onDismiss }: { message: string; onDismiss: () => void 
     if (closing.current) return;
     closing.current = true;
     const element = card.current;
+    let settled = false;
+    let timer = 0;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      dismissRef.current();
+    };
     if (element && animated && motionEnabled()) {
       void animate(element, { opacity: [1, 0], y: [0, 8] }, { duration: 0.18, ease: [0.32, 0.72, 0, 1] })
-        .then(() => dismissRef.current());
+        .then(finish);
+      timer = window.setTimeout(finish, 500);
       return;
     }
-    dismissRef.current();
+    finish();
   }, []);
   const drag = useDragDismiss({
     axis: "x",

@@ -3697,7 +3697,7 @@ h1, h2, h3, h4 { letter-spacing: normal; }
 .project-card-body { display: grid; gap: 8px; padding: 16px; min-width: 0; }
 .project-card h2 { font-size: 1rem; line-height: 1.35; }
 .project-card h2 button {
-  min-height: 32px;
+  min-height: 44px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -4591,8 +4591,7 @@ h1,
 }
 
 .eyebrow,
-.field-hint,
-.page-description { letter-spacing: 0.02em; }
+.field-hint { letter-spacing: 0.02em; }
 .page-description { letter-spacing: 0; line-height: 1.5; }
 
 .job-progress,
@@ -4633,7 +4632,7 @@ button:active:not(:disabled),
   transition-timing-function: ease-out;
 }
 
-.view-transition { min-width: 0; will-change: transform, opacity; }
+.view-transition { min-width: 0; }
 
 /* ---------- Materials ---------- */
 
@@ -4855,7 +4854,7 @@ dialog.scene .viewer-shell { height: 100%; min-height: 0; }
 .toast-wrap {
   position: fixed;
   left: 50%;
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(24px + var(--material-actions-height, 0px) + env(safe-area-inset-bottom));
   z-index: 70;
   display: flex;
   max-width: calc(100vw - 32px);
@@ -4936,11 +4935,48 @@ dialog.scene .viewer-shell { height: 100%; min-height: 0; }
 .notify-kind-filter { border-radius: 10px; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 
+/* List cards are a row: thumbnail, text, chevron. The card's column layout is for tiles. */
+.project-gallery { border-top: 0; }
+.project-gallery:not([data-view="tiles"]) { gap: 8px; }
+.project-card-list {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.project-card-list .project-cover {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 10px;
+}
+.project-card-list .project-cover-fallback { width: 100%; height: 100%; border: 0; border-radius: 0; background: transparent; }
+.project-card-list .project-card-body { flex: 1 1 auto; padding: 0; gap: 4px; }
+.project-card-list h2 button { min-height: 44px; }
+.project-card-list .project-chevron { display: inline; flex: none; color: var(--muted); font-size: 1.25rem; }
+
 @media (max-width: 768px) {
-  .toast-wrap { bottom: calc(16px + env(safe-area-inset-bottom)); }
+  /* The page-header stacking rule must not fold the top bar into a column. */
+  .workspace > header.topbar {
+    flex-direction: row;
+    align-items: center;
+    padding: 0 16px;
+  }
+  .topbar .quick-open,
+  .breadcrumb button { min-height: 44px; }
+  .toast-wrap { bottom: calc(16px + var(--material-actions-height, 0px) + env(safe-area-inset-bottom)); }
   .shell[data-tabbar="visible"] .toast-wrap { bottom: calc(var(--tabbar-height, 3.5rem) + 16px + env(safe-area-inset-bottom)); }
   .confirm-dialog { padding: 12px; }
   .confirm-dialog[data-layout="sheet"] { padding: 0; }
+}
+
+@media (max-width: 480px) {
+  /* Filter, sort and direction share one row instead of leaving direction alone on a full-width line. */
+  .collection-toolbar .collection-filter,
+  .collection-toolbar .collection-sort { flex: 1 1 0; }
+  .collection-toolbar .collection-direction { flex: 0 0 auto; }
 }
 
 /* ---------- Single reduced-motion contract ---------- */
