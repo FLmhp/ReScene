@@ -11,11 +11,17 @@ const ITEMS: readonly { id: NavSection; label: string; url: string; root?: boole
   { id: "settings", label: "设置", url: "/pages/settings/index" },
 ];
 
+function failed(): void {
+  void Taro.showToast({ title: "无法打开页面，请重试", icon: "none" });
+}
+
 function navigate(item: (typeof ITEMS)[number]): void {
+  // Root tabs are siblings, not a stack: 通知/设置 replace the current page so
+  // repeated switches never grow WeChat's 10-page stack (where pushes stop).
   const task = item.root
     ? Taro.reLaunch({ url: item.url })
-    : Taro.navigateTo({ url: item.url });
-  void task.catch(() => undefined);
+    : Taro.redirectTo({ url: item.url });
+  void task.catch(failed);
 }
 
 export function BottomNav({ current, notificationCount = 0 }: {
