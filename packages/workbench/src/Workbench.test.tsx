@@ -731,24 +731,6 @@ describe("collaboration surfaces", () => {
     expect(screen.queryByRole("button", { name: "查看任务" })).toBeNull();
   });
 
-  it("deletes an asset after confirmation", async () => {
-    stubFetch(routeTable({ "/v1/assets/a1": { status: 204 } }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-
-    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "项目列表" })).toBeTruthy());
-    await userEvent.click(screen.getByRole("button", { name: "Kitchen" }));
-    await waitFor(() => expect(screen.getByLabelText("删除 frame.jpg")).toBeTruthy());
-    await userEvent.click(screen.getByLabelText("删除 frame.jpg"));
-
-    await waitFor(() =>
-      expect(
-        vi.mocked(fetch).mock.calls.some(([input, init]) => String(input).endsWith("/v1/assets/a1") && init?.method === "DELETE"),
-      ).toBe(true),
-    );
-    expect(screen.getByText("素材已删除")).toBeTruthy();
-  });
-
   it("changes the password and adopts the returned token", async () => {
     stubFetch(routeTable({ "/v1/auth/password": { access_token: "token-3", token_type: "bearer" } }));
 
@@ -949,13 +931,14 @@ describe("share state", () => {
     stubFetch(shareRoutes({
       "/v1/reconstructions/r1/shares": [{ id: "s1", expires_at: null, revoked_at: null }],
     }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const revoking = Promise.withResolvers<void>();
     vi.spyOn(client, "revokeShare").mockReturnValue(revoking.promise);
     vi.spyOn(client, "createShare").mockResolvedValue({ id: "s2", token: "tok-b", expires_at: null });
     await openShare(client);
 
     await userEvent.click(await screen.findByRole("button", { name: "撤销" }));
+    const dialog = await screen.findByRole("dialog", { name: "撤销分享" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "撤销" }));
     await switchToShare(1);
     await userEvent.click(screen.getByRole("button", { name: "创建分享" }));
     expect((await screen.findByLabelText<HTMLInputElement>("新分享链接")).value).toBe("https://app.example/share/tok-b");
@@ -1371,16 +1354,6 @@ describe("management console", () => {
     expect(newCalls.length).toBe(1);
   });
 
-  it("toggles the mobile navigation drawer", async () => {
-    stubFetch(routeTable());
-
-    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "项目列表" })).toBeTruthy());
-
-    expect(document.querySelector("main.shell")?.className).not.toContain("nav-open");
-    await userEvent.click(screen.getByRole("button", { name: "打开导航" }));
-    expect(document.querySelector("main.shell")?.className).toContain("nav-open");
-  });
 });
 
 describe("appearance", () => {
@@ -1519,7 +1492,6 @@ describe("appearance", () => {
     renderWorkbench(new ResceneClient("https://api.example", "token-1"));
     await screen.findByRole("heading", { name: "项目列表" });
     async function navigate(name: string) {
-      await userEvent.click(screen.getByRole("button", { name: "打开导航" }));
       await userEvent.click(screen.getByRole("button", { name }));
     }
     await navigate("设置");
@@ -1668,7 +1640,7 @@ describe("job status reconciliation", () => {
     expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("SUCCEEDED");
   });
 
-  it("renders a readable engine failure without the stored traceback", async () => {
+  it("renders the failure hint with the stored traceback collapsed under 技术详情", async () => {
     stubFetch(routeTable({
       "/v1/projects/p1": {
         ...projectDetail("viewer"),
@@ -1685,8 +1657,12 @@ describe("job status reconciliation", () => {
     await userEvent.click(await screen.findByRole("button", { name: "任务" }));
     await userEvent.click(await screen.findByRole("button", { name: /均衡重建/ }));
     await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("FAILED"));
-    expect(screen.queryByText(/secret internal path/)).toBeNull();
     expect(screen.getAllByRole("status").map((node) => node.textContent)).toContain("重建过程中出现内部错误。请打开运行日志查看详情，或重试任务。");
+    expect(screen.getByText("技术详情")).toBeTruthy();
+    const raw = screen.getByText(/secret internal path/);
+    expect(raw.closest("details")?.open).toBe(false);
+    await userEvent.click(screen.getByText("技术详情"));
+    expect(raw.closest("details")?.open).toBe(true);
   });
 
   it("renders lifecycle times only when a snapshot records them", async () => {
@@ -1997,12 +1973,13 @@ describe("v0.7.2 regressions", () => {
         headers: { "x-error-code": "asset.in_use" },
       },
     }));
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWorkbench(new ResceneClient("https://api.example", "token-1"));
 
     await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
     await screen.findByText("frame.jpg");
     await userEvent.click(screen.getByRole("button", { name: "删除 frame.jpg" }));
+    const dialog = await screen.findByRole("dialog", { name: "删除素材" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "删除" }));
 
     expect(await screen.findByText("该素材已被任务使用，无法删除。")).toBeTruthy();
     expect(screen.getByText("frame.jpg")).toBeTruthy();
@@ -2313,10 +2290,10 @@ describe("background polling", () => {
   });
 });
 
-describe("narrow navigation drawer", () => {
-  function stubNarrowViewport(narrow: boolean) {
+describe("root navigation", () => {
+  function stubViewport(narrow: boolean) {
     vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
-      matches: narrow && query.includes("1024px"),
+      matches: narrow && query.includes("max-width"),
       media: query,
       onchange: null,
       addEventListener: vi.fn(),
@@ -2327,60 +2304,68 @@ describe("narrow navigation drawer", () => {
     })));
   }
 
-  it("keeps the closed drawer out of the focus order", async () => {
-    stubNarrowViewport(true);
+  it("shows the bottom tab bar on root lists and hides it inside a project", async () => {
+    stubViewport(true);
     stubFetch(routeTable());
     renderWorkbench(new ResceneClient("https://api.example", "token-1"));
 
     await waitFor(() => expect(screen.getByRole("heading", { name: "项目列表" })).toBeTruthy());
-    const aside = document.querySelector("aside");
-    expect(aside?.hasAttribute("inert")).toBe(true);
-    expect(document.querySelector("header.mobile-bar")?.hasAttribute("inert")).toBe(false);
-    expect(document.querySelector("section.workspace")?.hasAttribute("inert")).toBe(false);
-  });
+    expect(screen.getByRole("navigation", { name: "主导航" })).toBeTruthy();
+    expect(document.querySelector("main.shell")?.getAttribute("data-tabbar")).toBe("visible");
+    expect(screen.queryByRole("button", { name: "打开导航" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "关闭导航" })).toBeNull();
 
-  it("focuses the open drawer, traps Tab and restores the toggle on Escape", async () => {
-    stubNarrowViewport(true);
-    stubFetch(routeTable());
-    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
-
-    await waitFor(() => expect(screen.getByRole("heading", { name: "项目列表" })).toBeTruthy());
-    const toggle = screen.getByRole("button", { name: "打开导航" });
-    toggle.focus();
-    await userEvent.click(toggle);
-
-    const aside = document.querySelector("aside")!;
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(aside.hasAttribute("inert")).toBe(false);
-    expect(aside.contains(document.activeElement)).toBe(true);
-    expect(document.querySelector("section.workspace")?.hasAttribute("inert")).toBe(true);
-
-    const focusable = Array.from(aside.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
-      .filter((node) => !node.closest("details:not([open])"));
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    last.focus();
-    await userEvent.tab();
-    expect(document.activeElement).toBe(first);
-
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(toggle.getAttribute("aria-expanded")).toBe("false"));
-    expect(document.activeElement).toBe(toggle);
-    expect(aside.hasAttribute("inert")).toBe(true);
-  });
-
-  it("moves focus to the project list after choosing it in the drawer", async () => {
-    stubNarrowViewport(true);
-    stubFetch(routeTable());
-    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
-
-    await waitFor(() => expect(screen.getByRole("heading", { name: "项目列表" })).toBeTruthy());
     await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
-    await userEvent.click(screen.getByRole("button", { name: "打开导航" }));
-    await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
+    await screen.findByRole("heading", { name: "Kitchen" });
+    expect(document.querySelector("main.shell")?.getAttribute("data-tabbar")).toBe("hidden");
 
-    const heading = await screen.findByRole("heading", { name: "项目列表" });
-    await waitFor(() => expect(document.activeElement).toBe(heading));
+    await userEvent.click(screen.getByRole("button", { name: "← 项目列表" }));
+    await screen.findByRole("heading", { name: "项目列表" });
+    expect(document.querySelector("main.shell")?.getAttribute("data-tabbar")).toBe("visible");
+  });
+
+  it("keeps the sidebar navigation on wide viewports", async () => {
+    stubViewport(false);
+    stubFetch(routeTable());
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "项目列表" })).toBeTruthy());
+    expect(screen.getByRole("navigation", { name: "主导航" })).toBeTruthy();
+    expect(document.querySelector("main.shell")?.getAttribute("data-tabbar")).toBe("hidden");
+  });
+});
+
+describe("confirmation sheet", () => {
+  function assetDeleteCalls() {
+    return vi.mocked(fetch).mock.calls.filter(([input, init]) => String(input).endsWith("/v1/assets/a1") && init?.method === "DELETE").length;
+  }
+
+  it("cancels with Escape, keeps the request unsent and returns focus", async () => {
+    stubFetch(routeTable());
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    const trigger = await screen.findByLabelText("删除 frame.jpg");
+    trigger.focus();
+    await userEvent.click(trigger);
+
+    const dialog = await screen.findByRole("dialog", { name: "删除素材" });
+    expect(within(dialog).getByText("确定删除「frame.jpg」？")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "删除素材" })).toBeNull());
+    expect(assetDeleteCalls()).toBe(0);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("sends the request once after the confirm button is pressed", async () => {
+    stubFetch(routeTable({ "/v1/assets/a1": { status: 204 } }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await userEvent.click(await screen.findByLabelText("删除 frame.jpg"));
+
+    const dialog = await screen.findByRole("dialog", { name: "删除素材" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "删除" }));
+    await waitFor(() => expect(assetDeleteCalls()).toBe(1));
+    expect(screen.getByText("素材已删除")).toBeTruthy();
   });
 });
 

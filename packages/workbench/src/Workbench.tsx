@@ -1,7 +1,7 @@
 "use client";
 
 import { ResceneApiError, explainError, type JobEvent, type ResceneClient } from "@rescene/api-client";
-import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, QUICK_ACTION_COPY, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobFailureText, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel, type QuickActionDestination } from "@rescene/schemas";
+import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, QUICK_ACTION_COPY, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel, stageStatusLabel, type QuickActionDestination } from "@rescene/schemas";
 import type {
   AppNotification,
   Artifact,
@@ -23,8 +23,9 @@ import type {
   WorkerStatus,
 } from "@rescene/schemas";
 import { inspectMedia, newIdempotencyKey, SAMPLE_SIDE, summarizeMediaWarnings, type UploadAdapter } from "@rescene/uploader";
-import { type ComponentType, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { COLORWAY_STORAGE_KEY, DISPLAY_STORAGE_KEY, THEME_STORAGE_KEY, applyDisplayToRoot, displayPreferences, themePreference } from "@rescene/design-tokens";
+import { animate } from "motion";
+import { type ComponentType, type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { COLORWAY_STORAGE_KEY, DISPLAY_STORAGE_KEY, SPRING, THEME_STORAGE_KEY, applyDisplayToRoot, displayPreferences, themePreference, toMotionSpring } from "@rescene/design-tokens";
 import {
   ASSET_FILTERS, ASSET_PREFS_KEY, ASSET_SORTS, ASSET_VIEWS, PROJECT_FILTERS, PROJECT_PREFS_KEY, PROJECT_SORTS,
   PROJECT_VIEWS, arrangeAssets, arrangeProjects, collectionSummary, defaultDirection, parseAssetPrefs, parseProjectPrefs,
@@ -34,6 +35,8 @@ import { QuickActions, type QuickActionChoice } from "./QuickActions";
 
 import { AdminConsole } from "./AdminConsole";
 import { BrandMark } from "./BrandMark";
+import { ConfirmProvider, useConfirm } from "./ConfirmSheet";
+import { motionEnabled, useSpringBinding, useSpringValue, Transition, useDragDismiss } from "./motion";
 import { SettingsView, type SettingsCategory } from "./SettingsView";
 import type { AppearanceSelection } from "./ThemeControl";
 import { AssetPreview } from "./AssetPreview";
@@ -239,7 +242,16 @@ function EyeIcon({ off }: { off: boolean }) {
   );
 }
 
-export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
+export function Workbench(props: WorkbenchProps) {
+  return (
+    <ConfirmProvider>
+      <WorkbenchShell {...props} />
+    </ConfirmProvider>
+  );
+}
+
+function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseUrl, platform, appVersion }: WorkbenchProps) {
+  const confirm = useConfirm();
   const [token, setToken] = useState(client.getToken() ?? "");
   const [sessionReady, setSessionReady] = useState(false);
   const [me, setMe] = useState<User | null>(null);
@@ -302,6 +314,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const [artifacts, setArtifacts] = useState<Artifact[]>([]);
   const [scene, setScene] = useState<{ reconstructionId: string; kind: string } | null>(null);
   const sceneDialog = useRef<HTMLDialogElement>(null);
+  const sceneClosing = useRef(false);
   const [viewerStatus, setViewerStatus] = useState("");
   const [createdShare, setCreatedShare] = useState<{ reconstructionId: string; link: string; token: string } | null>(null);
   const [sharePreset, setSharePreset] = useState<SharePreset>("7d");
@@ -365,21 +378,19 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const assetHeadingRef = useRef<HTMLHeadingElement>(null);
   const jobHeadingRef = useRef<HTMLHeadingElement>(null);
   const [view, setView] = useState<"project" | "admin">("project");
-  const [navOpen, setNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [failureDetailsOpen, setFailureDetailsOpen] = useState(false);
   const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 1024px)").matches);
+  const [sceneNarrow, setSceneNarrow] = useState(() => typeof window !== "undefined" && window.matchMedia("(max-width: 900px)").matches);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   const shellRef = useRef<HTMLElement>(null);
-  const mobileBarRef = useRef<HTMLElement>(null);
+  const tabBarRef = useRef<HTMLElement>(null);
   const asideRef = useRef<HTMLElement>(null);
-  const navToggleRef = useRef<HTMLButtonElement>(null);
   const projectHeadingRef = useRef<HTMLHeadingElement>(null);
-  const navReturnFocus = useRef<"toggle" | "content" | null>(null);
+  const sceneOrigin = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
   const [quickRequest, setQuickRequest] = useState<{ token: string; owner: string; trigger: HTMLElement | null } | null>(null);
   const quickPageFocus = useRef(false);
-  const quickAvailable = appearanceVerified && view !== "admin" && !navOpen && !scene;
+  const quickAvailable = appearanceVerified && view !== "admin" && !scene;
   const quickOpen = Boolean(quickAvailable && quickRequest?.owner === me?.id && quickRequest?.token === token);
   const sidebarProjects = useMemo(() => {
     if (narrow) return NO_PROJECTS;
@@ -451,17 +462,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     };
   }, []);
   useEffect(() => {
-    const dialog = sceneDialog.current;
-    if (!scene || !dialog) return;
-    dialog.showModal();
-    return () => dialog.close();
-  }, [scene]);
-  useEffect(() => {
-    if (!message) return;
-    const timer = setTimeout(() => setMessage(""), 8000);
-    return () => clearTimeout(timer);
-  }, [message]);
-  useEffect(() => {
     setProjectPrefs(storedProjectPrefs());
     setAssetPrefs(storedAssetPrefs());
   }, []);
@@ -490,10 +490,14 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   useEffect(() => { setAccountMenuOpen(false); }, [rootPage, selected, view]);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 1024px)");
-    const sync = () => {
-      setNarrow(query.matches);
-      if (!query.matches) setNavOpen(false);
-    };
+    const sync = () => setNarrow(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 900px)");
+    const sync = () => setSceneNarrow(query.matches);
     sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
@@ -506,28 +510,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     viewport.addEventListener("resize", sync);
     return () => viewport.removeEventListener("resize", sync);
   }, [narrow]);
-  useEffect(() => {
-    if (!navOpen) return;
-    const close = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      navReturnFocus.current = "toggle";
-      setNavOpen(false);
-    };
-    window.addEventListener("keydown", close);
-    return () => window.removeEventListener("keydown", close);
-  }, [navOpen]);
-  useEffect(() => {
-    if (!narrow) return;
-    if (navOpen) {
-      const first = asideRef.current?.querySelector<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled]), [href]');
-      first?.focus();
-      return;
-    }
-    const target = navReturnFocus.current === "content" ? projectHeadingRef.current : navReturnFocus.current === "toggle" ? navToggleRef.current : null;
-    if (!target) return;
-    navReturnFocus.current = null;
-    target.focus();
-  }, [detail?.name, narrow, navOpen, view]);
   useEffect(() => {
     if (!quickAvailable) return;
     const onShortcut = (event: KeyboardEvent) => {
@@ -548,12 +530,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   }, [appearanceVerified, quickOpen, quickRequest]);
 
   useEffect(() => {
-    const shell = shellRef.current, bar = mobileBarRef.current;
+    const shell = shellRef.current, bar = tabBarRef.current;
     if (!shell || !bar || typeof ResizeObserver === "undefined") return;
-    const measure = () => shell.style.setProperty("--mobile-bar-height", `${bar.getBoundingClientRect().height}px`);
+    const measure = () => shell.style.setProperty("--tabbar-height", `${bar.getBoundingClientRect().height}px`);
     const observer = new ResizeObserver(measure);
     observer.observe(bar); measure();
-    return () => { observer.disconnect(); shell.style.removeProperty("--mobile-bar-height"); };
+    return () => { observer.disconnect(); shell.style.removeProperty("--tabbar-height"); };
   }, [token, sessionReady]);
 
   const materialActionsRef = useCallback((actions: HTMLElement | null) => {
@@ -832,7 +814,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const finishedAt = page === "job" && latest ? formatDateTime(latest.finished_at) : "";
   const latestRef = useRef<Job | null>(null);
   latestRef.current = latest ?? null;
-  useEffect(() => { setFailureDetailsOpen(false); }, [latest?.id]);
   const loadedProjectId = detail?.id;
   useEffect(() => {
     if (!loadedProjectId || !selectedJob || listedJob) return;
@@ -1070,8 +1051,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   }
   function selectProject(id: string) {
     setView("project");
-    if (narrow && navOpen) navReturnFocus.current = id ? "content" : "toggle";
-    setNavOpen(false);
     if (id === selected && id) return;
     pendingPage.current = null; setPageRequest(null); setFailedPage(null);
     setPage(""); setRootPage("projects");
@@ -1099,15 +1078,13 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setRootPage(next);
       setPage("");
     }
-    setView("project"); setNavOpen(false);
+    setView("project");
     setNotifyItem(null);
-    navReturnFocus.current = null;
   }
   function dismissQuickActions() {
     const trigger = quickRequest?.trigger;
     setQuickRequest(null);
     if (trigger?.isConnected && !trigger.closest("[inert], [hidden]")) trigger.focus();
-    else if (narrow) navToggleRef.current?.focus();
     else asideRef.current?.querySelector<HTMLElement>('nav[aria-label="主导航"] button[aria-current="page"]')?.focus();
   }
   function selectQuickAction(choice: QuickActionChoice) {
@@ -1171,7 +1148,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     previousPage.current = page;
   }, [page]);
   useEffect(() => {
-    if (navOpen) return;
     const heading = document.querySelector<HTMLElement>(".workspace h1")
       ?? document.querySelector<HTMLElement>('.settings-nav button[aria-current="page"]');
     if (!heading) return;
@@ -1429,8 +1405,14 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       return next;
     });
   }
-  function removeAsset(assetRow: Asset) {
-    if (!window.confirm(`删除素材「${assetRow.filename}」？`)) return;
+  async function removeAsset(assetRow: Asset) {
+    const approved = await confirm({
+      title: "删除素材",
+      message: `确定删除「${assetRow.filename}」？`,
+      confirmLabel: "删除",
+      destructive: true,
+    });
+    if (!approved) return;
     setMaterialError("");
     runAction(async () => {
       try {
@@ -1498,7 +1480,15 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         } finally { bitmap.close(); }
       });
       setMessage("");
-      if (warnings.length && !window.confirm(`素材检查提示\n${summarizeMediaWarnings(warnings)}\n仍然上传？`)) return;
+      if (warnings.length) {
+        const approved = await confirm({
+          title: "素材检查提示",
+          message: summarizeMediaWarnings(warnings),
+          confirmLabel: "仍然上传",
+          cancelLabel: "重新选择",
+        });
+        if (!approved) return;
+      }
       setUploadBatches((batches) => ({ ...batches, [projectId]: { busy: true, items: list.map((file) => ({ name: file.name, progress: 0, status: "等待上传", file, projectId })) } }));
       for (let index = 0; index < list.length; index++) {
         const controller = new AbortController();
@@ -1542,7 +1532,93 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       selectJob(job.id); setLiveJob(job); setPane("tasks"); setPage("job"); setMessage("任务已进入队列"); await refresh();
     } finally { createLock.current = false; setCreating(false); }
   }
-  async function openScene(id: string, kind?: string) { const manifest = await client.getManifest(id); if (activeReconstruction.current !== id) return; const artifactRow = kind ? manifest.artifacts.find((item) => item.kind === kind) : manifest.artifacts.find((item) => item.kind === "spz") ?? manifest.artifacts.find((item) => item.kind === "ply"); if (!artifactRow) throw new Error(kind ? `该重建没有 ${kind.toUpperCase()} 产物` : "该重建没有可查看的 SPZ 或 PLY 产物"); setArtifacts(manifest.artifacts); setViewerStatus(""); setScene({ reconstructionId: id, kind: artifactRow.kind }); }
+  async function openScene(id: string, kind?: string) {
+    const manifest = await client.getManifest(id);
+    if (activeReconstruction.current !== id) return;
+    const artifactRow = kind
+      ? manifest.artifacts.find((item) => item.kind === kind)
+      : manifest.artifacts.find((item) => item.kind === "spz") ?? manifest.artifacts.find((item) => item.kind === "ply");
+    if (!artifactRow) throw new Error(kind ? `该重建没有 ${kind.toUpperCase()} 产物` : "该重建没有可查看的 SPZ 或 PLY 产物");
+    const trigger = document.activeElement;
+    if (trigger instanceof HTMLElement && trigger !== document.body) {
+      const rect = trigger.getBoundingClientRect();
+      sceneOrigin.current = { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+    } else {
+      sceneOrigin.current = null;
+    }
+    sceneClosing.current = false;
+    setArtifacts(manifest.artifacts);
+    setViewerStatus("");
+    setScene({ reconstructionId: id, kind: artifactRow.kind });
+  }
+
+  function closeScene() {
+    const dialog = sceneDialog.current;
+    if (!dialog || sceneClosing.current) return;
+    sceneClosing.current = true;
+    const finish = () => {
+      if (dialog.open && typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+      dialog.style.transform = "";
+      setScene(null);
+      sceneClosing.current = false;
+    };
+    if (!motionEnabled()) { finish(); return; }
+    if (sceneNarrow) {
+      void animate(dialog, { y: ["0%", "100%"], opacity: [1, 0.35] }, { type: "spring", ...toMotionSpring(SPRING.sheet) }).then(finish);
+      return;
+    }
+    const panel = dialog.querySelector<HTMLElement>(".scene-panel");
+    if (!panel) { finish(); return; }
+    panel.animate(
+      [{ transform: "scale(1)", opacity: 1 }, { transform: "scale(0.96)", opacity: 0 }],
+      { duration: 180, easing: "cubic-bezier(0.32, 0.72, 0, 1)", fill: "forwards" },
+    ).addEventListener("finish", finish);
+  }
+
+  useEffect(() => {
+    const dialog = sceneDialog.current;
+    if (!scene || !dialog || dialog.open) return;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+    sceneClosing.current = false;
+    if (!motionEnabled()) return;
+    if (sceneNarrow) {
+      animate(dialog, { y: ["100%", "0%"], opacity: [0.7, 1] }, { type: "spring", ...toMotionSpring(SPRING.sheet) });
+      return;
+    }
+    const panel = dialog.querySelector<HTMLElement>(".scene-panel");
+    const origin = sceneOrigin.current;
+    if (!panel || !origin) return;
+    const rect = panel.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const scale = Math.max(0.2, Math.min(1, origin.width / rect.width));
+    const originX = origin.left + origin.width / 2 - (rect.left + rect.width / 2);
+    const originY = origin.top + origin.height / 2 - (rect.top + rect.height / 2);
+    panel.animate(
+      [{ transform: `translate(${originX}px, ${originY}px) scale(${scale})`, opacity: 0 }, { transform: "translate(0, 0) scale(1)", opacity: 1 }],
+      { duration: 320, easing: "cubic-bezier(0.32, 0.72, 0, 1)" },
+    );
+  }, [scene, sceneNarrow]);
+
+  const sceneDrag = useDragDismiss({
+    axis: "y",
+    dimension: typeof window === "undefined" ? 800 : window.innerHeight,
+    disabled: !sceneNarrow,
+    onProgress: (offset) => {
+      const dialog = sceneDialog.current;
+      if (dialog) dialog.style.transform = offset === 0 ? "" : `translateY(${offset}px)`;
+    },
+    onDismiss: () => {
+      const dialog = sceneDialog.current;
+      if (dialog) dialog.style.transform = "";
+      closeScene();
+    },
+    onCancel: () => {
+      const dialog = sceneDialog.current;
+      if (dialog) dialog.style.transform = "";
+    },
+  });
   async function copy(text: string) { try { await navigator.clipboard.writeText(text); } catch { const area = document.createElement("textarea"); area.value = text; document.body.append(area); area.select(); document.execCommand("copy"); area.remove(); } setMessage("链接已复制"); }
   async function shareLink(text: string) {
     if (typeof navigator.share === "function") {
@@ -1582,15 +1658,52 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       }
     }
   }
-  function trapDrawerFocus(event: ReactKeyboardEvent<HTMLElement>) {
-    if (!narrow || event.key !== "Tab") return;
-    const nodes = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), select:not([disabled]), input:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'))
-      .filter((node) => !node.closest("details:not([open])"));
-    if (!nodes.length) return;
-    const first = nodes[0];
-    const last = nodes[nodes.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+  async function removeMember(member: ProjectMember) {
+    const approved = await confirm({
+      title: "移除成员",
+      message: `确定移除 ${member.email}？`,
+      confirmLabel: "移除",
+      destructive: true,
+    });
+    if (!approved) return;
+    runAction(async () => {
+      await client.removeMember(selected, member.user_id);
+      setMembers(await client.listMembers(selected));
+    });
+  }
+  async function deleteProject() {
+    const approved = await confirm({
+      title: "删除项目",
+      message: `确定删除项目“${detail?.name}”？此操作不可撤销。`,
+      confirmLabel: "删除",
+      destructive: true,
+    });
+    if (!approved) return;
+    runAction(async () => {
+      const credential = client.getToken();
+      await client.deleteProject(selected);
+      if (client.getToken() !== credential) return;
+      setProjectLibrary(current => current && current.owner === me?.id
+        ? { ...current, items: current.items.filter(project => project.id !== selected) } : current);
+      selectProject("");
+      setMessage("项目已删除");
+    });
+  }
+  async function revokeShare(share: ShareSummary) {
+    const approved = await confirm({
+      title: "撤销分享",
+      message: "撤销后该链接将无法访问。",
+      confirmLabel: "撤销",
+      destructive: true,
+    });
+    if (!approved) return;
+    runShareAction(reconstructionId, async () => {
+      const id = reconstructionId;
+      await client.revokeShare(share.id);
+      if (activeReconstruction.current !== id) return;
+      setCreatedShare(null);
+      await loadShares(id);
+    });
   }
   const artifact = scene && artifacts.find((item) => item.kind === scene.kind);
   const uploadBatch = uploadBatches[selected];
@@ -1598,6 +1711,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   const uploading = uploadBatch?.busy ?? false;
   const derivedUnread = notifications.filter((item) => item.read_at === null).length;
   const unread = unreadCount ?? derivedUnread;
+  const tabbarVisible = narrow && !keyboardOpen && view !== "admin"
+    && (rootPage === "notifications" ? !notifyItem : rootPage === "settings" ? true : !selected && !page);
+  const transitionKey = `${rootPage}|${selected}|${page}|${pane}|${view}`;
+  const transitionDepth = view === "admin" ? 1 : page ? 2 : selected ? 1 : 0;
 
   if (!sessionReady) return platform === "web" ? <StartupSplash /> : null;
 
@@ -1750,7 +1867,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                 <option value="member">member</option>
                 <option value="viewer">viewer</option>
               </select>
-              <button onClick={() => { if (window.confirm(`移除 ${member.email}？`)) runAction(async () => { await client.removeMember(selected, member.user_id); setMembers(await client.listMembers(selected)); }); }}>移除</button>
+              <button type="button" onClick={() => void removeMember(member)}>移除</button>
             </>
           ) : <span>{member.role}</span>}
         </div>
@@ -1792,18 +1909,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       <button className="danger"
         disabled={detail?.has_active_jobs}
         title={detail?.has_active_jobs ? "存在进行中的任务，需先取消" : undefined}
-        onClick={() => {
-          if (!window.confirm(`确定删除项目“${detail?.name}”？此操作不可撤销。`)) return;
-          runAction(async () => {
-            const credential = client.getToken();
-            await client.deleteProject(selected);
-            if (client.getToken() !== credential) return;
-            setProjectLibrary(current => current && current.owner === me?.id
-              ? { ...current, items: current.items.filter(project => project.id !== selected) } : current);
-            selectProject("");
-            setMessage("项目已删除");
-          });
-        }}
+        onClick={() => void deleteProject()}
       >删除项目</button>
     </div>
   ) : null;
@@ -1816,21 +1922,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
   ) : null;
 
   return (
-    <main ref={shellRef} className={`shell${navOpen ? " nav-open" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-keyboard={keyboardOpen ? "open" : "closed"}>
-      <header ref={mobileBarRef} className="mobile-bar" inert={narrow && navOpen}>
-        <button ref={navToggleRef} className="nav-toggle" type="button" aria-label="打开导航" aria-expanded={navOpen} onClick={() => setNavOpen(true)}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none">
-            <path d="M2.5 4.5h13M2.5 9h13M2.5 13.5h13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-        </button>
-        <span className="mark"><BrandMark size={18} /></span>
-        <strong>ReScene</strong>
-        {unread > 0 && <span className="badge">{unread}</span>}
-        {narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
-          onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
-      </header>
-      <button className="nav-backdrop" type="button" tabIndex={-1} aria-label="关闭导航" onClick={() => { navReturnFocus.current = "toggle"; setNavOpen(false); }} />
-      <aside ref={asideRef} className="app-sidebar" tabIndex={-1} inert={narrow && !navOpen} onKeyDown={trapDrawerFocus}>
+    <main ref={shellRef} className={`shell${sidebarCollapsed ? " sidebar-collapsed" : ""}`} data-keyboard={keyboardOpen ? "open" : "closed"} data-tabbar={tabbarVisible ? "visible" : "hidden"}>
+      <aside ref={asideRef} className="app-sidebar">
         <div className="sidebar-brand">
           <span className="mark"><BrandMark size={24} /></span>
           <div className="sidebar-brand-text">
@@ -1844,10 +1937,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             </button>
           )}
         </div>
-        <nav className="sidebar-nav" aria-label="主导航">
-          <button type="button" className="sidebar-link" aria-label="项目列表" aria-current={rootPage === "projects" && view !== "admin" ? "page" : undefined}
+        <nav ref={tabBarRef} className="sidebar-nav" aria-label="主导航">
+          <button type="button" className="sidebar-link" aria-current={rootPage === "projects" && view !== "admin" ? "page" : undefined}
             title="项目列表" onClick={() => { selectProject(""); goRoot("projects"); }}>
-            <NavIcon name="projects" /><span className="sidebar-label">项目</span>
+            <NavIcon name="projects" /><span className="sidebar-label">项目列表</span>
           </button>
           <button type="button" className="sidebar-link" aria-current={rootPage === "notifications" ? "page" : undefined}
             aria-label={`通知${unread > 0 ? `（${unread}）` : ""}`} title="通知" onClick={() => { goRoot("notifications"); }}>
@@ -1858,8 +1951,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             <NavIcon name="settings" /><span className="sidebar-label">设置</span>
           </button>
           {me?.is_admin ? (
-            <button type="button" className="sidebar-link" aria-current={view === "admin" ? "page" : undefined}
-              title="管理控制台" onClick={() => { setView("admin"); setNavOpen(false); }}>
+            <button type="button" className="sidebar-link nav-admin" aria-current={view === "admin" ? "page" : undefined}
+              title="管理控制台" onClick={() => { setView("admin"); }}>
               <NavIcon name="shield" /><span className="sidebar-label">管理控制台</span>
             </button>
           ) : null}
@@ -1894,7 +1987,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
           </div>
         )}
       </aside>
-      <section className="workspace" inert={narrow && navOpen}>
+      <section className="workspace">
         <header className="topbar">
           <nav className="breadcrumb" aria-label="面包屑">
             <ol>
@@ -1907,11 +2000,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             </ol>
           </nav>
           <div className="topbar-actions">
-            {!narrow && appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
+            {appearanceVerified && view !== "admin" && <button className="quick-open" type="button" aria-haspopup="dialog"
               onClick={event => openQuickActions(event.currentTarget)}>{QUICK_ACTION_COPY.title}</button>}
           </div>
         </header>
         <div className="workspace-inner">
+        <Transition transitionKey={transitionKey} depth={transitionDepth} className="view-transition">
         {view === "admin" ? (
           <AdminConsole client={client} onMessage={setMessage} />
         ) : (
@@ -2138,11 +2232,8 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       </label>
                     )}
                     {uploads.map((item, index) => (
-                      <p key={`${index}-${item.name}`}>
-                        {item.name} · {item.status} · {Math.round(item.progress)}%
-                        {item.status === "上传中" ? <button type="button" onClick={() => cancelUpload(selected)}>取消上传</button> : null}
-                        {item.retryable ? <button disabled={uploading} onClick={() => runAction(() => retryUpload(index))}>重试上传</button> : null}
-                      </p>
+                      <UploadRow key={`${index}-${item.name}`} item={item} uploading={uploading}
+                        onCancel={() => cancelUpload(selected)} onRetry={() => runAction(() => retryUpload(index))} />
                     ))}
                     {materialError && <p className="error" role="alert">{materialError}</p>}
                     {detail.assets.length > 0 && (
@@ -2203,7 +2294,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                                 </td>
                                 <td className="num">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB</td>
                                 <td>{ASSET_STATUS_LABELS[assetRow.status]}</td>
-                                <td>{canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}</td>
+                                <td>{canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => void removeAsset(assetRow)}>删除</button>}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -2221,7 +2312,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                               <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
                               <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
                             </span>
-                            {canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
+                            {canWrite && <button type="button" className="asset-delete" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => void removeAsset(assetRow)}>删除</button>}
                           </div>
                         ))}
                       </div>
@@ -2235,7 +2326,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                               <span className="asset-name" title={assetRow.filename}>{assetRow.filename}</span>
                               <small className="asset-meta">{(assetRow.size / 1024 / 1024).toFixed(1)} MiB · {ASSET_STATUS_LABELS[assetRow.status]}</small>
                             </label>
-                            {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => removeAsset(assetRow)}>删除</button>}
+                            {canWrite && <button type="button" aria-label={`删除 ${assetRow.filename}`} disabled={uploading} onClick={() => void removeAsset(assetRow)}>删除</button>}
                           </div>
                         ))}
                       </div>
@@ -2293,29 +2384,41 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                       <>
                         <header className="page-header"><button type="button" onClick={backFromPage}>{pageBackLabel}</button><h1 tabIndex={-1}>{page === "job" ? "任务详情" : page === "job-logs" ? "运行日志" : page === "result" ? "成果详情" : page === "downloads" ? "下载与校验" : "分享管理"}</h1></header>
                         {page === "job" && <div className="job-summary">
-                        <div className="job-summary-head">
-                          <div>
-                            <span className="status-chip job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</span>
-                            <h2>{RECONSTRUCTION_PROFILES[latest.profile].title}任务</h2>
-                            {latest.status === "CANCELLED" || latest.status === "FAILED"
-                              ? <p className="muted">{latest.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</p>
-                              : <p className="muted">{stageLabel(latest.current_stage)} · {Math.round(latest.progress * 100)}%{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>}
+                        <section className="job-status-block" aria-label="任务状态">
+                          <div className="job-summary-head">
+                            <div>
+                              <span className="status-chip job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</span>
+                              <h2>{RECONSTRUCTION_PROFILES[latest.profile].title}任务</h2>
+                              {latest.status === "CANCELLED" || latest.status === "FAILED"
+                                ? <p className="muted">{latest.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</p>
+                                : <p className="muted">{stageLabel(latest.current_stage)} · {Math.round(latest.progress * 100)}%{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>}
+                            </div>
                           </div>
-                        </div>
-                        {latest.status !== "CANCELLED" && latest.status !== "FAILED" && <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>}
-                        <div className="job-facts">
-                          {startedAt && <p className="muted job-fact">开始时间：{startedAt}</p>}
-                          {finishedAt && <p className="muted job-fact">结束时间：{finishedAt}</p>}
-                          {latest.status === "QUEUED" ? <p className="muted job-fact">{queuedJobHint(online)}</p> : null}
-                        </div>
+                          {latest.status !== "CANCELLED" && latest.status !== "FAILED" && <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ transform: `scaleX(${Math.min(1, Math.max(0, latest.progress))})` }} /></div>}
+                          <div className="job-facts">
+                            {startedAt && <p className="muted job-fact">开始时间：{startedAt}</p>}
+                            {finishedAt && <p className="muted job-fact">结束时间：{finishedAt}</p>}
+                            {latest.status === "QUEUED" ? <p className="muted job-fact">{queuedJobHint(online)}</p> : null}
+                          </div>
+                        </section>
                         {latest.status === "FAILED" && (latest.error_code || latest.error_message) && (
-                          <div className="alert alert-danger">
-                            <p role="status">{jobFailureText(latest)}</p>
-                            {(latest.error_message || latest.error_code) && <button type="button" className="text-action" aria-expanded={failureDetailsOpen}
-                              onClick={() => setFailureDetailsOpen((current) => !current)}>{failureDetailsOpen ? "收起原始信息" : "原始信息"}</button>}
-                            {failureDetailsOpen && <pre className="raw-detail" aria-label="计算节点返回的原始信息"><code>{latest.error_message || latest.error_code}</code></pre>}
-                          </div>
+                          <section className="alert alert-danger job-error" aria-label="任务失败原因">
+                            <p role="status">{jobErrorHint(latest.error_code) || "任务失败。请打开运行日志查看详情。"}</p>
+                            {latest.error_message ? (
+                              <details className="error-detail">
+                                <summary>技术详情</summary>
+                                <pre className="raw-detail" aria-label="计算节点返回的原始信息"><code>{latest.error_message}</code></pre>
+                              </details>
+                            ) : null}
+                          </section>
                         )}
+                        <div className="job-actions">
+                          <button type="button" className="text-action" onClick={() => setPage("job-logs")}>查看运行日志</button>
+                          {canWrite && ACTIVE[latest.status] && <button className="task-action danger" disabled={latest.cancel_requested} onClick={() => runAction(async () => { setLiveJob(await client.cancelJob(latest.id)); await refresh(); })}>取消任务</button>}
+                          {canWrite && latest.error_code === "INVALID_INPUT" && <button className="task-action" onClick={() => setPane("materials")}>更换素材</button>}
+                          {canWrite && canRetryJob(latest) && <button className="task-action" onClick={() => runAction(async () => { setLiveJob(await client.retryJob(latest.id)); await refresh(); })}>重试任务</button>}
+                          {reconstructionId && <button className="primary" onClick={() => { setResultOrigin("job"); setPage("result"); }}>查看结果</button>}
+                        </div>
                         <details className="stage-card">
                           <summary>阶段记录</summary>
                           {timeline.length === 0 ? <p className="muted">阶段记录将在任务开始后显示。</p> : (
@@ -2330,12 +2433,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                                       <small className="stage-progress">{Math.round(row.progress * 100)}%</small>
                                     </div>
                                     {row.stage !== "queued" && row.message ? <p className="muted">{row.message}</p> : null}
-                                    {stageMetricsSummary(row.metrics) ? <p className="muted stage-metrics">{stageMetricsSummary(row.metrics)}</p> : null}
                                     {Object.keys(row.metrics).length > 0 && (
-                                      <details className="stage-raw">
-                                        <summary>查看详情</summary>
-                                        <pre><code>{JSON.stringify(row.metrics, null, 2)}</code></pre>
-                                      </details>
+                                      <dl className="stage-metrics-list">
+                                        {Object.entries(row.metrics).map(([key, value]) => (
+                                          <div key={key}><dt>{key}</dt><dd>{metricText(value)}</dd></div>
+                                        ))}
+                                      </dl>
                                     )}
                                   </div>
                                 </li>
@@ -2343,13 +2446,6 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                             </ol>
                           )}
                         </details>
-                        <div className="job-actions">
-                          <button type="button" className="text-action" onClick={() => setPage("job-logs")}>查看运行日志</button>
-                          {canWrite && ACTIVE[latest.status] && <button className="task-action danger" disabled={latest.cancel_requested} onClick={() => runAction(async () => { setLiveJob(await client.cancelJob(latest.id)); await refresh(); })}>取消任务</button>}
-                          {canWrite && latest.error_code === "INVALID_INPUT" && <button className="task-action" onClick={() => setPane("materials")}>更换素材</button>}
-                          {canWrite && canRetryJob(latest) && <button className="task-action" onClick={() => runAction(async () => { setLiveJob(await client.retryJob(latest.id)); await refresh(); })}>重试任务</button>}
-                          {reconstructionId && <button className="primary" onClick={() => { setResultOrigin("job"); setPage("result"); }}>查看结果</button>}
-                        </div>
                         </div>}
                         {page === "job-logs" && <>
                           <label className="log-filter">级别<select value={logLevel} onChange={(event) => setLogLevel(event.target.value as LogLevel)}><option value="">全部</option><option value="debug">调试</option><option value="info">信息</option><option value="warning">警告</option><option value="error">错误</option></select></label>
@@ -2425,7 +2521,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                                   {shares.filter((share) => !share.revoked_at).map((share) => (
                                   <li key={share.id}>
                                     <div className="artifact-meta"><strong>{share.id.slice(0, 8)}</strong><small>{share.expires_at ? `到期 ${new Date(share.expires_at).toLocaleString()}` : "永不过期"}</small></div>
-                                      <button onClick={() => { if (!window.confirm("撤销该分享链接？")) return; runShareAction(reconstructionId, async () => { const id = reconstructionId; await client.revokeShare(share.id); if (activeReconstruction.current !== id) return; setCreatedShare(null); await loadShares(id); }); }}>撤销</button>
+                                      <button type="button" onClick={() => void revokeShare(share)}>撤销</button>
                                   </li>
                                   ))}
                                 </ul>
@@ -2444,20 +2540,24 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                   {pane === "settings" && canManage && <section className="panel management-page">{projectSettingsSection}{auditSection}</section>}
                 </div>}
                 {scene && artifact && (
-                  <dialog ref={sceneDialog} className="scene" aria-label="场景查看器" onCancel={(event) => { event.preventDefault(); setScene(null); }}>
-                    <Viewer
-                      src={artifact.url}
-                      artifactKind={artifact.kind}
-                      reconstructionId={scene.reconstructionId}
-                      sha256={artifact.sha256 ?? undefined}
-                      size={artifact.size ?? undefined}
-                      keyboardControls
-                      onStatus={(status, statusDetail) => setViewerStatus(statusDetail ?? (status === "ready" ? "" : status === "loading" ? "正在加载场景" : "场景加载失败"))}
-                      onRetry={() => runAction(() => openScene(scene.reconstructionId, scene.kind))}
-                    />
+                  <dialog ref={sceneDialog} className="scene" data-layout={sceneNarrow ? "sheet" : "panel"} aria-label="场景查看器"
+                    onCancel={(event) => { event.preventDefault(); closeScene(); }}>
+                    {sceneNarrow ? <div className="sheet-grab" aria-hidden="true" {...sceneDrag} /> : null}
+                    <div className="scene-panel">
+                      <Viewer
+                        src={artifact.url}
+                        artifactKind={artifact.kind}
+                        reconstructionId={scene.reconstructionId}
+                        sha256={artifact.sha256 ?? undefined}
+                        size={artifact.size ?? undefined}
+                        keyboardControls
+                        onStatus={(status, statusDetail) => setViewerStatus(statusDetail ?? (status === "ready" ? "" : status === "loading" ? "正在加载场景" : "场景加载失败"))}
+                        onRetry={() => runAction(() => openScene(scene.reconstructionId, scene.kind))}
+                      />
+                    </div>
                     <div className="scene-actions">
                       <a href={artifact.url} download target="_blank" rel="noreferrer">下载 {artifact.kind.toUpperCase()}</a>
-                      <button autoFocus onClick={() => setScene(null)}>关闭查看器</button>
+                      <button autoFocus onClick={closeScene}>关闭查看器</button>
                     </div>
                     {viewerStatus ? <span className="viewer-status" role="status">{viewerStatus}</span> : null}
                   </dialog>
@@ -2466,12 +2566,89 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             )}
           </>
         )}
-        {message && <div className="toast" role="status">{message} <button aria-label="关闭通知" onClick={() => setMessage("")}>×</button></div>}
+        </Transition>
+        {message ? <Toast key={message} message={message} onDismiss={() => setMessage("")} /> : null}
         </div>
       </section>
       {quickOpen && <QuickActions projects={projects} onDismiss={dismissQuickActions} onSelect={selectQuickAction} />}
     </main>
   );
+}
+
+function UploadRow({ item, uploading, onCancel, onRetry }: {
+  item: UploadItem;
+  uploading: boolean;
+  onCancel: () => void;
+  onRetry: () => void;
+}) {
+  const fill = useRef<HTMLSpanElement>(null);
+  const spring = useSpringValue(0);
+  const target = Math.min(100, Math.max(0, item.progress)) / 100;
+  useEffect(() => {
+    if (motionEnabled()) spring.to(target, SPRING.settle);
+    else spring.jump(target);
+  }, [target]);
+  useSpringBinding(spring.value, (value) => {
+    if (fill.current) fill.current.style.transform = `scaleX(${Math.min(1, Math.max(0, value))})`;
+  });
+  return (
+    <div className="upload-row">
+      <p>
+        {item.name} · {item.status} · {Math.round(item.progress)}%
+        {item.status === "上传中" ? <button type="button" onClick={onCancel}>取消上传</button> : null}
+        {item.retryable ? <button disabled={uploading} onClick={onRetry}>重试上传</button> : null}
+      </p>
+      <div className="upload-bar" role="progressbar" aria-label={`${item.name} 上传进度`}
+        aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(item.progress)}>
+        <span ref={fill} />
+      </div>
+    </div>
+  );
+}
+
+function Toast({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
+  const closing = useRef(false);
+  const dismiss = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    const element = card.current;
+    if (element && motionEnabled()) {
+      void animate(element, { opacity: [1, 0], y: [0, 8] }, { duration: 0.18, ease: [0.32, 0.72, 0, 1] })
+        .then(() => dismissRef.current());
+      return;
+    }
+    dismissRef.current();
+  }, []);
+  const drag = useDragDismiss({
+    axis: "x",
+    dimension: 320,
+    onProgress: (offset) => {
+      if (card.current) card.current.style.transform = offset === 0 ? "" : `translateX(${offset}px)`;
+    },
+    onDismiss: dismiss,
+  });
+  useEffect(() => {
+    const element = card.current;
+    if (element && motionEnabled()) animate(element, { opacity: [0, 1], y: [16, 0] }, { type: "spring", ...toMotionSpring(SPRING.settle) });
+    const timer = window.setTimeout(dismiss, 8000);
+    return () => window.clearTimeout(timer);
+  }, [dismiss]);
+  return (
+    <div className="toast-wrap">
+      <div ref={card} className="toast" role="status" {...drag}>
+        {message}
+        <button aria-label="关闭通知" onClick={dismiss}>×</button>
+      </div>
+    </div>
+  );
+}
+
+function metricText(value: unknown): string {
+  const text = typeof value === "string" ? value : typeof value === "object" && value !== null ? JSON.stringify(value) : String(value);
+  return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
 function formatArtifactSize(bytes: number): string {
