@@ -8,7 +8,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 // Design tokens load from the HTML first-paint stylesheet (src/startup.css).
 import "@rescene/viewer/viewer.css";
 import "@rescene/workbench/workbench.css";
-import "./desktop.css";
+import "./app.css";
 
 const Viewer = lazy(() => import("@rescene/viewer").then((module) => ({ default: module.Viewer })));
 
@@ -126,17 +126,17 @@ function DesktopViewer({ src, artifactKind, reconstructionId, sha256, size, keyb
   const failureMessage = error || (!native ? "桌面缓存桥不可用，无法校验场景。" : "");
   if (failureMessage) {
     return (
-      <div className="desktop-viewer desktop-status" role="alert">
+      <div className="desktop-viewer-failure" role="alert">
         <h2>场景未通过完整性校验</h2>
         <p>{failureMessage}</p>
-        {native && <button type="button" onClick={retry}>重试</button>}
+        {native && <button type="button" onClick={retry}>重新获取场景</button>}
       </div>
     );
   }
 
   if (!cachedSrc) {
     return (
-      <div className="desktop-viewer desktop-status" role="status">
+      <div className="desktop-viewer-status" role="status">
         <p>正在校验场景缓存…</p>
       </div>
     );

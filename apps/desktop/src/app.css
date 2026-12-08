@@ -1,0 +1,81 @@
+/* Desktop viewer cache states, loaded after the shared workbench styles.
+   Colors come from design tokens so light, dark, and system stay legible. */
+
+.desktop-viewer-status,
+.desktop-viewer-failure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 240px;
+  padding: 24px;
+  color: var(--fg);
+  background: var(--bg);
+  text-align: center;
+}
+
+.desktop-viewer-status h2,
+.desktop-viewer-failure h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.2;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+.desktop-viewer-failure h2 { color: var(--danger); }
+
+.desktop-viewer-status p,
+.desktop-viewer-failure p {
+  max-width: 52ch;
+  margin: 0;
+  color: color-mix(in srgb, var(--fg) 72%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.desktop-viewer-status button,
+.desktop-viewer-failure button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-spring),
+    border-color var(--dur-fast) var(--ease-spring),
+    transform var(--dur-press) ease-out;
+}
+.desktop-viewer-status button:hover:not(:disabled),
+.desktop-viewer-failure button:hover:not(:disabled) {
+  background: var(--bg);
+  border-color: color-mix(in srgb, var(--fg) 40%, transparent);
+}
+.desktop-viewer-status button:active:not(:disabled),
+.desktop-viewer-failure button:active:not(:disabled) {
+  transform: scale(var(--press-scale));
+}
+.desktop-viewer-status button:focus-visible,
+.desktop-viewer-failure button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-viewer-status button,
+  .desktop-viewer-failure button {
+    transition-duration: 0.01ms;
+  }
+  .desktop-viewer-status button:active:not(:disabled),
+  .desktop-viewer-failure button:active:not(:disabled) {
+    transform: none;
+    opacity: 0.8;
+  }
+}
