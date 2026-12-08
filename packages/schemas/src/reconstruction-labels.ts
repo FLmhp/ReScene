@@ -83,6 +83,46 @@ export function jobErrorHint(code: string | null | undefined): string {
   return "任务失败。请打开运行日志查看详情。";
 }
 
+const INVALID_INPUT_MESSAGES: [RegExp, (match: RegExpMatchArray) => string][] = [
+  [
+    /non-duplicate frames/i,
+    () => "可用画面不足：至少需要两帧不重复的照片。请补充不同视角的素材后创建新任务。",
+  ],
+  [
+    /keypoint extraction failed on (\d+) selected frame/i,
+    (match) => `仅 ${match[1]} 帧通过了筛选，几何关键点提取失败。请补充有重叠、曝光正常的照片后重试。`,
+  ],
+];
+
+/**
+ * Readable Chinese summary of a job failure.
+ *
+ * The stored `error_message` comes from the engine and stays English for logs and
+ * support; known messages are translated here so the UI never leads with English.
+ */
+export function jobErrorMessage(code: string | null | undefined, message: string | null | undefined): string {
+  if (!message) return "";
+  if (code === "INVALID_INPUT") {
+    for (const [pattern, describe] of INVALID_INPUT_MESSAGES) {
+      const match = message.match(pattern);
+      if (match) return describe(match);
+    }
+    return "素材不满足重建要求：请检查格式、完整性和视角覆盖后重试。";
+  }
+  return "";
+}
+
+/** One user-facing failure line: a translated reason, then the code hint, then a fallback. */
+export function jobFailureText(
+  job: Pick<Job, "error_code" | "error_message">,
+): string {
+  return (
+    jobErrorMessage(job.error_code, job.error_message) ||
+    jobErrorHint(job.error_code) ||
+    "任务失败。请打开运行日志查看详情。"
+  );
+}
+
 export function queuedJobHint(online: boolean | null | undefined): string {
   if (online === true) return "已排队，等待计算节点领取任务。";
   if (online === false) return "计算节点离线，任务将在节点上线后执行。";

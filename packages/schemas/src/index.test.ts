@@ -12,7 +12,9 @@ import {
   ProjectDetailSchema,
   canRetryJob,
   formatDateTime,
+  jobErrorMessage,
   jobErrorHint,
+  jobFailureText,
   projectLibraryPage,
   queuedJobHint,
   quickActionMatches,
@@ -90,6 +92,28 @@ it("maps engine failures to a readable hint", () => {
   expect(jobErrorHint("ENGINE_FAILED")).toContain("运行日志");
   expect(jobErrorHint("SOMETHING_NEW")).toContain("运行日志");
   expect(jobErrorHint(null)).toBe("");
+});
+
+it("translates known engine messages instead of leading with English", () => {
+  expect(jobErrorMessage("INVALID_INPUT", "At least two non-duplicate frames are required")).toBe(
+    "可用画面不足：至少需要两帧不重复的照片。请补充不同视角的素材后创建新任务。",
+  );
+  expect(
+    jobErrorMessage(
+      "INVALID_INPUT",
+      "Input media cannot be reconstructed: VGGT keypoint extraction failed on 2 selected frame(s); use more overlapping, normally exposed photos.",
+    ),
+  ).toBe("仅 2 帧通过了筛选，几何关键点提取失败。请补充有重叠、曝光正常的照片后重试。");
+  expect(jobErrorMessage("INVALID_INPUT", "Something new from the engine")).toBe(
+    "素材不满足重建要求：请检查格式、完整性和视角覆盖后重试。",
+  );
+  expect(jobErrorMessage("ENGINE_FAILED", "CUDA out of memory")).toBe("");
+  expect(jobErrorMessage("INVALID_INPUT", null)).toBe("");
+  expect(
+    jobFailureText({ error_code: "INVALID_INPUT", error_message: "At least two non-duplicate frames are required" }),
+  ).toContain("两帧");
+  expect(jobFailureText({ error_code: "ENGINE_FAILED", error_message: "CUDA out of memory" })).toContain("运行日志");
+  expect(jobFailureText({ error_code: null, error_message: null })).toBe("任务失败。请打开运行日志查看详情。");
 });
 
 it("formats stage status and duration", () => {

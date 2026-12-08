@@ -9,6 +9,7 @@ import { z } from "zod";
 
 export {
   ASSET_STATUS_LABELS, JOB_STATUS_LABELS, RECONSTRUCTION_PROFILES, jobErrorHint,
+  jobErrorMessage, jobFailureText,
   PROJECT_SECTIONS, canRetryJob, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection,
   selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel,
 } from "./reconstruction-labels";
