@@ -139,7 +139,7 @@ html:not([data-motion="off"]) .btn {
   height: 100%;
   max-width: none;
   object-fit: cover;
-  transition: opacity 320ms var(--ease);
+  transition: opacity var(--dur-base) var(--ease-spring);
 }
 
 .hero-app {
@@ -148,7 +148,7 @@ html:not([data-motion="off"]) .btn {
   z-index: 2;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 350ms var(--ease);
+  transition: opacity var(--dur-base) var(--ease-spring);
 }
 
 .hero-stage.is-ready .hero-app,
@@ -232,7 +232,7 @@ a.hero-load:active {
   color: #f1f5f9;
   font-size: 13px;
   font-weight: 500;
-  transition: border-color 160ms var(--ease), background-color 160ms var(--ease), opacity 200ms var(--ease);
+  transition: border-color var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-spring);
 }
 
 .hero-load small {
@@ -250,7 +250,7 @@ a.hero-load:active {
   background: var(--accent-alt);
   transform: scaleX(var(--hero-progress, 0));
   transform-origin: 0 50%;
-  transition: transform 120ms linear;
+  transition: transform var(--dur-fast) linear;
 }
 
 a.hero-load:hover {
@@ -602,7 +602,7 @@ a.hero-load:hover {
   font-size: clamp(56px, 11.5vw, 168px);
   font-weight: var(--display-weight);
   line-height: 0.98;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.022em;
   color: var(--ink);
   text-wrap: balance;
 }
@@ -1203,14 +1203,7 @@ a.hero-load:hover {
 }
 
 /* ---------------------------------------------------------------- reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  .hero-poster,
-  .hero-app,
-  .hero-load,
-  .theme-switch [data-icon] {
-    transition: none;
-  }
-}
+/* One contract for the whole site: see src/tokens.css. */
 
 /* ---------------------------------------------------------- tablet bands (640-1023)
    The routes cards keep their three columns: stacked full width they read as bands

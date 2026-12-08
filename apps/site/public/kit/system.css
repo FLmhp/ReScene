@@ -86,9 +86,10 @@
   --nav-h: var(--nav);  /* the older name, kept for the kit's files */
   --icon: 16px;         /* small icons: socials, menu chevrons, mono brand marks */
 
-  /* motion: the one UI ease-out (motion.css --m-ease and ui/base.css --u-ease read it; references/motion.md) */
-  --ease: cubic-bezier(.2, .8, .2, 1);
-  --dur: 180ms;
+  /* motion: one spring curve from the shared tokens (packages/design-tokens/src/web.css); every
+     transition on the site reads it through --ease / --m-ease */
+  --ease: var(--ease-spring, cubic-bezier(.32, .72, 0, 1));
+  --dur: var(--dur-fast, 160ms);
 }
 html[data-radius="sharp"] { --r-sm: 4px; --r-md: 6px;  --r-lg: 8px;  --r-btn: 4px; }
 html[data-radius="soft"]  { --r-sm: 8px; --r-md: 12px; --r-lg: 20px; --r-btn: 8px; }
@@ -428,7 +429,7 @@ main > :is(.hero, .section--hero) {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   height: var(--btn-h); padding: 0 var(--s-5); border-radius: var(--r-btn); border: 1px solid transparent;
   font: 500 var(--t-body)/1 var(--font-text); letter-spacing: 0; white-space: nowrap; cursor: pointer;
-  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), text-decoration-color var(--dur) var(--ease);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease), text-decoration-color var(--dur) var(--ease), transform var(--dur-press, 100ms) var(--ease-spring, ease-out);
 }
 .btn--primary { background: var(--action); color: var(--action-ink); }
 .btn--primary:hover { background: color-mix(in oklab, var(--action) 86%, var(--ink)); }
@@ -458,7 +459,7 @@ html[data-buttons="arrow"] :is(.btn--primary, .btn--secondary)::after {
 html[data-buttons="pill"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5 8 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 html[data-buttons="arrow"] { --btn-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1.5 6h8.5M6.5 2.5 10 6l-3.5 3.5' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 @media (hover: hover) and (pointer: fine) { html:is([data-buttons="pill"], [data-buttons="arrow"]) .btn:hover::after { transform: translateX(3px); } }
-.btn:active { transform: translateY(1px) scale(.985); }
+.btn:active { transform: scale(var(--press-scale, .97)); }
 .btn--arrow::after { content: "\2192"; transition: transform var(--dur) var(--ease); }
 @media (hover: hover) and (pointer: fine) { .btn--arrow:hover::after { transform: translateX(3px); } }
 /* the drawn arrow (assets/motion: its stem grows and its head moves 3px on hover), the last child of
@@ -633,12 +634,36 @@ html:not([data-tone="dark"]) :is(.frame--cta, .frame--lit, .footer--statement) {
 @media (prefers-reduced-motion: reduce) { .loop-pause { display: none; } }
 
 /* ---------------------------------------------------------------- navigation */
-/* The header: fixed, opaque, one hairline under it, the same at every depth (no blur, no shadow, no
-   floating pill, never hidden on scroll). Its .wrap is the page's, so the logo starts on the left line
-   and the main button ends on the right one. Plain words, 15px, sentence case; one filled button. */
+/* The header: fixed, the same at every depth (never hidden on scroll). A translucent material over the
+   content that scrolls under it, with a bright hairline at its top and a masked fade at its foot instead
+   of a 1px divider. Its .wrap is the page's, so the logo starts on the left line and the main button ends
+   on the right one. Plain words, 15px, sentence case; one filled button. */
 .nav {
   position: fixed; inset: 0 0 auto 0; z-index: 50; height: var(--nav);
-  background: var(--bg); color: var(--ink); border-bottom: 1px solid var(--line);
+  background: none; color: var(--ink);
+}
+/* The material is its own layer so its foot can fade without clipping the open menu sheet. */
+.nav::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: blur(var(--blur-regular, 20px)) saturate(var(--material-saturate, 180%));
+  backdrop-filter: blur(var(--blur-regular, 20px)) saturate(var(--material-saturate, 180%));
+  box-shadow: inset 0 1px 0 var(--material-edge, transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .nav::before { background: var(--bg); }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .nav::before {
+    background: var(--bg);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    -webkit-mask-image: none; mask-image: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .nav::before { box-shadow: inset 0 -1px 0 var(--border); }
 }
 .nav__bar { height: 100%; display: flex; align-items: center; gap: var(--s-8); }
 /* a text logo: the display face at 500, 22px (the client's SVG logo replaces it when there is one) */
@@ -1285,10 +1310,6 @@ main > .photo-band--hero:first-child > .photo-band__text { padding-top: calc(var
   .actionbar:not([data-bar="shown"], [data-bar="always"]) { transform: translateY(100%); visibility: hidden; }
   :root:not(:has(> body > nav.actionbar[data-bar="always"])) main > :is(.hero, .section--hero) { --bar: 0px; }
 }
-@media (max-width: 639px) and (prefers-reduced-motion: reduce) {
-  .actionbar, .actionbar[data-bar="hidden"] { transition: none; }
-}
-
 /* a brand-colour band (product and place may add one, in the page's second half): the accent as the
    section's ground, its words in the accent's ink */
 .ground-brand { --bg: var(--p-accent); --surface: color-mix(in oklab, var(--p-accent) 88%, var(--p-accent-ink)); --ink: var(--p-accent-ink);
@@ -1306,11 +1327,7 @@ main > .photo-band--hero:first-child > .photo-band__text { padding-top: calc(var
 /* the hero's words are set on the first frame: no entrance (.enter stays a no-op for old markup) */
 .enter { animation: none; }
 @keyframes fade { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  /* a card loop of motion.css ([data-m-loop]) holds its own finished frame */
-  :not([data-m-loop], [data-m-loop] *), ::before, ::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important;
-                           transition-duration: .001ms !important; scroll-behavior: auto !important; }
-}
+/* reduced motion is one contract for the whole site: see src/tokens.css */
 
 /* ---------------------------------------------------------------- helpers */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

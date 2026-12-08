@@ -537,11 +537,8 @@ h1.ly-locked { white-space: nowrap; text-wrap: nowrap; }
 [data-ly-steps] [data-step].is-off { opacity: 0; transform: translateY(6px); }
 
 /* ---------------------------------------------------------------- no entrance
-   the hero is set on its first frame on every kind: no entrance fade, rise or opening (MO-62) */
-@media (prefers-reduced-motion: reduce) {
-  .ly-live::before { animation: none; }
-  .ly-word > span, .ly-collage__set, .ly-collage.is-cycling > .ly-collage__set, .ly-letters .ly-l { transition: none; }
-}
+   the hero is set on its first frame on every kind: no entrance fade, rise or opening (MO-62);
+   reduced motion is one contract for the whole site (src/tokens.css) */
 
 /* a short phone (320x640: under 700px tall): the first screen still ends whole with the hero's button on it.
    The photograph over the words takes less of it, the facts under the words go (the lead carries the hard

@@ -60,6 +60,62 @@
   --r-btn: 8px;
 }
 
+/* One motion language (packages/design-tokens/src/motion.ts, web.css): a single spring curve, one
+   press, and enter/exit on the same path and duration. The kit's older curves resolve to the token. */
+:root {
+  --ease: var(--ease-spring);
+  --m-ease: var(--ease-spring);
+  --m-ease-io: var(--ease-spring);
+  --m-ease-enter: var(--ease-spring);
+  --m-in: var(--dur-fast);
+  --m-out: var(--dur-fast);
+  --m-close: var(--m-panel);
+  --m-press: var(--dur-press);
+  --dur: var(--dur-fast);
+}
+
+/* Type: body leading and Latin display tracking are set once. Latin display type takes the tighter
+   optical tracking; Chinese headings keep the system's own spacing. */
+body {
+  line-height: 1.5;
+  letter-spacing: 0;
+  font-optical-sizing: auto;
+}
+
+.t-body {
+  line-height: 1.5;
+}
+
+:is(h1, h2, h3, h4, .ly-display, .mo-la__type):is([lang="en"], :lang(en)) {
+  letter-spacing: -0.022em;
+}
+
+h2,
+.t-h2 {
+  line-height: 1.2;
+}
+
+/* Press feedback: the control answers on pointer-down with a 3% shrink; reduced motion answers with
+   a tone instead (the block at the foot of this file). */
+html:not([data-motion="off"]) :is(.theme-switch, .nav__toggle, .nav__logo, .nav__link, .hero-load, .hero-toolbar button, .footer a, .skip-link, .card__link, .link) {
+  transition-property: background-color, border-color, color, box-shadow, transform, opacity, text-decoration-color;
+  transition-duration: var(--dur-fast);
+  transition-timing-function: var(--ease-spring);
+}
+
+html:not([data-motion="off"]) :is(.theme-switch, .nav__toggle, .nav__logo, .nav__link, .hero-load, .hero-toolbar button, .footer a, .skip-link, .card__link, .link):active {
+  transform: scale(var(--press-scale, .97));
+  transition-duration: var(--dur-press);
+  transition-timing-function: ease-out;
+}
+
+/* More contrast: controls keep a visible edge once the material is gone. */
+@media (prefers-contrast: more) {
+  :is(.btn, .theme-switch, .nav__toggle) {
+    border-color: var(--border);
+  }
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }
@@ -112,7 +168,7 @@
   grid-area: 1 / 1;
   width: 18px;
   height: 18px;
-  transition: opacity 160ms var(--ease), transform 160ms var(--ease);
+  transition: opacity var(--dur-fast) var(--ease-spring), transform var(--dur-fast) var(--ease-spring);
 }
 
 .theme-switch [data-icon="sun"] {
@@ -140,4 +196,62 @@
 ::selection {
   background: var(--accent-soft);
   color: var(--fg);
+}
+
+/* ---------------------------------------------------------------- reduced motion
+   One contract for the whole site: motion stops where a state still has to be legible, and a press
+   answers with tone instead of travel. The kit's per-file blocks were folded in here. */
+@media (prefers-reduced-motion: reduce) {
+  *:not([data-m-loop], [data-m-loop] *),
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  /* hover and press keep their state as tone, never as travel */
+  html:not([data-motion="off"]) .card:hover,
+  html:not([data-motion="off"]) .card--open:hover > .panel,
+  html:not([data-motion="off"]) :is(a, .card:has(a), .m-zoom):hover :is(.frame__img, .tile__media > img, img, video),
+  html:not([data-motion="off"]) .btn:is(:hover, :active),
+  html:not([data-motion="off"]) :is(.btn--arrow, .link):hover::after,
+  :is(a, button):hover > .m-arrow :is(.m-arrow__head, .m-arrow__stem) {
+    transform: none !important;
+  }
+
+  .m-arrow__stem { opacity: 1; transform: none; }
+  html:not([data-motion="off"]) .nav__menu { transform: none !important; }
+
+  /* controls keep their state and colour change without travel: the tab pill and the switch knob
+     jump, the tick fades in at full size, the underline is drawn at once */
+  .m-tab-ind { transition: none; }
+  .m-switch::before { transition-property: background-color; }
+  .m-switch:active::before { transform: none; }
+  .m-switch[aria-checked="true"]::before,
+  .m-switch[aria-checked="true"]:active::before { transform: translateX(16px); }
+  .m-check::before { transform: rotate(-45deg) scale(1); transition-property: opacity; }
+  html:not([data-motion="off"]) :is(.link, .m-link, p a:not([class]), .footer ul a, .footer .link) {
+    transition-property: color, opacity, background-color, border-color;
+  }
+
+  /* a press still shows, as a deeper tone instead of a move */
+  html:not([data-motion="off"]) .btn--primary:active { background: color-mix(in oklab, var(--action) 74%, var(--bg)); }
+  html:not([data-motion="off"]) .btn--secondary:active { background: color-mix(in oklab, var(--bg) 86%, var(--ink)); }
+  html:not([data-motion="off"]) :is(.btn, .theme-switch, .nav__toggle, .nav__logo, .nav__link, .hero-load, .hero-toolbar button, .footer a, .skip-link, .card__link, .link):active {
+    transform: none;
+    opacity: 0.8;
+  }
+
+  /* the dealt moments hold their finished frame */
+  .ly-live::before { animation: none; }
+  .mo-la .mo-i,
+  .routes-moment .mo-i { transform: none !important; opacity: 1 !important; }
+  [data-m-loop] * {
+    animation-duration: var(--m-cycle) !important;
+    animation-iteration-count: infinite !important;
+    animation-delay: calc(-1 * var(--m-still) * var(--m-cycle)) !important;
+    animation-play-state: paused !important;
+  }
 }
