@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  NETWORK_ERROR_MESSAGE,
   ResceneApiError,
   ResceneClient,
   explainError,
@@ -593,6 +594,13 @@ describe("error codes and retry hints", () => {
     );
     expect(explainError(new ResceneApiError(500, "boom"), "操作失败")).toBe("boom");
     expect(explainError(new Error("Failed to fetch"), "操作失败")).toBe("操作失败");
+  });
+
+  it("never surfaces a browser transport message", () => {
+    expect(explainError(new TypeError("Failed to fetch"), "登录失败")).toBe(NETWORK_ERROR_MESSAGE);
+    expect(explainError(new ResceneApiError(0, "Network request failed"), "登录失败")).toBe(NETWORK_ERROR_MESSAGE);
+    expect(explainError({ errMsg: "request:fail timeout" }, "登录失败")).toBe(NETWORK_ERROR_MESSAGE);
+    expect(NETWORK_ERROR_MESSAGE).toMatch(/网络异常/);
   });
 
   it("separates transport failures from server answers", () => {

@@ -174,8 +174,12 @@ function isTerminal(status: string): boolean {
   return TERMINAL_STATUSES[status] === true;
 }
 
+/** Shown whenever no response arrived; one wording for login, uploads and polling. */
+export const NETWORK_ERROR_MESSAGE = "网络异常，请检查连接后重试。";
+
 /** Stable server codes win over the raw HTTP detail, which is not translated. */
 export function explainError(error: unknown, fallback: string): string {
+  if (isOfflineError(error)) return NETWORK_ERROR_MESSAGE;
   if (!(error instanceof ResceneApiError)) return fallback;
   const mapped = error.code ? ERROR_MESSAGES[error.code] : undefined;
   return mapped ?? error.detail;
