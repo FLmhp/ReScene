@@ -24,6 +24,7 @@ import {
   type Palette,
 } from "@rescene/design-tokens";
 import { HYSTERESIS_PX, PRESS, SPRING, toReanimatedSpring } from "@rescene/design-tokens";
+import { BlurView } from "expo-blur";
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type ComponentRef, type ReactNode, type Ref,
@@ -186,21 +187,64 @@ export function Screen({
   );
 }
 
-/** Tinted surface with a bright top edge; solid when the user asks for it. */
+/**
+ * Tinted surface with a bright top edge; solid when the user asks for it.
+ * iOS blurs what is behind it, Android draws the tint alone.
+ */
 export function AcrylicSurface({ children, style, edge = false }: {
   children: ReactNode;
   style?: StyleProp<ViewStyle>;
   edge?: boolean;
 }) {
-  const { theme, display } = useAppearance();
+  const { theme, dark, display } = useAppearance();
   const highContrast = useHighTextContrast();
-  const solid = highContrast || display.surface === "solid";
+  const reduceTransparency = useReduceTransparency();
+  const solid = highContrast || reduceTransparency || display.surface === "solid";
+  const blurred = !solid && Platform.OS === "ios";
   return <View style={[
-    { backgroundColor: solid ? theme.panel : theme.panelAlt, borderColor: theme.border },
+    {
+      backgroundColor: solid ? theme.panel : blurred ? undefined : theme.panelAlt,
+      borderColor: theme.border,
+    },
+    solid && (edge ? null : { borderWidth: 1 }),
     edge && { borderTopWidth: 1 },
-    highContrast && { borderWidth: 1 },
+    blurred && { overflow: "hidden" },
     style,
-  ]}>{children}</View>;
+  ]}>
+    {blurred ? <>
+      <BlurView
+        intensity={20}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+        tint={dark ? "dark" : "light"}
+      />
+      <View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.panel, opacity: dark ? 0.6 : 0.72 }]}
+      />
+    </> : null}
+    {children}
+  </View>;
+}
+
+/** iOS reduce-transparency; Android reports false. */
+function useReduceTransparency(): boolean {
+  const [enabled, setEnabled] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== "ios") return;
+    let mounted = true;
+    const subscription = AccessibilityInfo.addEventListener("reduceTransparencyChanged", (value) => {
+      if (mounted) setEnabled(value);
+    });
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => { if (mounted) setEnabled(value); })
+      .catch(() => undefined);
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
+  }, []);
+  return enabled;
 }
 
 /** Android's high-text-contrast setting; iOS reports false. */
