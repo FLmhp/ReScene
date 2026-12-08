@@ -1,5 +1,5 @@
-import { explainError, ResceneApiError } from "@rescene/api-client";
-import { canRetryJob, formatDateTime, jobErrorHint, JOB_STATUS_LABELS, queuedJobHint, RECONSTRUCTION_PROFILES, stageLabel, stageMetricsSummary, stageStatusLabel, type Job, type JobLog, type JobStage, type ProjectSummary, type ShareSummary } from "@rescene/schemas";
+import { explainError } from "@rescene/api-client";
+import { canRetryJob, formatDateTime, jobFailureText, JOB_STATUS_LABELS, queuedJobHint, RECONSTRUCTION_PROFILES, stageLabel, stageMetricsSummary, stageStatusLabel, type Job, type JobLog, type JobStage, type ProjectSummary, type ShareSummary } from "@rescene/schemas";
 import { Button, Image, Progress, ScrollView, Text, View } from "@tarojs/components";
 import Taro, { useDidHide, useDidShow } from "@tarojs/taro";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import { createJobLogReader, type JobLogReader } from "../project/job-logs";
 
 const ACTIVE: Record<string, boolean> = { QUEUED: true, LEASED: true, RUNNING: true };
 const PRESETS = [{ label: "永久", ms: 0 }, { label: "1 天", ms: 86400000 }, { label: "7 天", ms: 604800000 }, { label: "30 天", ms: 2592000000 }];
-function message(reason: unknown, fallback: string) { return reason instanceof ResceneApiError ? explainError(reason, reason.detail || fallback) : reason instanceof Error ? reason.message : fallback; }
+function message(reason: unknown, fallback: string) { return explainError(reason, fallback); }
 
 export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId: string; view: string }) {
   const palette = useScreenPalette(); const [job, setJob] = useState<Job | null>(null); const [project, setProject] = useState<ProjectSummary | null>(null);
@@ -92,14 +92,14 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
           <Text className="job-title">{RECONSTRUCTION_PROFILES[job.profile].title}</Text>
           <Text className={`status-chip status-${job.status.toLowerCase()}`}>{JOB_STATUS_LABELS[job.status]}</Text>
         </View>
-        <Text className="muted">{job.id.slice(0, 8)} · {stageLabel(job.current_stage)}</Text>
-        <View>
+        <Text className="muted">{job.id.slice(0, 8)} · {job.status === "CANCELLED" || job.status === "FAILED" ? "已结束" : stageLabel(job.current_stage)}</Text>
+        {job.status === "CANCELLED" || job.status === "FAILED" ? <Text className="muted">{job.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</Text> : <View>
           <View className="job-title-row">
             <Text className="label">进度</Text>
             <Text className="muted">{Math.round(job.progress * 100)}%</Text>
           </View>
           <Progress percent={Math.round(job.progress * 100)} strokeWidth={5} borderRadius={6} activeColor={palette.accent} backgroundColor={palette.divider} />
-        </View>
+        </View>}
         <View className="job-meta-grid">
           <View className="job-meta-item"><Text className="job-meta-label">创建时间</Text><Text className="job-meta-value">{formatDateTime(job.created_at) || "—"}</Text></View>
           <View className="job-meta-item"><Text className="job-meta-label">更新时间</Text><Text className="job-meta-value">{formatDateTime(job.updated_at) || "—"}</Text></View>
@@ -110,13 +110,13 @@ export function JobFocus({ projectId, jobId, view }: { projectId: string; jobId:
       </View>
       {job.status === "FAILED" && (job.error_code || job.error_message) ? <View className="card">
         <Text className="section-heading">失败原因</Text>
-        <Text className="error">{jobErrorHint(job.error_code) || "任务失败。请打开运行日志查看详情。"}</Text>
+        <Text className="error">{jobFailureText(job)}</Text>
         {job.error_code === "INVALID_INPUT" ? <Text className="muted">更换无效素材后创建新任务。</Text> : null}
-        <Button className="details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? "收起详情" : "查看详情"}</Button>
+        <Button className="details-toggle" aria-expanded={detailsOpen} onClick={() => setDetailsOpen((value) => !value)}>{detailsOpen ? "收起技术详情" : "技术详情"}</Button>
         {detailsOpen ? <View className="details-body">
           <Text className="details-label">错误代码</Text>
           <Text className="details-pre">{job.error_code || "—"}</Text>
-          <Text className="details-label">错误信息</Text>
+          <Text className="details-label">原始信息（计算节点返回，英文）</Text>
           <Text className="details-pre">{job.error_message || "—"}</Text>
           <Text className="details-label">阶段数据</Text>
           <Text className="details-pre">{stages.length ? JSON.stringify(stages, null, 2) : "—"}</Text>

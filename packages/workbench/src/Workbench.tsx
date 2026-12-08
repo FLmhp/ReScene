@@ -1,7 +1,7 @@
 "use client";
 
 import { ResceneApiError, explainError, type JobEvent, type ResceneClient } from "@rescene/api-client";
-import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, QUICK_ACTION_COPY, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobErrorHint, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel, type QuickActionDestination } from "@rescene/schemas";
+import { ANNOUNCEMENT_LEVEL_LABELS, ASSET_STATUS_LABELS, JOB_STATUS_LABELS, NOTIFICATION_KIND_LABELS, QUICK_ACTION_COPY, RECONSTRUCTION_PROFILES, canRetryJob, formatDateTime, jobFailureText, projectLibraryPage, queuedJobHint, reconcileWorkspaceSelection, selectWorkspaceAssets, selectionBytes, stageLabel, stageMetricsSummary, stageStatusLabel, type QuickActionDestination } from "@rescene/schemas";
 import type {
   AppNotification,
   Artifact,
@@ -729,7 +729,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
             if (candidate) { pendingPage.current = null; setPageRequest(null); setFailedPage(candidate); }
             const text = error instanceof ResceneApiError && error.status === 403
               ? "当前账号无权访问该项目。"
-              : error instanceof Error ? error.message : "无法加载项目。";
+              : explainError(error, "无法加载项目。");
             if (error instanceof ResceneApiError && [403, 404].includes(error.status)) {
               // The restored project can belong to a previous account or be gone; return to the list.
               selectProject("");
@@ -751,7 +751,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setDetailLoading(false);
       if (error instanceof ResceneApiError && error.status === 401) expire();
       else {
-        const text = error instanceof Error ? error.message : "请求失败，请重试";
+        const text = explainError(error, "请求失败，请重试");
         setLibraryError(text);
         if (detailRef.current) setStaleRefresh({ message: text, at: Date.now() });
       }
@@ -888,7 +888,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       }
     }, (error) => {
       if (error instanceof ResceneApiError && error.status === 401) expire();
-      else setMessage(`进度流中断：${error.message}`);
+      else setMessage(`进度流中断：${explainError(error, "网络异常，请检查连接后重试。")}`);
     });
   }, [activeJobId, client, expire, token]);
   useEffect(() => {
@@ -997,7 +997,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
     const fail = (error: unknown, fallback: string) => {
       if (cancelled || activeReconstruction.current !== id) return;
       if (error instanceof ResceneApiError && error.status === 401) expire();
-      else setMessage(error instanceof Error ? error.message : fallback);
+      else setMessage(explainError(error, fallback));
     };
     void client.getManifest(id).then((manifest) => { if (!cancelled && activeReconstruction.current === id) setArtifacts(manifest.artifacts); }).catch((error: unknown) => fail(error, "无法加载产物"));
     if (canWrite && page === "shares") void loadShares(id).catch((error: unknown) => fail(error, "无法加载分享"));
@@ -1268,7 +1268,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setPage(""); setAuthIdentifier(""); setAuthPassword(""); setCodeFeedback(null); setMessage("");
     } catch (error) {
       if (error instanceof ResceneApiError && (error.status === 401 || error.status === 403)) setMessage("邮箱、用户名或密码不正确。");
-      else setMessage(error instanceof Error ? error.message : "登录失败");
+      else setMessage(explainError(error, "登录失败"));
     } finally { authBusyRef.current = false; setAuthPending(false); }
   }
   async function register(event: FormEvent<HTMLFormElement>) {
@@ -1292,7 +1292,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       setAuthMode("login");
     } catch (error) {
       if (error instanceof ResceneApiError && error.status === 409) setMessage("该邮箱已注册，请直接登录。");
-      else setMessage(error instanceof Error ? error.message : "注册失败");
+      else setMessage(explainError(error, "注册失败"));
     } finally { authBusyRef.current = false; setAuthPending(false); }
   }
   useEffect(() => {
@@ -1464,7 +1464,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
         patchUpload(projectId, index, { status: "已取消", retryable: false });
         setMessage(`已取消上传 ${file.name}`);
       } else {
-        patchUpload(projectId, index, { status: `失败：${error instanceof Error ? error.message : "上传失败"}`, retryable: true });
+        patchUpload(projectId, index, { status: `失败：${explainError(error, "上传失败")}`, retryable: true });
       }
     } finally {
       if (uploadAbort.current === controller) uploadAbort.current = null;
@@ -1507,7 +1507,7 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
       }
       if (selectedRef.current === projectId) await refresh();
     } catch (error) {
-      if (selectedRef.current === projectId) { setMessage(""); setMaterialError(error instanceof Error ? error.message : "素材检查失败"); }
+      if (selectedRef.current === projectId) { setMessage(""); setMaterialError(explainError(error, "素材检查失败")); }
     } finally {
       settleUploads(projectId);
     }
@@ -2297,10 +2297,12 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                           <div>
                             <span className="status-chip job-state" data-status={latest.status}>{JOB_STATUS_LABELS[latest.status]}{latest.cancel_requested ? " · 已请求取消" : ""}</span>
                             <h2>{RECONSTRUCTION_PROFILES[latest.profile].title}任务</h2>
-                            <p className="muted">{stageLabel(latest.current_stage)} · {Math.round(latest.progress * 100)}%{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>
+                            {latest.status === "CANCELLED" || latest.status === "FAILED"
+                              ? <p className="muted">{latest.status === "CANCELLED" ? "任务已取消，未完成的阶段不会再更新。" : "任务未完成，阶段记录停在失败前的进度。"}</p>
+                              : <p className="muted">{stageLabel(latest.current_stage)} · {Math.round(latest.progress * 100)}%{latest.attempt > 0 ? ` · 第 ${latest.attempt} 次尝试` : ""}</p>}
                           </div>
                         </div>
-                        <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>
+                        {latest.status !== "CANCELLED" && latest.status !== "FAILED" && <div className="bar" role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(latest.progress * 100)}><i style={{ width: `${Math.round(latest.progress * 100)}%` }} /></div>}
                         <div className="job-facts">
                           {startedAt && <p className="muted job-fact">开始时间：{startedAt}</p>}
                           {finishedAt && <p className="muted job-fact">结束时间：{finishedAt}</p>}
@@ -2308,10 +2310,10 @@ export function Workbench({ client, uploader, viewer: Viewer, tokenStore, webBas
                         </div>
                         {latest.status === "FAILED" && (latest.error_code || latest.error_message) && (
                           <div className="alert alert-danger">
-                            <p role="status">{jobErrorHint(latest.error_code) || "任务失败。请打开运行日志查看详情。"}</p>
+                            <p role="status">{jobFailureText(latest)}</p>
                             {(latest.error_message || latest.error_code) && <button type="button" className="text-action" aria-expanded={failureDetailsOpen}
-                              onClick={() => setFailureDetailsOpen((current) => !current)}>{failureDetailsOpen ? "收起详情" : "查看详情"}</button>}
-                            {failureDetailsOpen && <pre className="raw-detail"><code>{latest.error_message || latest.error_code}</code></pre>}
+                              onClick={() => setFailureDetailsOpen((current) => !current)}>{failureDetailsOpen ? "收起原始信息" : "原始信息"}</button>}
+                            {failureDetailsOpen && <pre className="raw-detail" aria-label="计算节点返回的原始信息"><code>{latest.error_message || latest.error_code}</code></pre>}
                           </div>
                         )}
                         <details className="stage-card">

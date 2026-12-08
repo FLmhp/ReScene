@@ -1760,10 +1760,23 @@ describe("job status reconciliation", () => {
 
     act(() => handler()({ ...jobFixture("FAILED", 0.6, "2026-01-01T00:10:00Z"), reconstruction_id: null } as JobEvent));
     await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("FAILED"));
+    expect(screen.queryByRole("progressbar", { name: "任务进度" })).toBeNull();
+    expect(screen.getByText(/阶段记录停在失败前的进度/)).toBeTruthy();
 
     act(() => handler()({ stage: "training", status: "running", progress: 0.9, message: null, metrics: {} }));
-    await waitFor(() => expect(screen.getByRole("progressbar", { name: "任务进度" }).getAttribute("aria-valuenow")).toBe("90"));
     expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("FAILED");
+    expect(screen.queryByRole("progressbar", { name: "任务进度" })).toBeNull();
+  });
+
+  it("stops showing the last progress once a job is cancelled", async () => {
+    const handler = await openQueuedJob();
+    act(() => handler()({ ...jobFixture("RUNNING", 0.4, "2026-01-01T00:05:00Z") } as JobEvent));
+    await waitFor(() => expect(screen.getByRole("progressbar", { name: "任务进度" }).getAttribute("aria-valuenow")).toBe("40"));
+
+    act(() => handler()({ ...jobFixture("CANCELLED", 0.4, "2026-01-01T00:06:00Z") } as JobEvent));
+    await waitFor(() => expect(document.querySelector(".job-state")?.getAttribute("data-status")).toBe("CANCELLED"));
+    expect(screen.queryByRole("progressbar", { name: "任务进度" })).toBeNull();
+    expect(screen.getByText(/任务已取消，未完成的阶段不会再更新/)).toBeTruthy();
   });
 
   it("keeps one subscription and one copy of replayed stage events", async () => {
