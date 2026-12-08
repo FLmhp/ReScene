@@ -1,6 +1,27 @@
 /* Desktop viewer cache states, loaded after the shared workbench styles.
    Colors come from design tokens so light, dark, and system stay legible. */
 
+/* Desktop native material (Mica/Sidebar): the window itself is the material.
+   WebView2 paints the document canvas above the compositor effect, so `html`
+   must stay transparent too — the shared sheet only clears `body` and `.shell`. */
+:root[data-material="native"],
+:root[data-material="native"] body {
+  background: transparent;
+}
+
+/* The native rule above out-specifies the shared solid fallbacks; restate them
+   for the sidebar so reduced transparency and "solid" stay opaque. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root[data-material="native"] .shell > .app-sidebar {
+    background: var(--panel);
+    border-right-color: var(--border);
+  }
+}
+:root[data-material="native"][data-surface="solid"] .shell > .app-sidebar {
+  background: var(--panel);
+  border-right-color: var(--border);
+}
+
 .desktop-viewer-status,
 .desktop-viewer-failure {
   display: flex;

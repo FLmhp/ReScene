@@ -14,5 +14,7 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    // Rust artifacts are locked while `tauri dev` compiles; watching them crashes Vite on Windows.
+    watch: { ignored: ["**/src-tauri/**"] },
   },
 });
