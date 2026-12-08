@@ -5,7 +5,7 @@ import {
   projectLibraryPage, projectState, quickActionMatches, type ProjectFilter, type ProjectSummary, type QuickActionDestination,
 } from "@rescene/schemas";
 import type { Palette } from "@rescene/design-tokens";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AppState, Pressable, StyleSheet, View } from "react-native";
 
 import { client, currentQueueOwner, isQueueOwnerCurrent, queueClient } from "../api";
@@ -15,13 +15,13 @@ import { Inbox } from "./Inbox";
 import { enqueue, replayQueued } from "../queue";
 import { useAppearance } from "../appearance";
 import { radii, spacing } from "../theme";
-import { Button, Card, Chip, ErrorText, EmptyState, Field, ScaledText as Text, Screen, Sheet, useTextStyles } from "../ui";
+import { Button, Card, Chip, ErrorText, EmptyState, Field, PressableScale, ScaledText as Text, Screen, Sheet, useTextStyles } from "../ui";
 
 type ProjectsPage = "projects" | "new-project" | "claim-invite" | "notifications";
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
 const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", viewer: "只读" } as const;
 
-export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnToProject, onOpen, onJob, returnToProject }: {
+export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnToProject, onOpen, onJob, returnToProject, tabs, onUnreadChange }: {
   page: ProjectsPage | null;
   onNavigate: (page: ProjectsPage) => void;
   onSettings: () => void;
@@ -30,6 +30,8 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   returnToProject?: boolean;
   onOpen: (project: { id: string; name: string }) => void;
   onJob?: (jobId: string) => void;
+  tabs?: ReactNode;
+  onUnreadChange?: (count: number) => void;
 }) {
   const { theme, density } = useAppearance();
   const textStyles = useTextStyles();
@@ -39,6 +41,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState("");
   const [unread, setUnread] = useState(0);
+  const [inboxDetail, setInboxDetail] = useState(false);
   const [name, setName] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ProjectFilter>("all");
@@ -89,6 +92,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
   }, []);
 
   useEffect(() => { void load(); void loadUnread(); }, [load, loadUnread]);
+  useEffect(() => { onUnreadChange?.(unread); }, [onUnreadChange, unread]);
 
   const previousPage = useRef(page);
   useEffect(() => {
@@ -250,6 +254,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
       onRefresh={page === "projects" ? refreshProjects : undefined}
       refreshing={refreshing}
       backLabel={returnToProject && rootPage ? "返回项目" : "返回"}
+      tabs={page === "notifications" && inboxDetail ? undefined : tabs}
     >
       {error ? <ErrorText>{error}</ErrorText> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={textStyles.muted}>{notice}</Text> : null}
@@ -292,7 +297,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
             <View key={row} style={styles.tileRow}>
               {pair.map((item) => {
                 const status = statusOf(item);
-                return <Pressable
+                return <PressableScale
                   accessibilityHint="打开项目"
                   accessibilityLabel={item.name}
                   accessibilityRole="button"
@@ -307,7 +312,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
                     <Chip color={status.color} label={status.label} />
                   </View>
                   <Text numberOfLines={1} style={[textStyles.muted, textStyles.numeric]}>{item.asset_count} 张素材</Text>
-                </Pressable>;
+                </PressableScale>;
               })}
               {pair.length === 1 ? <View style={styles.tileSpacer} /> : null}
             </View>
@@ -316,7 +321,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
           {library.items.map((item, index) => {
             const status = statusOf(item);
             const last = index === library.items.length - 1;
-            if (prefs.view === "compact") return <Pressable
+            if (prefs.view === "compact") return <PressableScale
               accessibilityHint="打开项目"
               accessibilityLabel={item.name}
               accessibilityRole="button"
@@ -329,8 +334,8 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
                 <Chip color={status.color} label={status.label} />
                 <Text aria-hidden style={styles.chevron}>›</Text>
               </View>
-            </Pressable>;
-            return <Pressable
+            </PressableScale>;
+            return <PressableScale
               accessibilityHint="打开项目"
               accessibilityLabel={item.name}
               accessibilityRole="button"
@@ -352,7 +357,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
                 {prefs.view === "detail" ? <Text numberOfLines={1} style={[textStyles.muted, textStyles.numeric]}>更新 {status.updated} · 创建 {formatDateTime(item.created_at)}</Text> : null}
               </View>
               {prefs.view === "list" ? <Text aria-hidden style={styles.chevron}>›</Text> : null}
-            </Pressable>;
+            </PressableScale>;
           })}
         </Card>) : null}
         {!listError && projects.length > 0 ? <CollectionFooter direction={prefs.direction} noun="个项目" shown={arranged.length} sortLabel={projectSortLabel} total={projects.length} /> : null}
@@ -371,7 +376,7 @@ export function ProjectsScreen({ page, onNavigate, onSettings, onBack, onReturnT
         <Button disabled={busy || !inviteCode.trim()} label="领取邀请" onPress={acceptInvitation} />
       </Card> : null}
       {page === "notifications" ? (
-        <Inbox projects={projects} onJob={onJob} onOpen={onOpen} onUnreadChange={setUnread} />
+        <Inbox projects={projects} onDetailChange={setInboxDetail} onJob={onJob} onOpen={onOpen} onUnreadChange={setUnread} />
       ) : null}
       </Screen>
       {page === "projects" ? <Sheet
@@ -437,8 +442,8 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     borderBottomColor: theme.divider,
   },
   quickRowLast: { borderBottomWidth: 0 },
-  quickRowText: { flex: 1, color: theme.fg, fontSize: 16, lineHeight: 22 },
-  quickEmpty: { color: theme.muted, fontSize: 14, lineHeight: 20, textAlign: "center" },
+  quickRowText: { flex: 1, color: theme.fg, fontSize: 16, lineHeight: 24 },
+  quickEmpty: { color: theme.muted, fontSize: 14, lineHeight: 21, textAlign: "center" },
   projectList: { padding: 0, gap: 0, overflow: "hidden" },
   projectRow: {
     flexDirection: "row",

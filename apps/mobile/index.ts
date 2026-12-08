@@ -1,6 +1,7 @@
 import { registerRootComponent } from "expo";
 import * as SplashScreen from "expo-splash-screen";
 import { createElement } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { initialWindowMetrics, SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AppRoot } from "./src/AppRoot";
@@ -10,9 +11,13 @@ void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 function MobileRoot() {
   return createElement(
-    SafeAreaProvider,
-    { initialMetrics: initialWindowMetrics },
-    createElement(AppRoot),
+    GestureHandlerRootView,
+    { style: { flex: 1 } },
+    createElement(
+      SafeAreaProvider,
+      { initialMetrics: initialWindowMetrics },
+      createElement(AppRoot),
+    ),
   );
 }
 

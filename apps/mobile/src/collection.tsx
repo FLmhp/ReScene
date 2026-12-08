@@ -261,7 +261,7 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     borderRadius: radii.sm,
     backgroundColor: theme.panel,
   },
-  selectText: { flex: 1, minWidth: 0, color: theme.fg, fontSize: 14, lineHeight: 20 },
+  selectText: { flex: 1, minWidth: 0, color: theme.fg, fontSize: 14, lineHeight: 21 },
   selectChevron: { fontSize: 12, lineHeight: 16 },
   iconButton: {
     width: 44,
@@ -307,7 +307,7 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
     borderColor: theme.divider,
   },
   optionActive: { backgroundColor: theme.bgDeep, borderColor: theme.border },
-  optionText: { color: theme.fg, fontSize: 16, lineHeight: 22 },
+  optionText: { color: theme.fg, fontSize: 16, lineHeight: 24 },
   optionTextActive: { fontWeight: "600" },
-  optionCheck: { color: theme.accent, fontSize: 16, lineHeight: 22, fontWeight: "700" },
+  optionCheck: { color: theme.accent, fontSize: 16, lineHeight: 24, fontWeight: "700" },
 }));

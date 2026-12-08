@@ -3,12 +3,12 @@ import { MAX_AVATAR_BYTES, type User } from "@rescene/schemas";
 import * as DocumentPicker from "expo-document-picker";
 import { File, Paths } from "expo-file-system";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Image, View } from "react-native";
+import { Image, View } from "react-native";
 
 import { currentQueueOwner, isQueueOwnerCurrent, queueClient } from "./api";
 import { Avatar } from "./Avatar";
 import { spacing } from "./theme";
-import { Button, Card, ErrorText, Field, ScaledText as Text, useTextStyles } from "./ui";
+import { Button, Card, ErrorText, Field, ScaledText as Text, useConfirm, useTextStyles } from "./ui";
 
 type Preview = { base64: string; mimeType: string };
 type Action = "picker" | "username" | "save" | "remove";
@@ -20,6 +20,7 @@ export function AccountProfile({ user, onChangeUser, onChangePassword, onSignOut
   onSignOut: () => void;
 }) {
   const styles = useTextStyles();
+  const confirm = useConfirm();
   const [username, setUsername] = useState(user.username ?? "");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
@@ -127,12 +128,17 @@ export function AccountProfile({ user, onChangeUser, onChangePassword, onSignOut
               <Button label="取消预览" variant="outline" onPress={() => setPreview(null)} disabled={busy !== null} />
             </>
           ) : user.avatar_revision ? (
-            <Button label="移除头像" variant="outline" disabled={busy !== null} onPress={() => Alert.alert(
-              "移除头像", "移除后将显示用户名或邮箱的首字符。", [
-                { text: "取消", style: "cancel" },
-                { text: "移除头像", style: "destructive", onPress: () => changeAvatar("remove") },
-              ],
-            )} />
+            <Button label="移除头像" variant="outline" disabled={busy !== null} onPress={() => {
+              void (async () => {
+                const confirmed = await confirm({
+                  title: "移除头像",
+                  message: "确定移除当前头像？移除后将显示姓名首字。",
+                  confirmLabel: "移除",
+                  destructive: true,
+                });
+                if (confirmed) changeAvatar("remove");
+              })();
+            }} />
           ) : null}
         </View>
         <Field label="用户名" value={username} onChangeText={setUsername} onSubmitEditing={saveUsername} returnKeyType="done" />
