@@ -3833,6 +3833,86 @@ h1, h2, h3, h4 { letter-spacing: normal; }
 .selection-tools span { color: var(--muted); font-size: 0.8125rem; }
 .upload-panel > p { margin: 8px 0; }
 
+/* ---------- Image editor (bounded extension of the upload panel) ---------- */
+
+.image-edit-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.image-edit-entry button { width: auto; }
+.image-edit-entry button,
+.image-edit-panel button,
+.image-edit-panel select { min-height: 44px; transition: none; }
+.image-edit-entry button:active:not(:disabled),
+.image-edit-panel button:active:not(:disabled) { background: var(--accent-soft); transform: none; }
+.image-edit-entry input[type="file"] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.image-edit-panel {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--panel-alt);
+}
+.image-edit-header h2 { margin: 0; font-size: 1rem; }
+.image-edit-header h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; }
+.image-edit-subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.8125rem; }
+.image-edit-layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.image-edit-preview,
+.image-edit-settings { display: grid; gap: 10px; min-width: 0; align-content: start; }
+.image-edit-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 320px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-deep);
+}
+.image-edit-frame canvas { display: block; max-width: 100%; max-height: 100%; width: auto; height: auto; background: var(--panel); }
+.image-edit-placeholder,
+.image-edit-status { margin: 0; color: var(--muted); font-size: 0.8125rem; text-align: center; }
+.image-edit-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.image-edit-name { flex-basis: 100%; margin: 0; overflow: hidden; color: var(--fg); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.image-edit-dimensions { margin: 0; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.image-edit-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.6875rem;
+  white-space: nowrap;
+}
+.image-edit-navigation { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.image-edit-position { min-width: 8ch; color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; text-align: center; }
+.image-edit-rotation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.image-edit-label { color: var(--fg); font-size: 0.875rem; }
+.image-edit-panel button.image-edit-icon { width: 44px; min-width: 44px; padding: 0; font-family: system-ui, sans-serif; font-size: 1.25rem; line-height: 1; }
+.image-edit-panel button.image-edit-icon[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.image-edit-angle { color: var(--muted); font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.image-edit-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.image-edit-field { display: grid; gap: 6px; min-width: 0; }
+.image-edit-help { margin: 0; color: var(--muted); font-size: 0.75rem; }
+.image-edit-error { display: grid; justify-items: start; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); }
+.image-edit-error p { margin: 0; color: var(--danger); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.image-edit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-soft); }
+.image-edit-actions button { width: auto; }
+.image-edit-actions .image-edit-primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.image-edit-actions .image-edit-primary:hover:not([aria-disabled="true"]),
+.image-edit-actions .image-edit-primary:active:not([aria-disabled="true"]) { border-color: var(--accent-strong); background: var(--accent-strong); }
+.image-edit-actions .image-edit-primary[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+.image-edit-panel button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .image-edit-layout { grid-template-columns: minmax(0, 1fr); }
+  .image-edit-frame { height: 220px; }
+}
+
+@media (max-width: 520px) {
+  .image-edit-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
 .assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; }
 .asset-row {
   display: flex;

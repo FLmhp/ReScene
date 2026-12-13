@@ -41,6 +41,7 @@ import { SettingsView, type SettingsCategory } from "./SettingsView";
 import type { AppearanceSelection } from "./ThemeControl";
 import { AssetPreview } from "./AssetPreview";
 import { CollectionToolbar } from "./CollectionToolbar";
+import { ImageEditPanel } from "./ImageEditPanel";
 import { ProjectCard, ProjectTable } from "./ProjectCard";
 import { StartupSplash } from "./StartupSplash";
 
@@ -170,6 +171,13 @@ const PANES = [
 const NOTIFY_PAGE_SIZE = 20;
 type UploadItem = { name: string; progress: number; status: string; file?: File; projectId?: string; retryable?: boolean };
 type UploadBatch = { items: UploadItem[]; busy: boolean };
+type ImageEditScope = { id: number; projectId: string; userId: string };
+type ImageEditSession = ImageEditScope & { files: File[] };
+const WRITABLE_ROLES: Record<EffectiveRole, boolean> = { owner: true, admin: true, member: true, viewer: false };
+
+function writableWorkspace(workspace: ProjectWorkspace | null, projectId: string): boolean {
+  return Boolean(workspace && workspace.id === projectId && WRITABLE_ROLES[workspace.effective_role]);
+}
 type TimelineRow = { key: string; jobId: string; stage: string; status: string; progress: number; message?: string | null; metrics: Record<string, unknown> };
 type RefreshFailure = { message: string; at: number };
 
@@ -306,7 +314,27 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
   const [assetPrefs, setAssetPrefs] = useState(() => parseAssetPrefs(null));
   const [liveJob, setLiveJob] = useState<Job | null>(null);
   const [uploadBatches, setUploadBatches] = useState<Record<string, UploadBatch>>({});
+  const uploadBatchesRef = useRef(uploadBatches);
+  uploadBatchesRef.current = uploadBatches;
   const uploadAbort = useRef<AbortController | null>(null);
+  const [imageEditSession, setImageEditSession] = useState<ImageEditSession | null>(null);
+  const imageEditSessionRef = useRef(imageEditSession);
+  imageEditSessionRef.current = imageEditSession;
+  const imageEditSequence = useRef(0);
+  const imageEditPicker = useRef<ImageEditScope | null>(null);
+  const imageEditTriggerRef = useRef<HTMLButtonElement>(null);
+  const imageEditInputRef = useRef<HTMLInputElement>(null);
+  const attachImageEditInput = useCallback((input: HTMLInputElement | null) => {
+    imageEditInputRef.current = input;
+    if (!input) return;
+    const cancel = () => { imageEditPicker.current = null; };
+    input.addEventListener("cancel", cancel);
+    return () => {
+      input.removeEventListener("cancel", cancel);
+      imageEditInputRef.current = null;
+      cancel();
+    };
+  }, []);
   const [creating, setCreating] = useState(false);
   const createLock = useRef(false);
   const projectAttempt = useRef<{ name: string; key: string } | null>(null);
@@ -438,6 +466,8 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
   const previousUnreadCount = useRef<number | null>(null);
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
+  const meRef = useRef(me);
+  meRef.current = me;
   const selectedAssetsRef = useRef(selectedAssets);
   selectedAssetsRef.current = selectedAssets;
   useEffect(() => { setSelectedAssets(selected ? storedSelection(selected) : []); }, [selected]);
@@ -593,6 +623,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
       : current);
   }, [me?.id, token]);
   const expire = useCallback(() => {
+    imageEditPicker.current = null;
     workspaceRequest.current += 1;
     setSessionAppearance(null);
     clearStoredSelections();
@@ -835,6 +866,23 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
   useEffect(() => { setScene(null); setArtifacts([]); }, [reconstructionId]);
   const canManage = detail?.effective_role === "owner" || detail?.effective_role === "admin";
   const canWrite = canManage || detail?.effective_role === "member";
+  const imageEditContext = view === "project" && rootPage === "projects" && pane === "materials" && !page;
+  const imageEditContextRef = useRef(imageEditContext);
+  imageEditContextRef.current = imageEditContext;
+  const imageEditOpen = imageEditSession !== null
+    && selected === imageEditSession.projectId
+    && token !== ""
+    && me?.id === imageEditSession.userId
+    && writableWorkspace(detail, imageEditSession.projectId)
+    && imageEditContext;
+  useEffect(() => {
+    if (imageEditSession && !imageEditOpen) setImageEditSession(null);
+  }, [imageEditOpen, imageEditSession]);
+  useEffect(() => {
+    const pending = imageEditPicker.current;
+    if (pending && (!imageEditContext || !token || pending.userId !== me?.id ||
+      pending.projectId !== selected || !writableWorkspace(detail, pending.projectId))) imageEditPicker.current = null;
+  }, [detail, imageEditContext, me?.id, selected, token]);
   const activeJobId = latest && ACTIVE[latest.status] ? latest.id : undefined;
   useEffect(() => {
     if (!token || !activeJobId) return;
@@ -1054,6 +1102,8 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
     if (id === selected && id) return;
     pendingPage.current = null; setPageRequest(null); setFailedPage(null);
     setPage(""); setRootPage("projects");
+    imageEditPicker.current = null;
+    setImageEditSession(null);
     setSelected(id);
     setSelectedJob("");
     setAssetPages([""]);
@@ -1459,10 +1509,27 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
     setMessage("正在取消上传…");
     setUploadBatches((batches) => batches[projectId] ? { ...batches, [projectId]: { ...batches[projectId], items: batches[projectId]!.items.map((item) => item.status === "上传中" ? { ...item, status: "正在取消…" } : item) } } : batches);
   }
-  async function upload(files: FileList | null) {
-    const projectId = selected;
-    if (!files?.length || !projectId || uploadBatches[projectId]?.busy || !canWrite) return;
-    const list = Array.from(files);
+  async function runUploads(list: File[], projectId: string) {
+    try {
+      for (let index = 0; index < list.length; index++) {
+        const controller = new AbortController();
+        uploadAbort.current = controller;
+        await transfer(list[index], projectId, index, controller);
+      }
+      if (selectedRef.current === projectId) await refresh();
+    } catch (error) {
+      if (selectedRef.current === projectId) setMaterialError(explainError(error, "无法刷新素材"));
+    } finally {
+      settleUploads(projectId);
+    }
+  }
+  async function upload(projectId: string, list: File[], isEditCurrent?: () => boolean): Promise<"queued" | "cancelled" | "failed"> {
+    const editing = isEditCurrent !== undefined;
+    const current = isEditCurrent ?? (() => true);
+    if (!list.length || !projectId || uploadBatchesRef.current[projectId]?.busy ||
+      !writableWorkspace(detailRef.current, projectId) || !current() ||
+      (editing && selectedRef.current !== projectId)) return "failed";
+    let queued = false;
     setUploadBatches((batches) => ({ ...batches, [projectId]: { busy: true, items: [] } }));
     setMaterialError("");
     try {
@@ -1479,6 +1546,7 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
           return context.getImageData(0, 0, SAMPLE_SIDE, SAMPLE_SIDE).data;
         } finally { bitmap.close(); }
       });
+      if (!current()) return "cancelled";
       setMessage("");
       if (warnings.length) {
         const approved = await confirm({
@@ -1487,23 +1555,67 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
           confirmLabel: "仍然上传",
           cancelLabel: "重新选择",
         });
-        if (!approved) return;
+        if (!approved) return "cancelled";
+        if (!current()) return "cancelled";
       }
+      if (!writableWorkspace(detailRef.current, projectId) || (editing && selectedRef.current !== projectId)) return "cancelled";
       setUploadBatches((batches) => ({ ...batches, [projectId]: { busy: true, items: list.map((file) => ({ name: file.name, progress: 0, status: "等待上传", file, projectId })) } }));
-      for (let index = 0; index < list.length; index++) {
-        const controller = new AbortController();
-        uploadAbort.current = controller;
-        await transfer(list[index], projectId, index, controller);
-      }
-      if (selectedRef.current === projectId) await refresh();
+      queued = true;
+      void runUploads(list, projectId);
+      return "queued";
     } catch (error) {
-      if (selectedRef.current === projectId) {
+      if (selectedRef.current === projectId && current()) {
         setMessage("");
         setMaterialError(error instanceof MediaPreflightError ? error.message : explainError(error, "素材检查失败"));
+        return "failed";
       }
+      return "cancelled";
     } finally {
-      settleUploads(projectId);
+      if (!queued) {
+        settleUploads(projectId);
+        setMessage((current) => current === "正在检查素材…" ? "" : current);
+      }
     }
+  }
+  function startImageEditPicker(): void {
+    const input = imageEditInputRef.current;
+    const projectId = selectedRef.current;
+    const userId = meRef.current?.id;
+    if (!input || !projectId || !userId || imageEditSessionRef.current || uploadBatchesRef.current[projectId]?.busy ||
+      !imageEditContextRef.current || !writableWorkspace(detailRef.current, projectId) || client.getToken() !== token) return;
+    imageEditPicker.current = { id: ++imageEditSequence.current, projectId, userId };
+    input.click();
+  }
+  function chooseImageEdit(files: File[]): void {
+    const scope = imageEditPicker.current;
+    imageEditPicker.current = null;
+    if (!scope || !files.length || selectedRef.current !== scope.projectId || meRef.current?.id !== scope.userId ||
+      !imageEditContextRef.current || !writableWorkspace(detailRef.current, scope.projectId) ||
+      imageEditSessionRef.current || uploadBatchesRef.current[scope.projectId]?.busy || client.getToken() !== token) return;
+    setMaterialError("");
+    setMessage("");
+    setImageEditSession({ ...scope, files });
+  }
+  function closeImageEdit(focus = true): void {
+    setImageEditSession(null);
+    if (focus) requestAnimationFrame(() => {
+      if (imageEditTriggerRef.current?.isConnected) imageEditTriggerRef.current.focus();
+    });
+  }
+  async function handoffImageEdit(files: File[], isCurrent: () => boolean): Promise<"queued" | "cancelled" | "failed"> {
+    const session = imageEditSessionRef.current;
+    const current = (): boolean => Boolean(session &&
+      imageEditSessionRef.current === session &&
+      selectedRef.current === session.projectId &&
+      client.getToken() !== "" &&
+      meRef.current?.id === session.userId &&
+      writableWorkspace(detailRef.current, session.projectId) &&
+      imageEditContextRef.current &&
+      isCurrent());
+    if (!session || !current()) return "cancelled";
+    const outcome = await upload(session.projectId, files, current);
+    if (outcome !== "failed" && imageEditSessionRef.current === session) closeImageEdit();
+    return outcome;
   }
   async function retryUpload(index: number) {
     const projectId = selected;
@@ -2239,13 +2351,28 @@ function WorkbenchShell({ client, uploader, viewer: Viewer, tokenStore, webBaseU
                       <span aria-live="polite">{(selectionBytes(selectedAssets) / 1024 ** 2).toFixed(1)} MiB</span>
                     </div> : null}
                     {canWrite && (
-                      <label className="dropzone">
-                        <input type="file" multiple accept=".jpg,.jpeg,.png,.mp4,.mov,.mkv,.avi,.webm,.m4v" disabled={uploading} onChange={(event) => { void upload(event.target.files); event.currentTarget.value = ""; }} />
+                      <label className="dropzone" aria-disabled={uploading || imageEditOpen}>
+                        <input type="file" multiple aria-label="选择图片或视频" accept=".jpg,.jpeg,.png,.mp4,.mov,.mkv,.avi,.webm,.m4v" disabled={uploading || imageEditOpen} onChange={(event) => {
+                          const input = event.currentTarget;
+                          const list = input.files ? Array.from(input.files) : [];
+                          input.value = "";
+                          void upload(selected, list);
+                        }} />
                         <strong>{uploading ? "上传中" : "选择图片或视频"}</strong>
                         <small>一组 JPG / PNG 图片或一个视频</small>
                         <small>单文件 ≤ 5 GiB，单任务 ≤ 8 GiB</small>
                       </label>
                     )}
+                    {canWrite && <div className="image-edit-entry">
+                      <button ref={imageEditTriggerRef} type="button" disabled={uploading || imageEditOpen} onClick={startImageEditPicker}>编辑后上传图片</button>
+                      <input ref={attachImageEditInput} type="file" multiple tabIndex={-1} aria-label="选择要编辑的图片" accept=".jpg,.jpeg,.png" disabled={uploading || imageEditOpen} onChange={(event) => {
+                        const input = event.currentTarget;
+                        const files = input.files ? Array.from(input.files) : [];
+                        input.value = "";
+                        chooseImageEdit(files);
+                      }} />
+                    </div>}
+                    {imageEditOpen && imageEditSession && <ImageEditPanel key={imageEditSession.id} files={imageEditSession.files} onCancel={() => closeImageEdit()} onHandoff={handoffImageEdit} />}
                     {uploads.map((item, index) => (
                       <UploadRow key={`${index}-${item.name}`} item={item} uploading={uploading}
                         onCancel={() => cancelUpload(selected)} onRetry={() => runAction(() => retryUpload(index))} />
