@@ -66,14 +66,14 @@ Routes come from `src/rescene/config.py::PROFILES`:
 
 The step counts are per-scene Gaussian optimization steps, not retraining of VGGT: VGGT runs inference with pretrained weights.
 
-| Client | State |
-|---|---|
-| Web workbench | <https://app.rescene.xyz/> |
-| Windows | Setup EXE in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not code-signed |
-| Linux | DEB and AppImage in the [latest release](https://github.com/FLmhp/ReScene/releases/latest) |
-| macOS | DMG in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not signed or notarized |
-| Android | APK in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); release-signed; not distributed through an app store |
-| WeChat mini program | Trial version available in WeChat |
+| Client | Official release | Current device verification |
+|---|---|---|
+| Web workbench | <https://app.rescene.xyz/> | Public entry returned 200 at the 2026-12-13 observation; no new v1.1.0 browser run |
+| Windows | Setup EXE in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not code-signed | v1.0.0 was installed and used on Windows 11; v1.1.0 was not installed in this round |
+| Linux | DEB and AppImage in the [latest release](https://github.com/FLmhp/ReScene/releases/latest) | Not verified on a device for this version |
+| macOS | DMG in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); not signed or notarized | Not verified on a device for this version |
+| Android | APK in the [latest release](https://github.com/FLmhp/ReScene/releases/latest); release-signed; not distributed through an app store | v1.0.0 tablet flow was verified; the v1.1.0 APK was not installed on a device |
+| WeChat mini program | Historical trial version exists | The current trial version and real-device acceptance are unconfirmed |
 
 The Web workbench, Tauri desktop app, Android app, and WeChat mini program can show a single RS logo scan while starting. The screen gives way as soon as the app is ready and stays static with reduced motion. The separate website, standalone Viewer and share pages, and plain CLI do not use this opening animation.
 
@@ -81,7 +81,7 @@ Task details show the current attempt's start and finish times when the API reco
 
 Project collaboration is by invitation: the inviter issues a one-time claim code bound to an invited email address and forwards the code to that person by hand. ReScene does not send invitation emails.
 
-On this branch, **Settings** separates account and security, notification preferences, device appearance, and legal texts. Existing accounts can keep signing in by email without choosing a username. A saved username also works with password sign-in; email-code flows still use an email address. Account changes and subscriptions apply across devices. Appearance is saved only on the device and applies after session verification; signed-out workbenches follow the system with the default ultramarine colorway.
+**Settings** separates account and security, notification preferences, device appearance, and legal texts. Existing accounts can keep signing in by email without choosing a username. A saved username also works with password sign-in; email-code flows still use an email address. Account changes and subscriptions apply across devices. Appearance is saved only on the device and applies after session verification; signed-out workbenches follow the system with the default ultramarine colorway.
 
 **Quick Actions** opens a loaded project or takes you to New Project, Claim Invitation, Projects, Notifications, or Settings. It never submits a form. Open it from the workbench on all four clients, or press `Ctrl+K` / `⌘+K` from a non-editing area on Web and desktop. In **Search settings**, try “日志字号” to jump to the run log options.
 
@@ -161,14 +161,15 @@ Use `rescene` as before for scripts, redirected output, and automation. Cancelli
 | Change code, open a PR, validate or release | [Contributing guide](CONTRIBUTING.md) |
 | Deploy, upgrade, back up or roll back | [Deployment and operations](docs/单5090系统部署与运维.md) |
 | Check what the current release contains | [CHANGELOG](CHANGELOG.md) |
+| Check what the current release was verified against | [v1.1.0 acceptance report](docs/v1.1.0-验收测试报告.md) |
 
-Deployment acceptance details for a given build live in its release notes, not in this file.
+Deployment acceptance details for a given build live in its release notes and the linked acceptance report, not in this file.
 
 The project's own source code and documentation are [MIT licensed](LICENSE), © 2026 ReScene contributors. That license does not extend to everything the project can run:
 
 - **VGGT-1B weights** — [facebook/VGGT-1B](https://huggingface.co/facebook/VGGT-1B) is CC BY-NC 4.0 (non-commercial). Running the FAST and BALANCED routes does not grant commercial rights to those weights.
 - **Inter font** — SIL Open Font License 1.1, see [Inter-LICENSE.txt](packages/design-tokens/assets/Inter-LICENSE.txt).
-- **Knock Community Hall** — ReScene's SPZ demo export comes from cropping and converting a public SOG scan. The homepage loads it on click and `/demo/` opens it directly. See the [attribution and processing notes](apps/site/public/knock-community-hall.LICENSE.txt).
+- **Flat-roof building** — ReScene's SPZ demo export is cropped and converted from the *flat-roof* scene in Matthew Guertin's Drone Building Scans (CC BY 4.0). The homepage loads it on click and `/demo/` opens it directly. See the [attribution and processing notes](apps/site/public/flat-roof.LICENSE.txt).
 - **ETH3D data** — used in experiments under the ETH3D dataset terms at <https://www.eth3d.net/>.
 - **plyfile** — [GPLv3](https://pypi.org/project/plyfile/), a runtime dependency of the Python engine.
 

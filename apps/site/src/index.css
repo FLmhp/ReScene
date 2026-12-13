@@ -901,8 +901,7 @@ a.hero-load:hover {
   height: auto;
 }
 
-/* A phone reads the chain top to bottom: the wide five-column drawing would be
-   9px type, so the same five nodes stack with their arrows and labels. */
+/* Stack the client and API above two independent service branches on phones. */
 .architecture-frame .architecture-diagram-mobile { display: none; }
 
 .architecture-frame .diagram-arrow-line {

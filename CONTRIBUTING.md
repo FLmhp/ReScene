@@ -85,9 +85,9 @@ API 的后台任务从数据库发件箱领取投递。`已接受`只表示 SMTP
 
 `apps/site` 是静态 Vite 页面，不依赖 API、登录态或 GPU。开发使用 `pnpm --filter @rescene/site dev`（127.0.0.1:4320），生产构建为 `pnpm --filter @rescene/site build`，本地预览为 `pnpm --filter @rescene/site preview`（127.0.0.1:4321）。若 Windows 保留了该端口，可临时传入 `--port 14321`，不修改仓库默认端口。版本由根 `VERSION` 在构建时注入；修改后运行官网 typecheck/build，并在浏览器验证桌面、手机、无 JavaScript 导航与 FAQ。
 
-官网只公开品牌素材和清洗后的演示账号截图；不得复制整个 `artifacts`、生产账号、私有分享链接或安装包。公网发布与工作台升级独立，见部署文档第 15 节。
+官网只公开品牌素材和清洗后的演示账号截图；不得复制整个 `artifacts`、生产账号、私有分享链接或安装包。官网由 `scripts/deploy_site.sh` 从通过公开 CI 的提交独立发布，与 `v*` tag 触发的 API/Web 镜像发布相互独立；公网发布与工作台升级的边界见部署文档第 15 节。
 
-「从素材到场景」的 Web 截图用本地工作台、隔离 API fixture 和 Knock Community Hall 渲染图录制。Android Viewer、微信小程序项目截图取自历史验收，微信截图仅保留开发者工具内的模拟器画面。首屏模型的输入校验值与裁剪记录见 [模型署名文件](apps/site/public/knock-community-hall.LICENSE.txt)。模型文件不进入源码：构建从 `https://rescene.xyz` 获取固定路径，开发服务器首次请求才加载；离线时可将 `RESCENE_SITE_DEMO_MODEL_FILE` 设为模型的绝对路径。两种来源使用相同的字节数和 SHA-256 校验。替换模型时先发布经审核的内容寻址文件，再同步更新 Vite、部署验证脚本和 Caddy 的模型路径。
+「从素材到场景」的 Web 截图用本地工作台、隔离 API fixture 和 Knock Community Hall 渲染图录制；该场景是当年截图的来源，不代表当前首屏模型。Android Viewer、微信小程序项目截图取自历史验收，微信截图仅保留开发者工具内的模拟器画面。当前首屏固定模型为 `flat-roof`（Matthew Guertin / Drone Building Scans，CC BY 4.0），其输入校验值与裁剪记录见 [模型署名文件](apps/site/public/flat-roof.LICENSE.txt)。模型文件不进入源码：构建从 `https://rescene.xyz` 获取固定路径，开发服务器首次请求才加载；离线时可将 `RESCENE_SITE_DEMO_MODEL_FILE` 设为模型的绝对路径。两种来源使用相同的字节数和 SHA-256 校验。替换模型时先发布经审核的内容寻址文件，再同步更新 Vite、部署验证脚本和 Caddy 的模型路径。
 
 ### 其他客户端
 

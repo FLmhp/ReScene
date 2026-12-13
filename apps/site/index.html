@@ -97,7 +97,7 @@
             <span class="step-index" aria-hidden="true">01</span>
             <svg class="step-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
             <h3>上传素材</h3>
-            <p>从相机胶卷或文件选择器添加素材。</p>
+            <p>导入照片或视频。JPG 和 PNG 可先批量旋转、调整最长边或转换格式，在本机预览后再上传。</p>
           </div>
           <figure class="device">
             <img src="/media/workflow-web.webp" width="390" height="844" loading="lazy" decoding="async" alt="手机网页版的项目素材列表，浅色主题">
@@ -140,7 +140,7 @@
             <p>在 Viewer 中旋转、缩放和检查重建结果。</p>
           </div>
           <figure class="result-media">
-            <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1523w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 737px, 55vw" width="1523" height="951" loading="lazy" decoding="async" alt="Viewer 中的 Knock Community Hall 三维场景与视角控制">
+            <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1523w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 737px, 55vw" width="1523" height="951" loading="lazy" decoding="async" alt="Viewer 中的三维场景与视角控制">
           </figure>
         </article>
         <article class="result-card result-card--side result-card--delivery">
@@ -334,32 +334,42 @@
             <text x="214" y="334">租约与心跳</text>
           </g>
         </svg>
-        <svg class="architecture-diagram-mobile" viewBox="0 0 320 424" role="img" aria-labelledby="architecture-svg-title-m architecture-svg-desc-m" xmlns="http://www.w3.org/2000/svg">
+        <svg class="architecture-diagram-mobile" viewBox="0 0 320 352" role="img" aria-labelledby="architecture-svg-title-m architecture-svg-desc-m" xmlns="http://www.w3.org/2000/svg">
           <title id="architecture-svg-title-m">ReScene 系统架构与任务调度（竖排）</title>
-          <desc id="architecture-svg-desc-m">客户端经 HTTPS 调用 API；API 在 PostgreSQL 中保存项目、任务与租约，并签发上传与分享地址。GPU Worker 经 API 领取租约并上报心跳，从 OSS 读取素材并写入结果。</desc>
-          <rect x="8" y="8" width="304" height="64" rx="10"/>
+          <desc id="architecture-svg-desc-m">客户端经 HTTPS 调用 API，使用 API 签发的地址直传素材到 OSS，并按权限直接从 OSS 读取结果。API 在 PostgreSQL 中保存项目、任务与租约。GPU Worker 经 API 领取租约并上报心跳，直接从 OSS 读取素材并写入结果，不连接数据库。</desc>
+          <defs>
+            <marker id="diagram-arrow-mobile" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path class="diagram-arrowhead" d="M0 0 8 4 0 8z"/>
+            </marker>
+          </defs>
+          <g class="diagram-boxes">
+            <rect x="8" y="8" width="304" height="64" rx="10"/>
+            <rect x="8" y="96" width="304" height="64" rx="10"/>
+            <rect x="8" y="196" width="146" height="64" rx="10"/>
+            <rect x="166" y="196" width="146" height="64" rx="10"/>
+            <rect x="8" y="280" width="304" height="64" rx="10"/>
+          </g>
+          <g class="diagram-arrow-line" marker-end="url(#diagram-arrow-mobile)">
+            <path d="M160 72V96"/>
+            <path d="M81 160V196"/>
+            <path d="M239 196V160" stroke-dasharray="4 5"/>
+            <path d="M239 260V280"/>
+          </g>
+          <g class="diagram-edge-labels-m" aria-hidden="true">
+            <text x="176" y="88">HTTPS · 任务</text>
+            <text x="249" y="182">租约 · 心跳</text>
+            <text x="229" y="274" text-anchor="end">读素材 · 写结果</text>
+          </g>
           <text class="diagram-title" x="24" y="36">客户端</text>
           <text class="diagram-caption" x="24" y="56">Web · 桌面 · Android · 微信小程序</text>
-          <path class="diagram-arrow-line" d="M160 72v16" marker-end="url(#diagram-arrow)"/>
-          <text class="diagram-edge-labels-m" x="176" y="88">HTTPS · 任务</text>
-          <rect x="8" y="96" width="304" height="64" rx="10"/>
           <text class="diagram-title" x="24" y="124">API Server</text>
           <text class="diagram-caption" x="24" y="144">鉴权 · 项目 · 任务 · 签发地址</text>
-          <path class="diagram-arrow-line" d="M160 160v16" marker-end="url(#diagram-arrow)"/>
-          <text class="diagram-edge-labels-m" x="176" y="176">项目 · 任务 · 租约</text>
-          <rect x="8" y="184" width="304" height="64" rx="10"/>
-          <text class="diagram-title" x="24" y="212">PostgreSQL</text>
-          <text class="diagram-caption" x="24" y="232">Worker 状态与心跳</text>
-          <path class="diagram-arrow-line" d="M160 248v16" marker-end="url(#diagram-arrow)"/>
-          <text class="diagram-edge-labels-m" x="176" y="264">领取租约 · 读素材</text>
-          <rect x="8" y="272" width="304" height="64" rx="10"/>
-          <text class="diagram-title" x="24" y="300">Private OSS</text>
-          <text class="diagram-caption" x="24" y="320">素材 · 结果 · 仅签名地址可读</text>
-          <path class="diagram-arrow-line" d="M160 336v16" marker-end="url(#diagram-arrow)"/>
-          <text class="diagram-edge-labels-m" x="176" y="352">VGGT · COLMAP</text>
-          <rect x="8" y="360" width="304" height="64" rx="10"/>
-          <text class="diagram-title" x="24" y="388">GPU Worker</text>
-          <text class="diagram-caption" x="24" y="408">3DGS 场景优化 · 写回结果</text>
+          <text class="diagram-title" x="24" y="224">PostgreSQL</text>
+          <text class="diagram-caption" x="24" y="244">任务 · 租约</text>
+          <text class="diagram-title" x="182" y="224">GPU Worker</text>
+          <text class="diagram-caption" x="182" y="244">VGGT · COLMAP · 3DGS</text>
+          <text class="diagram-title" x="24" y="308">Private OSS</text>
+          <text class="diagram-caption" x="24" y="328">素材 · 结果 · 签名读取</text>
         </svg>
       </div>
     </div>
@@ -389,9 +399,10 @@
           <p class="version-note">源码版本 · <span class="tabular">%RESCENE_VERSION%</span></p>
           <dl class="platform-list">
             <div class="platform-row"><dt>Web</dt><dd><a class="link" href="https://app.rescene.xyz/">打开在线工作台</a></dd></div>
-            <div class="platform-row"><dt>Windows / Linux / macOS</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases">查看发行包</a></dd></div>
-            <div class="platform-row"><dt>Android</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases">查看 APK 发行状态</a></dd></div>
-            <div class="platform-row"><dt>微信小程序</dt><dd>体验版状态见发行说明</dd></div>
+            <div class="platform-row"><dt>Windows / Linux / macOS</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases/latest">查看桌面安装包</a></dd></div>
+            <div class="platform-row"><dt>Android</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/releases/latest">查看 Android APK</a></dd></div>
+            <div class="platform-row"><dt>微信小程序</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#微信小程序">当前体验版与真机状态以微信端为准</a></dd></div>
+            <div class="platform-row"><dt>命令行与终端</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#12-命令行与交互终端">从源码安装</a></dd></div>
           </dl>
         </div>
         <div class="span-6 start-7 platform-aside">
@@ -409,11 +420,15 @@
           <div class="faq">
             <details>
               <summary>素材有什么要求？</summary>
-              <p>图片建议 20–80 张，视频按帧计；分辨率与重叠见帮助。</p>
+              <p>图片建议 20–80 张，视频按帧计；详见<a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#4-上传排队与取消">用户手册的上传说明</a>。</p>
+            </details>
+            <details>
+              <summary>编辑会修改原图吗？</summary>
+              <p>不会。确认后只上传处理好的副本；取消不会新增素材。重新编码会移除 EXIF，JPG 不保留透明度。</p>
             </details>
             <details>
               <summary>为什么任务会排队？</summary>
-              <p>重建节点离线或没有空闲任务槽位时，新任务会排队。1.0.0 部署默认可并行重建：节点同时处理两个任务，两段几何轮流使用显卡，其余阶段可以重叠。</p>
+              <p>节点离线或槽位已满时，任务会排队。开启 5090 并行配置后，两个任务可以在不同阶段重叠运行，两段几何不会同时占用显卡。</p>
             </details>
             <details>
               <summary>如何下载结果？</summary>
@@ -445,13 +460,14 @@
           <ul>
             <li><a href="https://app.rescene.xyz/">工作台</a></li>
             <li><a href="https://github.com/FLmhp/ReScene">GitHub 项目</a></li>
-            <li><a href="https://github.com/FLmhp/ReScene/releases">发行包</a></li>
+            <li><a href="https://github.com/FLmhp/ReScene/releases/latest">发行包</a></li>
           </ul>
         </div>
         <div class="span-3 footer__col">
           <h3>信息</h3>
           <ul>
             <li><a href="#platforms">常见问题</a></li>
+            <li><a href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#12-命令行与交互终端">用户手册</a></li>
             <li><a href="/flat-roof.LICENSE.txt">素材许可</a></li>
             <li><a href="https://github.com/FLmhp/ReScene/blob/main/LICENSE">MIT 许可</a></li>
           </ul>
