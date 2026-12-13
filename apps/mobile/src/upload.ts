@@ -36,13 +36,14 @@ export function isStorageShortage(error: unknown): boolean {
   return error instanceof StorageShortageError;
 }
 
-function requireFreeSpace(bytes: number): void {
+/** Refuse a write the device cannot hold instead of surfacing a late native failure. */
+export function requireFreeSpace(bytes: number): void {
   const available = Paths.availableDiskSpace;
   if (Number.isFinite(available) && available > 0 && bytes > 0 && available < bytes) throw new StorageShortageError();
 }
 
 /** A native write reports a full disk as a platform message, not a typed error. */
-function isOutOfSpace(reason: unknown): boolean {
+export function isOutOfSpaceError(reason: unknown): boolean {
   const text = reason instanceof Error ? reason.message : String(reason ?? "");
   return /ENOSPC|no space left|not enough space|存储空间不足|磁盘空间不足/i.test(text);
 }
@@ -51,8 +52,12 @@ function deleteQuietly(file: File): void {
   try { if (file.exists) file.delete(); } catch { /* the launch sweep collects an orphaned body */ }
 }
 
-/** The picker's cache copy is redundant once the managed copy is verified. */
-async function removePickerCacheCopy(uri: string): Promise<void> {
+/**
+ * Delete an exact private cache copy. Callers only ever pass picker copies and
+ * editor output owned by this app; anything outside the cache (including the
+ * queue's managed directory) is left alone.
+ */
+export async function removePrivateCacheFile(uri: string): Promise<void> {
   const cache = FileSystem.cacheDirectory;
   if (!cache || !uri.startsWith(cache)) return;
   try { await FileSystem.deleteAsync(uri, { idempotent: true }); } catch { /* locked or already claimed */ }
@@ -91,24 +96,33 @@ function managedMediaName(id: string, name: string): string {
 /**
  * Copy a picked file into app storage before the queue may promise to keep it.
  * Returns the stored size so the entry records what was actually persisted.
+ *
+ * `keepSource` is for editor products whose preview/handoff may be retried:
+ * the queue gets its own copy and the private edit copy stays until the
+ * editor closes, so a failed enqueue never destroys the prepared bytes.
  */
 export async function persistPickedFile(
   owner: QueueOwner,
   id: string,
   file: PickedFile,
+  options?: { keepSource?: boolean },
 ): Promise<{ uri: string; size: number }> {
   const directory = managedMediaDirectory(owner);
-  await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
   requireFreeSpace(file.size + COPY_HEADROOM);
   const uri = directory + managedMediaName(id, file.name);
   try {
+    await FileSystem.makeDirectoryAsync(directory, { intermediates: true });
     let moved = false;
-    try {
-      // The picker copy is disposable, so claim it instead of duplicating a
-      // multi-gigabyte video when the cache and app storage share a volume.
-      await FileSystem.moveAsync({ from: file.uri, to: uri });
-      moved = true;
-    } catch {
+    if (!options?.keepSource) {
+      try {
+        // The picker copy is disposable, so claim it instead of duplicating a
+        // multi-gigabyte video when the cache and app storage share a volume.
+        await FileSystem.moveAsync({ from: file.uri, to: uri });
+        moved = true;
+      } catch {
+        await FileSystem.copyAsync({ from: file.uri, to: uri });
+      }
+    } else {
       await FileSystem.copyAsync({ from: file.uri, to: uri });
     }
     const stored = new File(uri);
@@ -116,11 +130,11 @@ export async function persistPickedFile(
     const size = stored.size;
     if (typeof size !== "number" || size <= 0) throw new Error("素材副本不可读，请检查设备存储。");
     if (file.size > 0 && size !== file.size) throw new Error("素材副本不完整，请重新选择该文件。");
-    if (!moved) await removePickerCacheCopy(file.uri);
+    if (!moved && !options?.keepSource) await removePrivateCacheFile(file.uri);
     return { uri, size };
   } catch (reason) {
     await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
-    throw isOutOfSpace(reason) ? new StorageShortageError() : reason;
+    throw isOutOfSpaceError(reason) ? new StorageShortageError() : reason;
   }
 }
 
@@ -227,7 +241,7 @@ async function postToOss(
     });
     if (result.status < 200 || result.status >= 300) throw new Error(`OSS 上传失败：HTTP ${result.status}`);
   } catch (reason) {
-    throw isOutOfSpace(reason) ? new StorageShortageError() : reason;
+    throw isOutOfSpaceError(reason) ? new StorageShortageError() : reason;
   } finally {
     deleteQuietly(body);
   }

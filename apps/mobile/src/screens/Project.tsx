@@ -5,20 +5,22 @@ import {
 } from "@rescene/schemas";
 import type { Asset, AssetFilter, MemberRole, Profile, ProjectSection, ProjectWorkspace, ProjectMember } from "@rescene/schemas";
 import * as DocumentPicker from "expo-document-picker";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, Alert, AppState, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from "react";
+import { AccessibilityInfo, Alert, AppState, findNodeHandle, Pressable, ScrollView, StyleSheet, Text as NativeText, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
-import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent } from "../api";
+import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent, onSessionExpired } from "../api";
 import { AssetThumbnail } from "../AssetThumbnail";
 import { CollectionEmpty, CollectionFooter, CollectionToolbar, formatSize, useAssetPrefs } from "../collection";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../queue";
 import { useAppearance } from "../appearance";
+import { ImageEditPanel } from "../ImageEditPanel";
+import { removePickedCacheUris, type PreparedImageEdit } from "../imageEdit";
 import { GRID_GAP, useLayout } from "../layout";
 import { radii, spacing } from "../theme";
 import type { Palette } from "@rescene/design-tokens";
-import { isQueuedMediaMissing, MediaPreflightError, mediaType, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, uploadErrorCode, type QueueOwner } from "@rescene/uploader";
-import { inspectPickedFiles, isStorageShortage, persistPickedFile, removeManagedMedia, type PickedFile } from "../upload";
+import { IMAGE_EDIT_BAD_FORMAT, imageEditMime, isQueuedMediaMissing, MediaPreflightError, mediaType, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, uploadErrorCode, type QueueOwner } from "@rescene/uploader";
+import { inspectPickedFiles, isOutOfSpaceError, isStorageShortage, persistPickedFile, removeManagedMedia, type PickedFile } from "../upload";
 import { Button, Card, Chip, ErrorText, Field, ScaledText as Text, Screen, StatusChip, useConfirm, useTextStyles } from "../ui";
 import { springTo, useReducedMotion } from "../motion";
 
@@ -27,6 +29,13 @@ const ROLE_LABEL = { owner: "所有者", admin: "管理员", member: "成员", v
 const FORM_WIDTH = { maxWidth: 560, width: "100%" as const, alignSelf: "center" as const };
 type Upload = { owner: QueueOwner; id: string; file: PickedFile; progress: number; status: "uploading" | "failed" | "done"; error?: string };
 type PageRequest = { kind: "assets" | "jobs"; stack: string[]; projectId: string };
+type ImageEditSession = { id: number; projectId: string; owner: QueueOwner; files: PickedFile[] };
+type HandoffFlight = {
+  session: number;
+  batch: readonly PreparedImageEdit[];
+  entries: Map<PreparedImageEdit, string>;
+  confirmed: boolean;
+};
 
 export type ProjectDraft = { assets: Asset[]; profile: Profile; section: ProjectSection; assetPages: string[]; jobPages: string[] };
 
@@ -44,11 +53,12 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   onNavigateRoot: (page: "projects" | "notifications" | "settings") => void;
   materialsRequest?: number;
 }) {
-  const { theme } = useAppearance();
+  const { theme, scale } = useAppearance();
   const confirm = useConfirm();
   const textStyles = useTextStyles();
   const layout = useLayout();
   const styles = stylesFor(theme);
+  const materialHeading = useRef<ComponentRef<typeof NativeText>>(null);
   const [section, setSection] = useState<ProjectSection>(draft?.section ?? "materials");
   useEffect(() => { if (materialsRequest) setSection("materials"); }, [materialsRequest]);
   const [assetPages, setAssetPages] = useState(draft?.assetPages ?? [""]);
@@ -72,6 +82,25 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   const { prefs: assetPrefs, update: updateAssetPrefs, saveError: assetPrefsError } = useAssetPrefs();
   const [profile, setProfile] = useState<Profile>(draft?.profile ?? "balanced");
   const [uploads, setUploads] = useState<Upload[]>([]);
+  const [imageEdit, setImageEdit] = useState<ImageEditSession | null>(null);
+  const [editPicking, setEditPicking] = useState(false);
+  const imageEditSequence = useRef(0);
+  const imageEditRef = useRef<ImageEditSession | null>(null);
+  imageEditRef.current = imageEdit;
+  const handoffState = useRef<HandoffFlight | null>(null);
+  const handoffFlight = useRef(false);
+  const mounted = useRef(true);
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
+  const canWriteRef = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+  useEffect(() => onSessionExpired(() => {
+    imageEditRef.current = null;
+    setImageEdit(null);
+  }), []);
   const [name, setName] = useState(project.name);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<MemberRole>("member");
@@ -204,6 +233,18 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
 
   const canManage = detail?.effective_role === "owner" || detail?.effective_role === "admin";
   const canWrite = canManage || detail?.effective_role === "member";
+  canWriteRef.current = canWrite;
+  useEffect(() => {
+    if (!imageEdit) return;
+    if (imageEdit.projectId !== project.id || page !== "project" || section !== "materials" ||
+      !canWrite || !isQueueOwnerCurrent(imageEdit.owner)) {
+      imageEditRef.current = null;
+      setImageEdit(null);
+    }
+  }, [canWrite, imageEdit, page, project.id, section]);
+  useEffect(() => {
+    if (!imageEdit) handoffState.current = null;
+  }, [imageEdit]);
   const errorVisible = Boolean(error) && !failedPage && (errorPage === page || !detail);
 
   async function mutate(action: () => Promise<void>, fallback = "操作失败") {
@@ -264,7 +305,7 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
   }
 
   async function pickAndUpload() {
-    if (picking.current || uploadLock.current || !canWrite) return;
+    if (picking.current || uploadLock.current || editPicking || imageEditRef.current || !canWrite) return;
     const scope = pageRef.current;
     const owner = currentQueueOwner();
     if (!owner) { fail(QUEUE_PAUSED, scope); return; }
@@ -316,8 +357,187 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
     finally { picking.current = false; setCheckingMedia(false); }
   }
 
+  /**
+   * The editor applies orientation, size and format locally before this method
+   * runs. Its outputs then enter the same preflight/persist/enqueue path as an
+   * ordinary pick; the only difference is that the source copy is kept alive
+   * until the editor closes so a failed handoff can be retried byte-for-byte.
+   */
+  function editWorkspaceWritable(projectId: string): boolean {
+    const workspace = detailRef.current;
+    return canWriteRef.current && workspace?.id === projectId &&
+      (workspace.effective_role === "owner" || workspace.effective_role === "admin" || workspace.effective_role === "member");
+  }
+
+  function editFailureMessage(reason: unknown): string {
+    if (isStorageShortage(reason) || isOutOfSpaceError(reason)) return "设备存储不足，请清理空间后重试。";
+    if (reason instanceof MediaPreflightError) return reason.message;
+    if (reason instanceof Error && reason.message) return reason.message;
+    return explainError(reason, "准备上传失败");
+  }
+
+  function closeImageEdit() {
+    imageEditRef.current = null;
+    setImageEdit(null);
+    const node = materialHeading.current ? findNodeHandle(materialHeading.current) : null;
+    if (node != null) AccessibilityInfo.setAccessibilityFocus(node);
+    AccessibilityInfo.announceForAccessibility("已关闭图片编辑");
+  }
+
+  async function pickForEdit() {
+    if (picking.current || uploadLock.current || checkingMedia || editPicking || imageEditRef.current || !canWrite) return;
+    const owner = currentQueueOwner();
+    const scope = pageRef.current;
+    if (!owner) { fail(QUEUE_PAUSED, scope); return; }
+    const projectId = project.id;
+    const contextCurrent = () => mounted.current && !uploadLock.current &&
+      pageRef.current === "project" && sectionRef.current === "materials" &&
+      projectId === project.id && isQueueOwnerCurrent(owner) && editWorkspaceWritable(projectId);
+    picking.current = true;
+    setEditPicking(true);
+    let pickedUris: string[] = [];
+    let opened = false;
+    try {
+      clearError();
+      const result = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        type: ["image/jpeg", "image/png"],
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      if (!result.assets.length) return;
+      pickedUris = result.assets.map((asset) => asset.uri);
+      if (!contextCurrent()) { await removePickedCacheUris(pickedUris); return; }
+      const files: PickedFile[] = [];
+      for (const asset of result.assets) {
+        try {
+          files.push({ uri: asset.uri, name: asset.name, mimeType: imageEditMime(asset.name), size: asset.size ?? 0 });
+        } catch (reason) {
+          const message = reason instanceof Error ? reason.message : IMAGE_EDIT_BAD_FORMAT;
+          await removePickedCacheUris(pickedUris);
+          fail(`${asset.name}：${message}`, scope);
+          return;
+        }
+      }
+      if (!contextCurrent()) { await removePickedCacheUris(pickedUris); return; }
+      handoffState.current = null;
+      const session: ImageEditSession = { id: ++imageEditSequence.current, projectId, owner, files };
+      imageEditRef.current = session;
+      setImageEdit(session);
+      opened = true;
+    } catch (reason) {
+      if (!opened) await removePickedCacheUris(pickedUris);
+      if (mounted.current && isQueueOwnerCurrent(owner)) {
+        fail(reason instanceof MediaPreflightError ? reason.message : explainError(reason, "选择文件失败"), scope);
+      }
+    } finally {
+      picking.current = false;
+      if (mounted.current) setEditPicking(false);
+    }
+  }
+
+  /**
+   * Persist and enqueue the prepared bytes only after the editor's preview was
+   * confirmed. `keepSource` makes an enqueue failure retryable; a lost
+   * project/page/permission/session aborts between persist and enqueue and
+   * removes the managed copy that no queue entry owns yet.
+   */
+  async function handoffEdited(
+    session: ImageEditSession,
+    results: PreparedImageEdit[],
+    isCurrent: () => boolean,
+  ): Promise<"queued" | "cancelled" | "failed"> {
+    const scope = pageRef.current;
+    const current = () => mounted.current &&
+      imageEditRef.current?.id === session.id &&
+      session.projectId === project.id &&
+      pageRef.current === "project" && sectionRef.current === "materials" &&
+      isQueueOwnerCurrent(session.owner) && editWorkspaceWritable(session.projectId) &&
+      isCurrent();
+    if (!results.length || !current()) return "cancelled";
+    if (uploadLock.current || picking.current) {
+      fail("请等待当前上传结束后重试。", scope);
+      return "failed";
+    }
+    if (handoffFlight.current) return "failed";
+    clearError();
+    handoffFlight.current = true;
+    setCheckingMedia(true);
+
+    let flight = handoffState.current;
+    if (!flight || flight.session !== session.id || flight.batch !== results) {
+      flight = { session: session.id, batch: results, entries: new Map(), confirmed: false };
+      handoffState.current = flight;
+    }
+    const newIds: string[] = [];
+    try {
+      if (!flight.confirmed) {
+        const warnings = await inspectPickedFiles(results.map((result) => result.file));
+        assertQueueOwner(session.owner);
+        if (!current()) return "cancelled";
+        if (warnings.length) {
+          const confirmed = await confirm({
+            title: "素材检查提示",
+            message: summarizeMediaWarnings(warnings),
+            confirmLabel: "仍然上传",
+            cancelLabel: "重新选择",
+          });
+          if (!confirmed) return "cancelled";
+        }
+        if (!current()) return "cancelled";
+        flight.confirmed = true;
+      }
+
+      for (const result of results) {
+        if (flight.entries.has(result)) continue;
+        if (!current()) return "cancelled";
+        const id = `${Date.now()}-${++uploadSequence.current}`;
+        const stored = await persistPickedFile(session.owner, id, result.file, { keepSource: true });
+        if (!current()) {
+          await removeManagedMedia(stored.uri);
+          return "cancelled";
+        }
+        try {
+          await enqueue(session.owner, {
+            kind: "upload",
+            id,
+            projectId: session.projectId,
+            uri: stored.uri,
+            name: result.file.name,
+            mimeType: result.file.mimeType,
+            size: stored.size,
+            managed: true,
+            createdAt: Date.now(),
+          });
+        } catch (reason) {
+          await removeManagedMedia(stored.uri);
+          throw reason;
+        }
+        flight.entries.set(result, id);
+        newIds.push(id);
+        if (!current()) return "cancelled";
+        setUploads((currentUploads) => [...currentUploads, {
+          owner: session.owner,
+          id,
+          file: { ...result.file, uri: stored.uri, size: stored.size },
+          progress: 0,
+          status: "uploading",
+        }]);
+      }
+      return "queued";
+    } catch (reason) {
+      const message = editFailureMessage(reason);
+      if (current()) fail(message, scope);
+      throw new Error(message);
+    } finally {
+      if (newIds.length) void runUploads(session.owner, newIds);
+      handoffFlight.current = false;
+      if (mounted.current) setCheckingMedia(false);
+    }
+  }
+
   async function createJob() {
-    if (jobFlight.current || !canWrite || !detail || !selected.length || picking.current || uploadLock.current) return;
+    if (jobFlight.current || !canWrite || !detail || !selected.length || picking.current || editPicking || uploadLock.current || checkingMedia || uploading || handoffFlight.current) return;
     const owner = currentQueueOwner();
     if (!owner) { fail(QUEUE_PAUSED, pageRef.current); return; }
     const scope = pageRef.current;
@@ -573,7 +793,11 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
         </Card> : null}
         {page === "project" && section === "materials" && detail ? <Card>
           <View style={styles.rowHeader}>
-            <Text accessibilityRole="header" style={textStyles.heading}>素材</Text>
+            <NativeText
+              accessibilityRole="header"
+              ref={materialHeading}
+              style={[textStyles.heading, { fontSize: 16 * scale, lineHeight: 19 * scale, letterSpacing: -0.16 }]}
+            >素材</NativeText>
           </View>
           <CollectionToolbar
             direction={assetPrefs.direction}
@@ -594,9 +818,27 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
           />
           {assetPrefsError ? <Text accessibilityRole="alert" style={textStyles.error}>{assetPrefsError}</Text> : null}
           {canWrite ? <>
-            <Button tone="ghost" disabled={checkingMedia || uploading} label={checkingMedia ? "正在检查素材…" : uploading ? "正在上传…" : "选择图片或视频上传"} onPress={pickAndUpload} />
-            <Text style={textStyles.muted}>一组 JPG / PNG 图片或一个视频。单文件 ≤ 5 GiB，单任务 ≤ 8 GiB。</Text>
+            <Button
+              tone="ghost"
+              disabled={checkingMedia || uploading || editPicking || imageEdit !== null}
+              label={checkingMedia ? "正在检查素材…" : uploading ? "正在上传…" : "选择图片或视频上传"}
+              onPress={pickAndUpload}
+            />
+            <Button
+              tone="ghost"
+              disabled={checkingMedia || uploading || editPicking || imageEdit !== null}
+              label={editPicking ? "正在选择图片…" : "编辑后上传图片"}
+              onPress={() => void pickForEdit()}
+            />
           </> : null}
+          {imageEdit ? <ImageEditPanel
+            files={imageEdit.files}
+            key={imageEdit.id}
+            onCancel={closeImageEdit}
+            onHandoff={(results, isCurrent) => handoffEdited(imageEdit, results, isCurrent)}
+            sessionId={imageEdit.id}
+          /> : null}
+          {canWrite ? <Text style={textStyles.muted}>一组 JPG / PNG 图片或一个视频。单文件 ≤ 5 GiB，单任务 ≤ 8 GiB。</Text> : null}
           {canWrite && (selected.length > 0 || detail.assets.some((asset) => asset.status === "READY")) ? <View style={styles.rowHeader}>
             {detail.assets.some((asset) => asset.status === "READY") ? <Button tone="ghost" label="全选本页图片" onPress={() => choose(detail.assets, true)} /> : null}
             <Button tone="ghost" disabled={!selected.length} label="清空选择" onPress={() => setSelected([])} />
@@ -605,8 +847,8 @@ export function ProjectScreen({ project, draft, page, managementSection, backLab
             item={item}
             key={item.id}
             onRemove={() => void abandonUpload(item)}
-            onRetry={() => void runUploads(item.owner, [item.id])}
-            uploading={uploading}
+            onRetry={() => { if (!imageEditRef.current && !checkingMedia && !editPicking && !picking.current) void runUploads(item.owner, [item.id]); }}
+            uploading={uploading || checkingMedia || editPicking || imageEdit !== null}
           />)}
           {!detail.assets.length && !uploads.length ? <Text style={textStyles.muted}>暂无素材</Text> : null}
           {detail.assets.length > 0 && !detail.assets.some((asset) => asset.status === "READY") ? <Text style={textStyles.muted}>本页素材尚未处理完成，暂时不能选择。</Text> : null}
