@@ -42,6 +42,8 @@ ReScene 在一个仓库里包含完整的重建闭环：工作台（Web、Tauri 
 5. **交付。** 重建清单（`/v1/reconstructions/{reconstruction_id}/manifest`）返回各产物的签名 URL、大小与 SHA-256，其中包括 SPZ 和 PLY 场景文件。
 6. **分享。** 分享（`POST /v1/reconstructions/{reconstruction_id}/shares`）是带有效期的令牌；撤销（`DELETE /v1/shares/{share_id}`）前，公开链接及其二维码可访问。
 
+在 Web、桌面、Android 和微信小程序的素材区，可以用「编辑后上传图片」批量旋转 JPG 或 PNG、限制最长边或转换格式。先在本机预览，再把处理结果作为新素材上传，不修改原文件。普通图片和视频上传入口仍可使用。
+
 与它所依赖的工具相比，优势在于工作流整合，而不是速度或质量：
 
 | | 覆盖范围 | 仍需自行搭建 |

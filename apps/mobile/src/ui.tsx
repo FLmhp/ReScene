@@ -505,6 +505,7 @@ export function Button({
   busy = false,
   tone = "primary",
   variant,
+  compact = false,
 }: {
   label: string;
   accessibilityLabel?: string;
@@ -515,6 +516,8 @@ export function Button({
   tone?: "primary" | "ghost";
   /** shadcn button variant; legacy `tone` maps to default/outline. `auth` keeps the compact login form. */
   variant?: ButtonVariant | "auth";
+  /** Drops horizontal padding so a single-glyph label fits a 44dp wide slot. */
+  compact?: boolean;
 }) {
   const { theme } = useAppearance();
   const styles = stylesFor(theme);
@@ -547,12 +550,14 @@ export function Button({
         appearanceStyle,
         auth && appearance === "outline" && styles.ghostAuth,
         blocked && styles.buttonDisabled,
+        compact && styles.buttonCompact,
       ]}
     >
       {busy ? <ActivityIndicator color={appearance === "default" || appearance === "destructive" ? theme.onAccent : appearance === "danger-outline" ? theme.danger : theme.fg} size="small" /> : null}
       <Text style={[
         textStyle,
         auth && styles.buttonTextAuth,
+        compact && styles.buttonTextCompact,
       ]}>{label}</Text>
     </PressableScale>
   );
@@ -1460,6 +1465,8 @@ const stylesFor = createStyleCache((theme: Palette) => StyleSheet.create({
   dangerText: { color: theme.danger, fontSize: 14, lineHeight: 21, fontWeight: "600", textAlign: "center" },
   buttonTextAuth: { fontSize: 14, lineHeight: 21, fontWeight: "600" },
   buttonDisabled: { opacity: 0.5 },
+  buttonCompact: { paddingHorizontal: 0 },
+  buttonTextCompact: { fontSize: 22, lineHeight: 28 },
   muted: { color: theme.muted, fontSize: 14, lineHeight: 21 },
   busy: { flexDirection: "row", gap: 10, alignItems: "center", paddingVertical: spacing.md },
   segmented: {

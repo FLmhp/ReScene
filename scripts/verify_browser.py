@@ -125,7 +125,7 @@ def verify(
 
         item = page.get_by_role("checkbox", name=video.name, exact=False)
         if not item.count() or item.first.is_disabled():
-            file_input = page.locator('input[type="file"]')
+            file_input = page.get_by_label("选择图片或视频", exact=True)
             if interrupt_upload:
                 blocked: set[str] = set()
 
@@ -164,7 +164,7 @@ def verify(
         if image_dir is not None:
             missing = [str(file) for file in files if not page.get_by_role("checkbox", name=file.name).count()]
             if missing:
-                page.locator('input[type="file"]').set_input_files(missing)
+                page.get_by_label("选择图片或视频", exact=True).set_input_files(missing)
         for file in files:
             expect(page.get_by_role("checkbox", name=file.name).first).to_be_enabled(timeout=150000)
         capture("08-upload-recovered" if interrupt_upload else "02-upload-ready")

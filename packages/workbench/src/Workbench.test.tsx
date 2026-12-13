@@ -5,8 +5,15 @@ import userEvent from "@testing-library/user-event";
 import type { UploadAdapter } from "@rescene/uploader";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
+import type { PreparedImageEdit } from "./imageEditBrowser";
 import type { KeyValueStore } from "./Workbench";
 import { Workbench } from "./Workbench";
+
+const imageEditBrowserMock = vi.hoisted(() => ({ prepare: vi.fn(), draw: vi.fn() }));
+vi.mock("./imageEditBrowser", () => ({
+  prepareImageEditFiles: imageEditBrowserMock.prepare,
+  drawImageEditPreview: imageEditBrowserMock.draw,
+}));
 
 const project = {
   id: "p1",
@@ -134,9 +141,55 @@ function renderWorkbench(client = new ResceneClient("https://api.example"), stor
   return store;
 }
 
+const JPEG_BYTES = [0xff, 0xd8, 0xff, 0xe0];
+const PNG_BYTES = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+function imageFile(name: string, bytes: number[]): File {
+  const file = new File([new Uint8Array(bytes)], name);
+  // jsdom's Blob has no arrayBuffer(); the upload preflight only reads the header.
+  Object.defineProperty(file, "slice", {
+    value: (start = 0, end = bytes.length) => ({ arrayBuffer: async () => new Uint8Array(bytes.slice(start, end)).buffer }),
+  });
+  return file;
+}
+
+function preparedImage(name = "photo-edited.png", changed = true): PreparedImageEdit {
+  const mimeType = name.endsWith(".jpg") ? "image/jpeg" : "image/png";
+  const file = imageFile(name, mimeType === "image/jpeg" ? JPEG_BYTES : PNG_BYTES);
+  return {
+    file,
+    plan: { name, width: changed ? 1600 : 2400, height: changed ? 1067 : 1600, mimeType, changed },
+    source: { name: "source.jpg", width: 2400, height: 1600, mimeType: "image/jpeg" },
+    preview: { file, width: changed ? 1600 : 2400, height: changed ? 1067 : 1600, orientation: 1, exifRanges: [] },
+  };
+}
+
+async function openImageEditor(files: File[] = [imageFile("source.jpg", JPEG_BYTES)]) {
+  await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+  fireEvent.click(await screen.findByRole("button", { name: "编辑后上传图片" }));
+  const input = await screen.findByLabelText("选择要编辑的图片");
+  fireEvent.change(input, { target: { files } });
+  await screen.findByRole("heading", { name: "编辑后上传图片" });
+}
+
+function stubImagePreflight(): void {
+  vi.stubGlobal("createImageBitmap", vi.fn(async () => ({ width: 96, height: 96, close: vi.fn() })));
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+    drawImage: vi.fn(),
+    getImageData: () => ({ data: new Uint8ClampedArray(96 * 96 * 4) }),
+  } as unknown as CanvasRenderingContext2D);
+}
+
+async function settleMediaWarning(label = "仍然上传"): Promise<void> {
+  const dialog = await screen.findByRole("dialog", { name: "素材检查提示" });
+  await userEvent.click(within(dialog).getByRole("button", { name: label }));
+}
+
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  imageEditBrowserMock.prepare.mockReset();
+  imageEditBrowserMock.draw.mockReset().mockResolvedValue(true);
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
 });
 afterEach(() => {
@@ -1878,6 +1931,282 @@ describe("job log paging", () => {
   });
 });
 
+describe("image edit", () => {
+  it("returns to the materials area without a queue item when preview generation is cancelled", async () => {
+    stubFetch(routeTable());
+    const adapter = { upload: vi.fn(async () => ({ assetId: "a2" })) };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    const pending = Promise.withResolvers<PreparedImageEdit[] | null>();
+    imageEditBrowserMock.prepare.mockReturnValue(pending.promise);
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    expect(await screen.findByText("正在处理 1 / 1 张…")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "取消" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull());
+    expect(screen.getByLabelText<HTMLInputElement>("选择图片或视频").disabled).toBe(false);
+
+    await act(async () => { pending.resolve([preparedImage()]); });
+    expect(adapter.upload).not.toHaveBeenCalled();
+    expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull();
+  });
+
+  it("does not offer editing without write access", async () => {
+    stubFetch(routeTable({
+      "/v1/projects": [{ ...project, effective_role: "viewer" }],
+      "/v1/projects/p1": projectDetail("viewer"),
+    }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await screen.findByText(/只读访问/);
+    expect(screen.queryByRole("button", { name: "编辑后上传图片" })).toBeNull();
+    expect(screen.queryByLabelText("选择要编辑的图片")).toBeNull();
+  });
+
+  it("does not open a picker result in a different project", async () => {
+    const studio = { ...project, id: "p2", name: "Studio" };
+    stubFetch(routeTable({
+      "/v1/projects": [project, studio],
+      "/v1/projects/p2": { ...projectDetail("owner"), id: "p2", name: "Studio" },
+      "/v1/projects/p2/members": [],
+      "/v1/projects/p2/invitations": [],
+    }));
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    fireEvent.click(await screen.findByRole("button", { name: "编辑后上传图片" }));
+    await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Studio" }));
+    const input = await screen.findByLabelText("选择要编辑的图片");
+    fireEvent.change(input, { target: { files: [imageFile("late.jpg", JPEG_BYTES)] } });
+    expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("选择图片或视频").disabled).toBe(false);
+  });
+
+  it("discards a late preview after the project changes", async () => {
+    const studio = { ...project, id: "p2", name: "Studio" };
+    stubFetch(routeTable({
+      "/v1/projects": [project, studio],
+      "/v1/projects/p2": { ...projectDetail("owner"), id: "p2", name: "Studio" },
+      "/v1/projects/p2/members": [],
+      "/v1/projects/p2/invitations": [],
+    }));
+    const adapter = { upload: vi.fn(async () => ({ assetId: "a2" })) };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    const pending = Promise.withResolvers<PreparedImageEdit[] | null>();
+    imageEditBrowserMock.prepare.mockReturnValue(pending.promise);
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Studio" }));
+
+    await act(async () => { pending.resolve([preparedImage("late-edited.png")]); });
+    await waitFor(() => expect(screen.getByText("选择图片或视频")).toBeTruthy());
+    expect(screen.queryByText("late-edited.png")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull();
+    expect(adapter.upload).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
+    await screen.findByText("选择图片或视频");
+    expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull();
+  });
+
+  it("uploads only the generated batch and redraws one preview at a time", async () => {
+    stubFetch(routeTable());
+    stubImagePreflight();
+    const first = preparedImage("first-edited.png");
+    const second = preparedImage("second-edited.png");
+    imageEditBrowserMock.prepare.mockResolvedValue([first, second]);
+    const adapter = {
+      upload: vi.fn(async (_request: { projectId: string; file: File }, onProgress: (percent: number) => void) => {
+        onProgress(100);
+        return { assetId: "a2" };
+      }),
+    };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    expect(await screen.findByText("first-edited.png")).toBeTruthy();
+    expect(screen.getByText("第 1 / 2 张")).toBeTruthy();
+    expect(screen.getByText("原 2400 × 1600 · JPG；结果 1600 × 1067 · PNG")).toBeTruthy();
+    await waitFor(() => expect(imageEditBrowserMock.draw).toHaveBeenCalledTimes(1));
+    expect(imageEditBrowserMock.draw.mock.calls[0][0].plan.name).toBe("first-edited.png");
+
+    await userEvent.click(screen.getByRole("button", { name: "下一张" }));
+    expect(await screen.findByText("second-edited.png")).toBeTruthy();
+    await waitFor(() => expect(imageEditBrowserMock.draw).toHaveBeenCalledTimes(2));
+    expect(imageEditBrowserMock.draw.mock.calls[1][0].plan.name).toBe("second-edited.png");
+
+    await userEvent.click(screen.getByRole("button", { name: "上传处理后的图片" }));
+    await settleMediaWarning("重新选择");
+    expect(adapter.upload).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull());
+    expect(screen.getByLabelText<HTMLInputElement>("选择图片或视频").disabled).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: "编辑后上传图片" }));
+    fireEvent.change(screen.getByLabelText("选择要编辑的图片"), { target: { files: [imageFile("source.jpg", JPEG_BYTES)] } });
+    await userEvent.click(await screen.findByRole("button", { name: "生成预览" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "上传处理后的图片" }).getAttribute("aria-disabled")).toBe("false"));
+    await userEvent.click(screen.getByRole("button", { name: "上传处理后的图片" }));
+    await settleMediaWarning();
+    await waitFor(() => expect(adapter.upload).toHaveBeenCalledTimes(2));
+    expect(adapter.upload.mock.calls[0][0].file).toBe(first.file);
+    expect(adapter.upload.mock.calls[1][0].file).toBe(second.file);
+    expect(adapter.upload.mock.calls.map(([request]) => request.file.name)).toEqual(["first-edited.png", "second-edited.png"]);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "编辑后上传图片" })).toBeNull());
+  });
+
+  it("does not hand off a batch when the prepared result cannot be previewed", async () => {
+    stubFetch(routeTable());
+    const result = preparedImage();
+    imageEditBrowserMock.prepare.mockResolvedValue([result]);
+    imageEditBrowserMock.draw.mockRejectedValueOnce(new Error("无法显示预览"));
+    const adapter = { upload: vi.fn<UploadAdapter["upload"]>() };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    expect(await screen.findByText("source.jpg：无法显示预览")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "上传处理后的图片" })).toBeNull();
+    expect(adapter.upload).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "重新生成预览" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "上传处理后的图片" }).getAttribute("aria-disabled")).toBe("false"));
+  });
+
+  it("retries the same generated bytes after an upload failure", async () => {
+    stubFetch(routeTable());
+    stubImagePreflight();
+    const result = preparedImage("stable-edited.jpg");
+    imageEditBrowserMock.prepare.mockResolvedValue([result]);
+    const upload = vi.fn<UploadAdapter["upload"]>();
+    upload.mockRejectedValueOnce(new Error("网络中断")).mockResolvedValueOnce({ assetId: "a2" });
+    const adapter = { upload };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await screen.findByText("stable-edited.jpg");
+    await userEvent.click(screen.getByRole("button", { name: "上传处理后的图片" }));
+    await settleMediaWarning();
+    expect(await screen.findByText(/失败：上传失败/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "重试上传" }));
+    await waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+    expect(upload.mock.calls[0][0].file).toBe(result.file);
+    expect(upload.mock.calls[1][0].file).toBe(result.file);
+    expect(upload.mock.calls.map(([request]) => request.file.name)).toEqual(["stable-edited.jpg", "stable-edited.jpg"]);
+    await waitFor(() => expect(screen.queryByText(/失败：上传失败/)).toBeNull());
+  });
+
+  it("keeps upload disabled when the batch has no actual changes", async () => {
+    stubFetch(routeTable());
+    imageEditBrowserMock.prepare.mockResolvedValue([preparedImage("photo.png", false)]);
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openImageEditor();
+
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    expect(await screen.findByText("这些设置不会改变所选图片。请调整设置或使用普通上传。")).toBeTruthy();
+    expect(screen.getByText("无需处理")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "上传处理后的图片" }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("applies rapid rotation immediately and invalidates a ready preview when settings change", async () => {
+    stubFetch(routeTable());
+    imageEditBrowserMock.prepare.mockResolvedValue([preparedImage("rapid-edited.png")]);
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openImageEditor();
+
+    const right = screen.getByRole("button", { name: "向右旋转 90°" });
+    fireEvent.click(right);
+    fireEvent.click(right);
+    expect(screen.getByText("180°")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "向左旋转 90°" }));
+    expect(screen.getByText("90°")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await screen.findByText("rapid-edited.png");
+    expect(imageEditBrowserMock.prepare.mock.calls.at(-1)?.[1]).toMatchObject({ quarterTurns: 1 });
+
+    await userEvent.selectOptions(screen.getByLabelText("输出格式"), "png");
+    expect(screen.getByText("设置已更改，请重新生成预览")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "上传处理后的图片" })).toBeNull();
+    expect(screen.getByRole("button", { name: "生成预览" })).toBeTruthy();
+    expect(screen.queryByText("rapid-edited.png")).toBeNull();
+  });
+
+  it("keeps the preview when a setting is re-selected with its current value", async () => {
+    stubFetch(routeTable());
+    imageEditBrowserMock.prepare.mockResolvedValue([preparedImage("same-edited.png")]);
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openImageEditor();
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await screen.findByText("same-edited.png");
+
+    await userEvent.selectOptions(screen.getByLabelText("输出格式"), "original");
+    await userEvent.selectOptions(screen.getByLabelText("最长边"), "");
+    expect(screen.getByText("same-edited.png")).toBeTruthy();
+    expect(screen.queryByText("设置已更改，请重新生成预览")).toBeNull();
+    expect(imageEditBrowserMock.prepare).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows icon navigation only for two or more results and disables the ends", async () => {
+    stubFetch(routeTable());
+    imageEditBrowserMock.prepare.mockResolvedValueOnce([preparedImage("only-edited.png")]);
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"));
+    await openImageEditor();
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await screen.findByText("only-edited.png");
+    expect(screen.getByText("第 1 / 1 张")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "上一张" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "下一张" })).toBeNull();
+
+    imageEditBrowserMock.prepare.mockResolvedValueOnce([preparedImage("one-edited.png"), preparedImage("two-edited.png")]);
+    await userEvent.selectOptions(screen.getByLabelText("输出格式"), "png");
+    await userEvent.click(screen.getByRole("button", { name: "生成预览" }));
+    await screen.findByText("one-edited.png");
+    const previous = screen.getByRole("button", { name: "上一张" });
+    const next = screen.getByRole("button", { name: "下一张" });
+    expect(previous.getAttribute("aria-disabled")).toBe("true");
+    expect(next.getAttribute("aria-disabled")).toBe("false");
+    await userEvent.click(previous);
+    expect(screen.getByText("one-edited.png")).toBeTruthy();
+    await userEvent.click(next);
+    await screen.findByText("two-edited.png");
+    expect(next.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(next);
+    expect(screen.getByText("two-edited.png")).toBeTruthy();
+  });
+
+  it("turns the primary action into the upload in place and ignores held keys and double clicks", async () => {
+    stubFetch(routeTable());
+    stubImagePreflight();
+    imageEditBrowserMock.prepare.mockResolvedValue([preparedImage("held-edited.png")]);
+    const adapter = { upload: vi.fn<UploadAdapter["upload"]>(async () => ({ assetId: "a2" })) };
+    renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
+    await openImageEditor();
+
+    const primary = screen.getByRole("button", { name: "生成预览" });
+    primary.focus();
+    fireEvent.keyDown(primary, { key: "Enter" });
+    fireEvent.click(primary);
+    await screen.findByText("held-edited.png");
+    await waitFor(() => expect(primary.textContent).toBe("上传处理后的图片"));
+    expect(document.activeElement).toBe(primary);
+    expect(adapter.upload).not.toHaveBeenCalled();
+
+    // The same press is still held when the label changes: the repeat must not confirm.
+    fireEvent.keyDown(primary, { key: "Enter", repeat: true });
+    fireEvent.click(primary, { detail: 2 });
+    expect(screen.queryByRole("dialog", { name: "素材检查提示" })).toBeNull();
+    expect(adapter.upload).not.toHaveBeenCalled();
+    expect(imageEditBrowserMock.prepare).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("project-scoped uploads", () => {
   it("keeps another project's picker enabled while a batch is still running", async () => {
     const studio = { ...project, id: "p2", name: "Studio" };
@@ -1896,20 +2225,20 @@ describe("project-scoped uploads", () => {
     }));
     renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
     await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
-    await waitFor(() => expect(document.querySelector('input[type="file"]')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText("选择图片或视频")).toBeTruthy());
 
     const header = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
     const file = new File([header], "clip.mp4");
     // jsdom's Blob has no arrayBuffer(); expose just the header the preflight reads.
     Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: async () => header.buffer }) });
-    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText("选择图片或视频"), { target: { files: [file] } });
     await waitFor(() => expect(adapter.upload).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(document.querySelector<HTMLInputElement>('input[type="file"]')?.disabled).toBe(true));
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("选择图片或视频").disabled).toBe(true));
     expect(document.querySelector(".upload-panel")?.textContent).toContain("clip.mp4 · 上传中");
 
     await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
     await userEvent.click(await screen.findByRole("button", { name: "Studio" }));
-    await waitFor(() => expect(document.querySelector<HTMLInputElement>('input[type="file"]')?.disabled).toBe(false));
+    await waitFor(() => expect(screen.getByLabelText<HTMLInputElement>("选择图片或视频").disabled).toBe(false));
     expect(document.querySelector(".upload-panel")?.textContent).not.toContain("clip.mp4");
 
     await userEvent.click(screen.getByRole("button", { name: "项目列表" }));
@@ -1937,12 +2266,12 @@ describe("project-scoped uploads", () => {
     stubFetch(routeTable({ "/v1/projects/p1": projectDetail("owner") }));
     renderWorkbench(new ResceneClient("https://api.example", "token-1"), memoryStore(), adapter);
     await userEvent.click(await screen.findByRole("button", { name: "Kitchen" }));
-    await waitFor(() => expect(document.querySelector('input[type="file"]')).toBeTruthy());
+    await waitFor(() => expect(screen.getByLabelText("选择图片或视频")).toBeTruthy());
 
     const header = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70]);
     const file = new File([header], "cancel.mp4");
     Object.defineProperty(file, "slice", { value: () => ({ arrayBuffer: async () => header.buffer }) });
-    fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText("选择图片或视频"), { target: { files: [file] } });
     await waitFor(() => expect(adapter.upload).toHaveBeenCalledTimes(1));
     expect(document.querySelector(".upload-panel")?.textContent).toContain("cancel.mp4 · 上传中");
 

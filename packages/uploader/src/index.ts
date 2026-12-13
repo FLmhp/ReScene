@@ -13,6 +13,7 @@ export const MINIAPP_FILE_COUNT = 8;
 export * from "./queue";
 export * from "./idempotency";
 export * from "./media-preflight";
+export * from "./image-edit";
 
 export type UploadRequest = {
   projectId: string;

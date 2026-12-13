@@ -42,6 +42,8 @@ The workbench joins the steps that are otherwise separate tools. Every step belo
 5. **Deliver.** The reconstruction manifest (`/v1/reconstructions/{reconstruction_id}/manifest`) returns signed URLs, sizes and SHA-256 values for each artifact, including the scene in SPZ and PLY.
 6. **Share.** A share (`POST /v1/reconstructions/{reconstruction_id}/shares`) is a token with an expiry; the public link and its QR code work until the share is revoked (`DELETE /v1/shares/{share_id}`).
 
+On Web, desktop, Android, and WeChat, use **Edit images before uploading** to rotate a batch of JPG or PNG files, limit their longest edge, or change their format. Preview the copies locally, then upload them as new materials. The originals are not modified, and ordinary image and video upload still works the same way.
+
 Compared with the tools it builds on, the advantage is workflow integration, not speed or quality:
 
 | | Scope | What you still wire yourself |

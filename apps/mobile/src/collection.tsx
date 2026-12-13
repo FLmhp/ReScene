@@ -160,8 +160,8 @@ export function CollectionToolbar<V extends string, S extends string, F extends 
   </View>;
 }
 
-function Select<T extends string>({
-  label, value, valueLabel, options, onChange, flex, theme,
+export function Select<T extends string>({
+  label, value, valueLabel, options, onChange, flex, theme, disabled = false, wrapLabel = false,
 }: {
   label: string;
   value: T;
@@ -170,22 +170,28 @@ function Select<T extends string>({
   onChange: (value: T) => void;
   flex: number;
   theme: Palette;
+  disabled?: boolean;
+  wrapLabel?: boolean;
 }) {
   const styles = stylesFor(theme);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  // A sheet that is open when the control becomes disabled must collapse.
+  const expanded = open && !disabled;
   return <>
     <Pressable
       accessibilityHint="打开选项"
       accessibilityLabel={`${label}：${valueLabel}`}
       accessibilityRole="button"
+      accessibilityState={{ disabled, expanded }}
+      disabled={disabled}
       onPress={() => setOpen(true)}
-      style={[styles.select, { flex }]}
+      style={[styles.select, { flex }, disabled && { opacity: 0.5 }]}
     >
-      <Text numberOfLines={1} style={styles.selectText}>{valueLabel}</Text>
+      <Text numberOfLines={wrapLabel ? undefined : 1} style={styles.selectText}>{valueLabel}</Text>
       <Text aria-hidden style={[styles.selectChevron, { color: theme.muted }]}>▾</Text>
     </Pressable>
-    <Sheet onClose={close} title={label} visible={open}>
+    <Sheet onClose={close} title={label} visible={expanded}>
       {options.map((option) => {
         const selected = option.id === value;
         return <Pressable
