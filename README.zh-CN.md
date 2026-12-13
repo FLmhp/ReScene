@@ -66,14 +66,14 @@ COLMAP 和 Splatfacto 都是自带查看器与导出能力的成熟引擎；ReSc
 
 步数是每个场景的 Gaussian 优化步数，不是重新训练 VGGT：VGGT 只做预训练权重推理。
 
-| 客户端 | 当前状态 |
-|---|---|
-| Web 工作台 | <https://app.rescene.xyz/> |
-| Windows | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 EXE 安装包；未做代码签名 |
-| Linux | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DEB 和 AppImage |
-| macOS | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DMG；未签名、未公证 |
-| Android | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 APK；使用发布签名；不通过应用商店分发 |
-| 微信小程序 | 已上架体验版 |
+| 客户端 | 正式发行 | 当前设备验证 |
+|---|---|---|
+| Web 工作台 | <https://app.rescene.xyz/> | 2026-12-13 观察入口返回 200；本轮未做新的 v1.1.0 浏览器流程验收 |
+| Windows | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 EXE 安装包；未做代码签名 | v1.0.0 曾在 Windows 11 安装并完成流程；v1.1.0 未在本轮安装 |
+| Linux | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DEB 和 AppImage | 本版未在设备上验证 |
+| macOS | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 DMG；未签名、未公证 | 本版未在设备上验证 |
+| Android | [最新版](https://github.com/FLmhp/ReScene/releases/latest)中的 APK；使用发布签名；不通过应用商店分发 | v1.0.0 已验证平板流程；v1.1.0 APK 未在真机安装 |
+| 微信小程序 | 有历史体验版 | 当前体验版版本及真机验收未确认 |
 
 Web 工作台、Tauri 桌面、Android 和微信小程序在首次启动的等待期间可播放一次 RS Logo 扫描。应用就绪后立即切换；减少动态效果时显示静态 Logo。独立官网、独立 Viewer、分享页和原命令行不播放开场动效。
 
@@ -81,7 +81,7 @@ Web 工作台、Tauri 桌面、Android 和微信小程序在首次启动的等�
 
 项目协作采用邀请制：邀请方签发一枚绑定受邀邮箱的一次性领取码，再自行转交给对方。ReScene 不发送邀请邮件。
 
-当前分支的「设置」分为账户与安全、通知偏好、外观、协议与许可。旧账户无需补填用户名，可继续用邮箱登录；设置用户名后，也可用用户名和密码登录，邮箱验证码仍使用邮箱。账户资料与订阅跨设备生效；外观只保存在当前设备并在确认会话后启用，未登录时跟随系统明暗、使用默认群青配色。
+「设置」分为账户与安全、通知偏好、外观、协议与许可。旧账户无需补填用户名，可继续用邮箱登录；设置用户名后，也可用用户名和密码登录，邮箱验证码仍使用邮箱。账户资料与订阅跨设备生效；外观只保存在当前设备并在确认会话后启用，未登录时跟随系统明暗、使用默认群青配色。
 
 四端工作台的「快速操作」可打开已加载的项目，或前往「新建项目」「领取邀请」「项目列表」「通知」和「设置」，不会代为提交表单。Web 和桌面也可在非编辑区域按 `Ctrl+K` / `⌘+K` 打开。在「搜索设置」中输入「日志字号」，可直接定位到运行日志设置。
 
@@ -161,14 +161,15 @@ rescene-tui
 | 修改代码、提交 PR、验证或发布 | [开发与发布指南](CONTRIBUTING.md) |
 | 部署、升级、备份或回滚 | [部署与运维](docs/单5090系统部署与运维.md) |
 | 核对当前发布的内容 | [更新记录](CHANGELOG.md) |
+| 核对当前版本的验收依据 | [v1.1.0 验收测试报告](docs/v1.1.0-验收测试报告.md) |
 
-具体构建的部署验收细节写在该版本的发布说明里，不写进本文件。
+具体构建的部署验收细节写在对应版本的发布说明与验收报告里，不写进本文件。
 
 项目自有源代码与文档采用 [MIT 许可](LICENSE)，版权 © 2026 ReScene contributors。该许可不覆盖项目运行时可能涉及的全部内容：
 
 - **VGGT-1B 权重** — [facebook/VGGT-1B](https://huggingface.co/facebook/VGGT-1B) 为 CC BY-NC 4.0（非商用）。运行 FAST 与 BALANCED 路线不代表获得这些权重的商用权利。
 - **Inter 字体** — SIL Open Font License 1.1，见 [Inter-LICENSE.txt](packages/design-tokens/assets/Inter-LICENSE.txt)。
-- **Knock Community Hall** — ReScene 将公开 SOG 场景裁剪并转换为 SPZ 演示产物。官网首屏点击后加载，`/demo/` 可直接打开。[署名与处理说明](apps/site/public/knock-community-hall.LICENSE.txt)
+- **Flat-roof 建筑** — ReScene 的 SPZ 演示产物由 Matthew Guertin 的 Drone Building Scans（CC BY 4.0）中 `flat-roof` 场景裁剪并转换而来。官网首屏点击后加载，`/demo/` 可直接打开。见[署名与处理说明](apps/site/public/flat-roof.LICENSE.txt)。
 - **ETH3D 数据** — 实验中所用数据受 ETH3D 数据集条款约束，见 <https://www.eth3d.net/>。
 - **plyfile** — [GPLv3](https://pypi.org/project/plyfile/)，Python 引擎的运行时依赖。
 
