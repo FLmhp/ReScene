@@ -2755,6 +2755,196 @@ page {
   }
 }
 
+/* Material entries: ordinary upload and the pre-upload image editor. */
+.material-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.material-actions .button {
+  flex: 1 1 240rpx;
+}
+
+.material-actions .button,
+.image-edit-panel .button {
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* The 2D canvas stays mounted offscreen: the editor acquires it by id. */
+.image-edit-canvas {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 2px;
+  height: 2px;
+  opacity: 0.01;
+  pointer-events: none;
+}
+
+.image-edit-panel {
+  gap: 24rpx;
+}
+
+.image-edit-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.image-edit-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 24rpx;
+  min-width: 0;
+}
+
+.image-edit-column {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+  min-width: 0;
+}
+
+.image-edit-preview-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 16rpx;
+  border: 1px solid var(--border);
+  border-radius: 16rpx;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+
+.image-edit-preview-image {
+  width: 100%;
+  height: 100%;
+}
+
+.image-edit-preview-placeholder {
+  padding: 24rpx;
+  text-align: center;
+}
+
+.image-edit-preview-overlay {
+  position: absolute;
+  left: 24rpx;
+  right: 24rpx;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+}
+
+.image-edit-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.image-edit-name {
+  color: var(--fg);
+  font-size: var(--mini-font-28);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.image-edit-nav,
+.image-edit-rotation {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.image-edit-nav {
+  justify-content: center;
+}
+
+.image-edit-rotation {
+  flex-wrap: wrap;
+}
+
+.image-edit-panel .button.image-edit-icon {
+  flex: none;
+  width: 44PX;
+  min-width: 44PX;
+  height: 44PX;
+  padding: 0;
+  font-size: 20PX;
+  line-height: 1;
+}
+
+.image-edit-position {
+  min-width: 8em;
+  text-align: center;
+}
+
+.image-edit-selects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.image-edit-selects .image-edit-field {
+  flex: 1 1 280rpx;
+  min-width: 0;
+}
+
+.image-edit-picker {
+  box-sizing: border-box;
+  min-height: 44PX;
+  padding: 10PX 12PX;
+  border: 1px solid var(--border);
+  border-radius: 8PX;
+  background: var(--panel);
+  color: var(--fg);
+  font-size: var(--mini-font-28);
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.image-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.image-edit-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 12rpx;
+}
+
+.image-edit-actions .button {
+  width: 100%;
+}
+
+@media (min-width: 720PX) {
+  .image-edit-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .image-edit-actions {
+    flex-direction: row;
+  }
+
+  .image-edit-actions .button {
+    flex: 1;
+    width: auto;
+  }
+}
+
 /* Upload queue: one row per file, text then progress fill. */
 .upload-row {
   display: flex;
@@ -2829,31 +3019,6 @@ page {
   overflow-y: auto;
 }
 
-.screen.motion-reduce .button-hover {
-  transform: none;
-  opacity: 0.8;
-  transition: none;
-}
-
-.screen.motion-reduce .segmented-indicator,
-.screen.motion-reduce .upload-bar-fill {
-  transition: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  ::before,
-  ::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
-
-  .button-hover {
-    transform: none;
-    opacity: 0.8;
-  }
-}
-
 /* Tappable cards animate the same press scale as buttons. */
 .project-tile,
 .project-row,
@@ -2864,6 +3029,12 @@ page {
   transition: transform var(--dur-press) ease-out, opacity var(--dur-press) ease-out;
 }
 
+.screen.motion-reduce .button,
+.screen.motion-reduce .button-hover,
+.screen.motion-reduce .segmented-indicator,
+.screen.motion-reduce .segmented .tab,
+.screen.motion-reduce .upload-bar-fill,
+.screen.motion-reduce .bottom-nav-item,
 .screen.motion-reduce .project-tile,
 .screen.motion-reduce .project-row,
 .screen.motion-reduce .project-card,
@@ -2871,4 +3042,31 @@ page {
 .screen.motion-reduce .appearance-mode-option,
 .screen.motion-reduce .colorway-option {
   transition: none;
+}
+
+.screen.motion-reduce .button-hover {
+  transform: none;
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button,
+  .button-hover,
+  .segmented-indicator,
+  .segmented .tab,
+  .upload-bar-fill,
+  .bottom-nav-item,
+  .project-tile,
+  .project-row,
+  .project-card,
+  .notification-row,
+  .appearance-mode-option,
+  .colorway-option {
+    transition: none;
+  }
+
+  .button-hover {
+    transform: none;
+    opacity: 0.8;
+  }
 }

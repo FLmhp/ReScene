@@ -9,18 +9,21 @@ import {
 } from "@rescene/schemas";
 import type { Asset, AssetFilter, AssetView, Job, Profile, ProjectSection, ProjectWorkspace, WorkerStatus } from "@rescene/schemas";
 import { isQueuedMediaMissing, MediaPreflightError, newIdempotencyKey, QUEUE_PAUSED, summarizeMediaWarnings, type QueueOwner } from "@rescene/uploader";
-import { Button, Input, Picker, Text, View } from "@tarojs/components";
-import Taro, { useDidHide, useDidShow, useReady, useRouter } from "@tarojs/taro";
+import { Button, Canvas, Input, Picker, Text, View } from "@tarojs/components";
+import Taro, { useDidHide, useDidShow, useReady, useRouter, useUnload } from "@tarojs/taro";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { assertQueueOwner, client, currentQueueOwner, isQueueOwnerCurrent, onSessionExpired } from "../../api";
 import { consumeMaterialsReturn } from "../../navigation";
 import { useCollectionPrefs } from "../../collection-prefs";
+import { IMAGE_EDIT_CANVAS_ID, type PreparedImageEdit } from "../../imageEdit";
 import { discardQueued, enqueue, replayQueued, uploadQueued } from "../../queue";
 import { ConfigureForm, type ConfigureState } from "../focus/configure";
 import { ManagementFocus } from "../focus/management";
 import { chooseMedia, inspectChosenFiles, persistChosenFile, removeManagedMedia, UploadError, UploadSelectionError, MINIAPP_FILE_COUNT, MINIAPP_FILE_LIMIT, type ChosenFile } from "../../upload";
+import { ImageEditPanel } from "./ImageEditPanel";
 
 type UploadItem = { owner: QueueOwner; id: string; file: ChosenFile; progress: number; status: "waiting" | "uploading" | "failed" | "done"; error?: string };
+type ImageEditSession = { id: number; owner: QueueOwner; projectId: string; files: ChosenFile[] };
 const UPLOAD_STATUS_LABELS: Record<UploadItem["status"], string> = { waiting: "等待上传", uploading: "上传中", failed: "上传失败", done: "已上传" };
 type PageCandidate = { kind: "assets" | "jobs"; stack: string[]; projectId: string };
 type Channel = { emit: (name: string, data: ConfigureState) => void };
@@ -123,6 +126,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const [profile, setProfile] = useState<Profile>("balanced");
   const [worker, setWorker] = useState<WorkerStatus | null>(null);
   const [uploads, setUploads] = useState<UploadItem[]>([]);
+  const [imageEdit, setImageEdit] = useState<ImageEditSession | null>(null);
   const [uploading, setUploading] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createdJob, setCreatedJob] = useState<string | null>(null);
@@ -137,10 +141,19 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const jobAttempt = useRef<{ signature: string; key: string } | null>(null);
   const selectLock = useRef(false);
   const uploadLock = useRef(false);
+  const imageEditRef = useRef<ImageEditSession | null>(null);
+  const pickingImages = useRef(false);
+  const imageEditId = useRef(0);
   const channel = useRef<Channel | null>(null);
   const inlineConfigureRef = useRef(false);
   const projectRef = useRef(projectId);
   projectRef.current = projectId;
+  const sectionRef = useRef(section);
+  sectionRef.current = section;
+  const visibleRef = useRef(visible);
+  visibleRef.current = visible;
+  const detailRef = useRef(detail);
+  detailRef.current = detail;
   const role = detail?.effective_role;
   const canWrite = role === "owner" || role === "admin" || role === "member";
   const owner = currentQueueOwner();
@@ -156,9 +169,50 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const canWriteRef = useRef(canWrite); canWriteRef.current = canWrite;
   const uploadingRef = useRef(uploading); uploadingRef.current = uploading;
   const createdRef = useRef(createdJob); createdRef.current = createdJob;
+
+  function setImageEditSession(session: ImageEditSession | null): void {
+    imageEditRef.current = session;
+    setImageEdit(session);
+  }
+  function imageEditContextCurrent(session?: ImageEditSession): boolean {
+    const current = imageEditRef.current;
+    if (!current || (session && session.id !== current.id)) return false;
+    return alive.current
+      && visibleRef.current
+      && sectionRef.current === "materials"
+      && projectRef.current === projectId
+      && current.projectId === projectId
+      && canWriteRef.current
+      && detailRef.current?.id === projectId
+      && isQueueOwnerCurrent(current.owner);
+  }
+  function focusImageEditEntry(): void {
+    Taro.nextTick(() => {
+      try {
+        void Taro.pageScrollTo({ selector: "#material-edit-entry", duration: 0 }).catch(() => undefined);
+      } catch { /* page scroll is not available on every platform */ }
+    });
+  }
+  function cancelImageEdit(reason: "user" | "warn" | "stale" | "hidden" | "navigation"): void {
+    if (!imageEditRef.current) return;
+    setImageEditSession(null);
+    if (reason === "hidden" || reason === "navigation") return;
+    if (reason === "stale") setError("项目、权限或登录状态已变化，图片编辑已取消。");
+    else {
+      setError("");
+      setNotice("已取消图片编辑，未上传任何图片。");
+    }
+    if (sectionRef.current === "materials" && canWriteRef.current) focusImageEditEntry();
+  }
+
   useEffect(() => { channel.current?.emit("configure-state", configureState); }, [selected, profile, worker, creating, canWrite, uploading, createdJob, configureError, configureBlocked]);
   useEffect(() => {
     alive.current = true;
+    const session = imageEditRef.current;
+    if (session && session.projectId !== projectId) {
+      imageEditRef.current = null;
+      setImageEdit(null);
+    }
     return () => {
       alive.current = false;
       requestId.current += 1;
@@ -169,6 +223,10 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   }, [projectId]);
 
   function showSection(next: WorkspacePane) {
+    if (next !== "materials") {
+      sectionRef.current = next;
+      cancelImageEdit("navigation");
+    }
     setSection(next);
     void Taro.pageScrollTo({ scrollTop: 0, duration: 0 }).catch(() => undefined);
   }
@@ -239,17 +297,40 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   useDidShow(() => {
     // The visible-state effect owns the single workspace load; replaying the
     // offline queue may add one more load only after it actually uploads.
+    visibleRef.current = true;
     setVisible(true);
     channel.current = null;
     const current = currentQueueOwner();
     if (current && consumeMaterialsReturn(projectId, current.id)) { setSection("materials"); setError(""); }
+    if (imageEditRef.current && !imageEditContextCurrent()) cancelImageEdit("stale");
     if (current) void replayQueued(current, () => undefined).then(({ uploaded }) => { if (uploaded && isQueueOwnerCurrent(current)) void load(); }).catch((reason) => { if (isQueueOwnerCurrent(current)) setError(message(reason, "同步离线上传失败")); });
   });
-  useDidHide(() => { setVisible(false); });
-  useEffect(() => onSessionExpired(() => { setUploads([]); setSelected([]); setNotice(""); channel.current = null; inlineConfigureRef.current = false; }), []);
+  useDidHide(() => {
+    visibleRef.current = false;
+    setVisible(false);
+    // The system picker hides the page too; only a hide outside that picker
+    // abandons the editor.
+    if (!pickingImages.current) cancelImageEdit("hidden");
+  });
+  useUnload(() => {
+    imageEditRef.current = null;
+    pickingImages.current = false;
+  });
+  useEffect(() => {
+    if (imageEditRef.current && !canWrite) {
+      imageEditRef.current = null;
+      setImageEdit(null);
+      setError("你在此项目中只有查看权限，图片编辑已关闭。");
+    }
+  }, [canWrite]);
+  useEffect(() => onSessionExpired(() => {
+    setUploads([]); setSelected([]); setNotice(""); channel.current = null; inlineConfigureRef.current = false;
+    imageEditRef.current = null;
+    setImageEdit(null);
+  }), []);
 
   async function runUploads(owner: QueueOwner, items: UploadItem[], indexes: number[]) {
-    if (uploadLock.current || !isQueueOwnerCurrent(owner)) return;
+    if (uploadLock.current || imageEditRef.current || !isQueueOwnerCurrent(owner)) return;
     uploadLock.current = true;
     setUploading(true);
     try {
@@ -289,7 +370,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   }
 
   async function upload() {
-    if (selectLock.current || uploadLock.current) return;
+    if (selectLock.current || uploadLock.current || imageEditRef.current) return;
     const owner = currentQueueOwner();
     if (!owner) { setError(QUEUE_PAUSED); return; }
     selectLock.current = true;
@@ -345,6 +426,149 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     }
   }
 
+  async function startImageEdit() {
+    if (!canWrite || uploading || selectLock.current || uploadLock.current || imageEditRef.current) return;
+    const owner = currentQueueOwner();
+    if (!owner) { setError(QUEUE_PAUSED); return; }
+    if (!detailRef.current || detailRef.current.id !== projectId) { setError("项目仍在加载，请稍后重试。"); return; }
+    selectLock.current = true;
+    pickingImages.current = true;
+    setUploading(true);
+    try {
+      setError("");
+      const files = await chooseMedia("images");
+      if (!alive.current || projectRef.current !== projectId || sectionRef.current !== "materials"
+        || !canWriteRef.current || detailRef.current?.id !== projectId || !isQueueOwnerCurrent(owner)) {
+        if (alive.current && visibleRef.current) setError("项目、权限或登录状态已变化，请重新选择图片。");
+        return;
+      }
+      if (!files.length) return;
+      setImageEditSession({ id: ++imageEditId.current, owner, projectId, files });
+      setNotice("");
+    } catch (reason) {
+      if (reason instanceof UploadSelectionError && reason.cancelled) return;
+      if (alive.current) setError(reason instanceof UploadSelectionError || reason instanceof MediaPreflightError
+        ? reason.message
+        : message(reason, "选择图片失败"));
+    } finally {
+      pickingImages.current = false;
+      selectLock.current = false;
+      if (alive.current) setUploading(false);
+    }
+  }
+
+  async function handoffImageEdit(results: readonly PreparedImageEdit[], isCurrent: () => boolean): Promise<void> {
+    const session = imageEditRef.current;
+    if (!session) throw new Error("图片编辑已结束，请重新选择。");
+    if (!imageEditContextCurrent(session) || !isCurrent()) { cancelImageEdit("stale"); return; }
+    if (selectLock.current || uploadLock.current) throw new Error("已有选择或上传正在进行，请稍后再试。");
+    selectLock.current = true;
+    const owner = session.owner;
+    const stored: { id: string; path: string }[] = [];
+    const queued: string[] = [];
+    const discardStored = async (): Promise<void> => {
+      // A failed batch must not leave half a queue behind. `discardQueued`
+      // owns the managed copy of an entry that was already written.
+      for (const id of queued) {
+        try { await discardQueued(owner, id); } catch { /* queue storage may be the failure */ }
+      }
+      for (const item of stored) removeManagedMedia(item.path);
+    };
+    const stale = async (): Promise<boolean> => {
+      if (imageEditContextCurrent(session) && isCurrent()) return false;
+      await discardStored();
+      cancelImageEdit("stale");
+      return true;
+    };
+
+    try {
+      if (!results.length) throw new Error("没有可上传的图片，请重新生成预览。");
+      for (const result of results) {
+        if (!result.file.size) throw new Error(`${result.plan.name} 是空文件，请重新生成预览。`);
+        if (result.file.contentType !== result.plan.mimeType) {
+          throw new Error(`${result.plan.name} 的输出格式不一致，请重新生成预览。`);
+        }
+        if (result.file.size > MINIAPP_FILE_LIMIT) {
+          throw new Error(`${result.plan.name} 超过单文件 ${MINIAPP_FILE_LIMIT / 1024 / 1024} MiB 的限制，请选择较短的最长边或 JPG。`);
+        }
+      }
+      const warnings = await inspectChosenFiles(results.map((result) => result.file));
+      assertQueueOwner(owner);
+      if (await stale()) return;
+      if (warnings.length) {
+        const choice = await Taro.showModal({
+          title: "素材检查提示",
+          content: summarizeMediaWarnings(warnings),
+          confirmText: "仍然上传",
+          cancelText: "重新选择",
+        });
+        if (await stale()) return;
+        if (!choice.confirm) {
+          // The warning's "重新选择" abandons the whole edited batch: no queue
+          // entry, no managed copy, and no request to the upload session.
+          cancelImageEdit("warn");
+          return;
+        }
+      }
+
+      const pending: UploadItem[] = [];
+      for (const result of results) {
+        if (await stale()) return;
+        const id = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        let persisted: { path: string; size: number };
+        try {
+          persisted = persistChosenFile(owner, id, result.file);
+        } catch (reason) {
+          throw new Error(`${result.plan.name}：${message(reason, "无法保存到本地上传队列，请检查设备存储。")}`);
+        }
+        stored.push({ id, path: persisted.path });
+        pending.push({
+          owner,
+          id,
+          file: { ...result.file, path: persisted.path, size: persisted.size },
+          progress: 0,
+          status: "waiting",
+        });
+      }
+      assertQueueOwner(owner);
+      if (await stale()) return;
+
+      for (const item of pending) {
+        if (await stale()) return;
+        await enqueue(owner, {
+          kind: "upload",
+          id: item.id,
+          projectId: session.projectId,
+          uri: item.file.path,
+          name: item.file.name,
+          mimeType: item.file.contentType,
+          size: item.file.size,
+          managed: true,
+          createdAt: Date.now(),
+        });
+        queued.push(item.id);
+      }
+      if (await stale()) return;
+
+      const existing = uploads.filter((item) => item.status !== "done");
+      const items = [...existing, ...pending];
+      setUploads(items);
+      setError("");
+      setImageEditSession(null);
+      setNotice(`已将 ${pending.length} 张处理后的图片加入上传队列。`);
+      void runUploads(owner, items, pending.map((_, index) => existing.length + index));
+    } catch (reason) {
+      await discardStored();
+      if (!imageEditContextCurrent(session) || !isCurrent()) {
+        cancelImageEdit("stale");
+        return;
+      }
+      throw reason instanceof Error ? reason : new Error(message(reason, "无法加入上传队列"));
+    } finally {
+      selectLock.current = false;
+    }
+  }
+
 
   async function createJob(chosenProfile: Profile) {
     const currentOwner = currentQueueOwner();
@@ -383,7 +607,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const createRef = useRef(createJob); createRef.current = createJob;
   function pickProfile(value: Profile) { if (profiles.includes(value)) setProfile(value); }
   async function openConfigure() {
-    if (!canWrite || !selected.length || uploading || creating) return;
+    if (!canWrite || !selected.length || uploading || creating || imageEditRef.current) return;
     channel.current = null;
     setCreatedJob(null); createdRef.current = null; setConfigureError(""); setConfigureBlocked(false); setNotice("");
     void loadWorker();
@@ -449,7 +673,9 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
   const arrangedAssets = arrangeAssets(detail?.assets ?? [], {
     query: assetQuery, filter: assetFilter, sort: assetPrefs.sort, direction: assetPrefs.direction, selected: selectedIds,
   });
+  const activeImageEdit = imageEdit && imageEdit.projectId === projectId ? imageEdit : null;
   return <Screen>
+    <Canvas type="2d" id={IMAGE_EDIT_CANVAS_ID} className="image-edit-canvas" />
     <View className="page-head">
       <View className="page-head-copy">
         <Text className="title">{detail?.name ?? "项目"}</Text>
@@ -477,13 +703,25 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
       <Text className="error">{error}</Text>
       <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => failedPage ? movePage(failedPage) : void load()}>{failedPage ? "重试翻页" : "重试加载"}</Button>
     </View> : null}
-    {notice ? <View className="page-head-meta"><Text>{notice}</Text>{createdJob ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
+    {notice ? <View className="page-head-meta" aria-live="polite"><Text>{notice}</Text>{createdJob ? <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost compact" onClick={() => void openFocus("job", createdJob)}>查看任务</Button> : null}</View> : null}
     {configureError && !inlineConfigure ? <View className="card"><Text className="error">{configureError}</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" onClick={() => void openConfigure()}>重新配置</Button></View> : null}
     {detail && !canWrite ? <Text className="muted">你在此项目中只有查看权限，无法选择素材或创建任务。</Text> : null}
     {detail && (section === "members" || section === "settings") ? <ManagementFocus projectId={projectId} pane={section} /> : null}
     {detail && section === "materials" ? <View id="materials-list">
       <View className="project-heading"><Text className="section-heading">素材</Text></View>
-      {canWrite ? <><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={uploading} onClick={upload}>选择图片或视频</Button><Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text></> : null}
+      {canWrite ? <>
+        <View className="material-actions">
+          <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={uploading || Boolean(activeImageEdit)} onClick={upload}>选择图片或视频</Button>
+          <Button id="material-edit-entry" hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading || Boolean(activeImageEdit)} onClick={() => void startImageEdit()}>编辑后上传图片</Button>
+        </View>
+        <Text className="muted">每次最多 {MINIAPP_FILE_COUNT} 个，单文件 ≤ {MINIAPP_FILE_LIMIT / 1024 / 1024} MiB。同一任务可选一组 JPG / PNG 或一个视频。</Text>
+      </> : null}
+      {canWrite && activeImageEdit ? <ImageEditPanel key={activeImageEdit.id}
+        files={activeImageEdit.files}
+        isContextCurrent={imageEditContextCurrent}
+        onCancel={() => cancelImageEdit("user")}
+        onStale={() => cancelImageEdit("stale")}
+        onHandoff={handoffImageEdit} /> : null}
       {uploads.map((item, index) => {
         const percent = Math.max(0, Math.min(100, Math.round(item.progress)));
         const failed = item.status === "failed";
@@ -495,8 +733,8 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
             <View className="upload-bar-fill" style={{ transform: `scaleX(${percent / 100})` }} />
           </View>
           {failed ? <View className="upload-row-actions">
-            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button>
-            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading} onClick={() => void abandonUpload(item)}>移除此项</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading || Boolean(activeImageEdit)} onClick={() => void runUploads(item.owner, uploads, [index])}>重试上传</Button>
+            <Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button ghost" disabled={uploading || Boolean(activeImageEdit)} onClick={() => void abandonUpload(item)}>移除此项</Button>
           </View> : null}
         </View>;
       })}
@@ -569,7 +807,7 @@ function ProjectWorkspace({ params }: { params: Record<string, string | undefine
     </View> : null}
     {canWrite && detail && section === "materials" ? <>
       {barHeight !== null ? <View className="selection-spacer" style={{ height: barHeight + "px" }} /> : null}
-      <View id="selection-bar" className={'selection-bar' + (barHeight === null ? ' inline' : '')}><Text className="label">已选 {selected.length} 个</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={!selected.length || uploading} onClick={() => void openConfigure()}>配置重建</Button></View>
+      <View id="selection-bar" className={'selection-bar' + (barHeight === null ? ' inline' : '')}><Text className="label">已选 {selected.length} 个</Text><Button hoverClass="button-hover" hoverStartTime={0} hoverStayTime={100} className="button" disabled={!selected.length || uploading || Boolean(activeImageEdit)} onClick={() => void openConfigure()}>配置重建</Button></View>
     </> : null}
   </Screen>;
 }

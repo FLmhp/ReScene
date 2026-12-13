@@ -33,7 +33,7 @@ function managedMediaName(id: string, name: string): string {
 export function persistChosenFile(owner: MediaQueueOwner, id: string, file: ChosenFile): { path: string; size: number } {
   const fs = Taro.getFileSystemManager();
   const directory = managedMediaDirectory(owner);
-  fs.mkdirSync(directory, true);
+  if (!managedMediaExists(directory)) fs.mkdirSync(directory, true);
   const path = directory + managedMediaName(id, file.name);
   try {
     fs.copyFileSync(file.path, path);
@@ -157,19 +157,26 @@ async function ensurePrivacy(): Promise<void> {
   });
 }
 
+export type MediaPickerMode = "all" | "images";
+
 /**
  * Pick media, or throw with every rejected file named. Nothing is filtered out
  * silently: an oversized file stops the selection and must be re-picked.
+ * `images` keeps the upload editor on JPG/PNG originals; the regular picker is
+ * unchanged.
  */
-export async function chooseMedia(): Promise<ChosenFile[]> {
+export async function chooseMedia(mode: MediaPickerMode = "all"): Promise<ChosenFile[]> {
+  const imagesOnly = mode === "images";
+  const options: Taro.chooseMedia.Option = {
+    count: MINIAPP_FILE_COUNT,
+    mediaType: imagesOnly ? ["image"] : ["image", "video"],
+    sourceType: ["album", "camera"],
+  };
+  if (imagesOnly) options.sizeType = ["original"];
   let result: Taro.chooseMedia.SuccessCallbackResult;
   try {
     await ensurePrivacy();
-    result = await Taro.chooseMedia({
-      count: MINIAPP_FILE_COUNT,
-      mediaType: ["image", "video"],
-      sourceType: ["album", "camera"],
-    });
+    result = await Taro.chooseMedia(options);
   } catch (reason) {
     if (reason instanceof UploadSelectionError) throw reason;
     const detail = errorText(reason);
@@ -193,13 +200,14 @@ export async function chooseMedia(): Promise<ChosenFile[]> {
   const files = result.tempFiles.map((file) => {
     const name = file.tempFilePath.split("/").pop() ?? "upload.jpg";
     const contentType = mediaType(name);
-    if (!contentType) unsupported.push(name);
+    const supported = imagesOnly ? contentType === "image/jpeg" || contentType === "image/png" : Boolean(contentType);
+    if (!supported) unsupported.push(name);
     return { path: file.tempFilePath, size: file.size, name, contentType: contentType ?? "" };
   });
   if (unsupported.length) {
-    throw new UploadSelectionError(
-      `以下文件格式不受支持：${unsupported.join("、")}。请选择 JPG/PNG 图片或 MP4/MOV/M4V/WebM 视频。`,
-    );
+    throw new UploadSelectionError(imagesOnly
+      ? `以下文件格式不受支持：${unsupported.join("、")}。请选择 JPG/JPEG 或 PNG 图片。`
+      : `以下文件格式不受支持：${unsupported.join("、")}。请选择 JPG/PNG 图片或 MP4/MOV/M4V/WebM 视频。`);
   }
   return files;
 }
