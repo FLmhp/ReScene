@@ -59,9 +59,6 @@ export function HeroViewer({ src, stage, onProgress }: HeroViewerProps) {
     if (status === "ready" || status === "error") {
       const load = stage.querySelector<HTMLElement>("[data-hero-load]");
       load?.removeAttribute("aria-busy");
-      // The pill fades out; take it out of the tab order and the accessibility tree
-      // too, so keyboard focus never lands on an invisible link.
-      if (load) load.inert = true;
     }
   }, [stage, status]);
 

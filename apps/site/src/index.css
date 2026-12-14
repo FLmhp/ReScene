@@ -208,9 +208,9 @@ html:not([data-motion="off"]) .btn {
   white-space: nowrap;
 }
 
-.hero-stage.is-ready .hero-load-note,
-.hero-stage.is-error .hero-load-note {
-  opacity: 0;
+.hero-stage.is-ready .hero-load-wrap,
+.hero-stage.is-error .hero-load-wrap {
+  visibility: hidden;
 }
 
 .hero-load,
@@ -234,7 +234,7 @@ a.hero-load:active {
   color: #f1f5f9;
   font-size: 13px;
   font-weight: 500;
-  transition: border-color var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-spring), opacity var(--dur-fast) var(--ease-spring);
+  transition: border-color var(--dur-fast) var(--ease-spring), background-color var(--dur-fast) var(--ease-spring);
 }
 
 .hero-load small {
@@ -261,12 +261,6 @@ a.hero-load:hover {
 }
 
 .hero-load[aria-busy="true"] {
-  pointer-events: none;
-}
-
-.hero-stage.is-ready .hero-load,
-.hero-stage.is-error .hero-load {
-  opacity: 0;
   pointer-events: none;
 }
 
@@ -525,22 +519,14 @@ a.hero-load:hover {
 .result-media img {
   display: block;
   width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: cover;
-}
-
-.result-card--main .result-media {
-  flex: 1 1 0;
-  min-height: 0;
-}
-
-.result-card--delivery .result-media,
-.result-card--share .result-media {
-  aspect-ratio: 16 / 5.8;
+  height: auto;
 }
 
 @media (max-width: 1023px) {
+  .result-card {
+    gap: 32px;
+  }
+
   .results-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -555,34 +541,20 @@ a.hero-load:hover {
     grid-column: auto;
     grid-row: auto;
   }
-
-  .result-card--main .result-media {
-    flex: none;
-    aspect-ratio: 16 / 9;
-  }
 }
 
 @media (max-width: 639px) {
   .results-grid {
-    gap: 16px;
+    gap: 10px;
   }
 
-  .result-card--main .result-media {
-    aspect-ratio: 1523 / 951;
-  }
-
-  .result-card--side {
-    gap: 12px;
+  .result-card {
+    gap: 24px;
   }
 
   .result-card--delivery,
   .result-card--share {
     grid-column: 1 / -1;
-  }
-
-  .result-card--delivery .result-media,
-  .result-card--share .result-media {
-    aspect-ratio: 16 / 9;
   }
 
   .result-copy h3 {
@@ -594,127 +566,7 @@ a.hero-load:hover {
   }
 }
 
-/* ---------------------------------------------------------------- route moment */
-/* A dealt statement, type-led: no effect, no runtime. The kit's moment stylesheet only
-   loads with its script, so the block carries the face and the scale itself. */
-.routes-moment .mo-la__type {
-  margin: 0;
-  max-width: 13ch;
-  font-family: var(--font-display);
-  font-size: clamp(56px, 11.5vw, 168px);
-  font-weight: var(--display-weight);
-  line-height: 0.98;
-  letter-spacing: -0.022em;
-  color: var(--ink);
-  text-wrap: balance;
-}
-
-@media (max-width: 1023px) {
-  .routes-moment .mo-la__type {
-    font-size: clamp(56px, 9.5vw, 96px);
-    line-height: 1.9;
-  }
-}
-
-@media (max-width: 639px) {
-  .routes-moment .mo-la__type {
-    font-size: clamp(36px, 11vw, 44px);
-    line-height: 1.7;
-  }
-}
-
-/* The statement stands as written at every width: the dealt type is the design, the
-   letters' scatter is not run (the runtime's inline transforms are held at rest). */
-.routes-moment .mo-i {
-  transform: none !important;
-  opacity: 1 !important;
-}
-
-/* The type leads the band and the keyword line stands under it: a dealt statement
-   keeps its own air below, which the seam check leaves out (a moment's section). */
-.routes-moment {
-  --padt: 84px;
-}
-
-.routes-moment .mo-la__sub {
-  margin: 24px 0 0;
-  max-width: 52ch;
-  color: var(--muted);
-  font-size: 20px;
-  line-height: 1.5;
-  letter-spacing: 0.04em;
-}
-
-
 /* ---------------------------------------------------------------- routes */
-.route-diagram {
-  height: 224px;
-  margin: 0 0 24px;
-  overflow: hidden;
-  border: 1px solid var(--border-soft);
-  border-radius: var(--r-lg);
-  background: var(--panel-alt);
-}
-
-.route-diagram svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.rd-phone {
-  display: none;
-}
-
-.route-diagram .rd-band {
-  fill: var(--surface-strong);
-}
-
-.route-diagram .rd-lines path {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1;
-}
-
-.route-diagram .rd-fast circle,
-.route-diagram .rd-balanced circle {
-  fill: var(--muted);
-}
-
-.route-diagram .rd-balanced circle {
-  opacity: 0.72;
-}
-
-.route-diagram .rd-quality path {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1;
-  opacity: 0.55;
-}
-
-.route-diagram .rd-quality circle {
-  fill: var(--muted);
-  opacity: 0.55;
-}
-
-.route-diagram .rd-accent circle {
-  fill: var(--accent);
-}
-
-@media (max-width: 639px) {
-  .route-diagram {
-    height: 625px;
-    margin-bottom: 16px;
-  }
-}
-
-/* On a phone the three cards plus the diagram need a second screen. */
-@media (max-width: 639px) {
-  .routes-section {
-    --hm: 2;
-  }
-}
-
 .routes-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -987,11 +839,7 @@ a.hero-load:hover {
 
 /* ---------------------------------------------------------------- collaboration */
 .collaboration-grid {
-  /* The screen's left column ends at the section's foot: the .wrap is the flex
-     column, so the split takes the height it has under the heading. */
-  flex: 1 1 auto;
-  min-height: 0;
-  align-items: stretch;
+  align-items: start;
   row-gap: 24px;
 }
 
@@ -1028,38 +876,15 @@ a.hero-load:hover {
   background: var(--panel-alt);
 }
 
-.collaboration-media {
-  align-self: stretch;
-}
-
 .collaboration-media img {
   display: block;
   width: 100%;
-  height: 100%;
-  max-height: 100%;
-  object-fit: contain;
-}
-
-@media (max-width: 639px) {
-  .collaboration-media {
-    display: grid;
-    place-items: center;
-    min-height: 360px;
-    padding: 16px;
-  }
-
-  .collaboration-media img {
-    height: auto;
-    max-height: 320px;
-    object-fit: contain;
-  }
+  height: auto;
 }
 
 /* ---------------------------------------------------------------- platforms */
 .platforms-grid {
-  flex: 1 1 auto;
-  min-height: 0;
-  align-items: stretch;
+  align-items: start;
   row-gap: 32px;
 }
 
@@ -1084,31 +909,92 @@ a.hero-load:hover {
   font-weight: 500;
 }
 
-.platform-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  min-height: 0;
+@media (min-width: 1024px) {
+  .platforms-grid > .faq {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--gutter);
+  }
+
+  .platforms-grid > .faq > details:nth-child(2) {
+    padding-top: 0;
+  }
 }
 
 .platform-visual {
-  flex: 1 1 auto;
-  min-height: 220px;
+  --branch-gap: clamp(20px, 5vw, 48px);
+  --node-height: 44px;
+  --stem-height: 20px;
   margin: 0;
-  padding: 20px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
+  padding: 20px clamp(12px, 3vw, 28px);
   border: 1px solid var(--border-soft);
   border-radius: var(--r-lg);
   background: var(--panel-alt);
-  color: var(--muted);
+  text-align: center;
 }
 
-.platform-visual svg {
-  width: 100%;
-  height: auto;
-  max-height: 260px;
+.platform-visual figcaption,
+.platform-branches li {
+  display: grid;
+  place-items: center;
+  min-height: var(--node-height);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.platform-visual figcaption {
+  width: fit-content;
+  margin-inline: auto;
+  padding-inline: 16px;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-weight: 600;
+}
+
+.platform-branches {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: var(--node-height);
+  gap: 12px var(--branch-gap);
+  max-width: 420px;
+  margin: var(--stem-height) auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.platform-branches::before,
+.platform-branches li::before {
+  content: "";
+  position: absolute;
+  background: var(--accent);
+}
+
+.platform-branches::before {
+  inset-block: calc(-1 * var(--stem-height)) calc(var(--node-height) / 2);
+  left: 50%;
+  width: 1px;
+}
+
+.platform-branches li {
+  position: relative;
+}
+
+.platform-branches li::before {
+  top: 50%;
+  left: 100%;
+  width: calc(var(--branch-gap) / 2 + 1px);
+  height: 1px;
+}
+
+.platform-branches li:nth-child(even)::before {
+  right: 100%;
+  left: auto;
 }
 
 .platform-row dd {
@@ -1206,16 +1092,6 @@ a.hero-load:hover {
 /* ---------------------------------------------------------------- reduced motion */
 /* One contract for the whole site: see src/tokens.css. */
 
-/* ---------------------------------------------------------- tablet bands (640-1023)
-   The routes cards keep their three columns: stacked full width they read as bands
-   and their heads leave the wrap's left line. The platform grid takes the height its
-   screen leaves instead of growing the band by 139px. */
-@media (max-width: 1023px) {
-  .result-card {
-    gap: 32px;
-  }
-}
-
 /* ---------------------------------------------------------- tablet bands (640-1023) */
 @media (min-width: 640px) and (max-width: 1023px) {
   /* one screen: the three steps keep their row, the phones take their own height */
@@ -1251,16 +1127,6 @@ a.hero-load:hover {
     height: 100%;
   }
 
-  /* the drawing grows a little so the section keeps a real visual */
-  .route-diagram {
-    height: 260px;
-  }
-
-  /* the statement fits the wrap's lines: its longest word sets the size */
-  .routes-moment .mo-la__type {
-    font-size: clamp(56px, 10.5vw, 96px);
-  }
-
   /* the closing statement leads its screen, as on the desktop */
   .close--type .section-head h2 {
     font-size: clamp(44px, 6.5vw, 64px);
@@ -1269,12 +1135,6 @@ a.hero-load:hover {
   .routes-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 16px;
-  }
-
-  /* the diagram and the three cards take their own height: the screen's spare room
-     is spread between the heading, the drawing, the cards and the foot line */
-  .routes-section .wrap {
-    justify-content: space-between;
   }
 
   .route-card {
@@ -1300,23 +1160,8 @@ a.hero-load:hover {
     --padb: 56px;
   }
 
-  #platforms .wrap > .grid {
-    flex: 1 1 auto;
-    min-height: 0;
-    align-content: space-between;
-  }
-
-  .platform-visual {
-    flex: none;
-    height: 205px;
-  }
-
   .platform-row {
     min-height: 44px;
-  }
-
-  .platform-visual svg {
-    max-height: 200px;
   }
 }
 
@@ -1339,48 +1184,8 @@ a.hero-load:hover {
     --h: 2;
   }
 
-  #platforms .wrap > .grid {
-    flex: 1 1 auto;
-    min-height: 0;
-    align-content: space-between;
-  }
-
-  .routes-section .wrap {
-    justify-content: space-between;
-  }
-
-  /* the drawing turns portrait: a band this tall is the section's visual */
-  .route-diagram {
-    height: 500px;
-  }
-
-  .rd-desktop {
-    display: none;
-  }
-
-  .rd-phone {
-    display: block;
-  }
-
   .route-footnote {
     margin-top: 16px;
-  }
-}
-
-@media (max-width: 639px) {
-  /* one screen: the thumbs take the wide crop and the cards their copy only */
-  .results-grid {
-    gap: 10px;
-  }
-
-  .result-card {
-    gap: 24px;
-  }
-
-  .result-card--main .result-media,
-  .result-card--delivery .result-media,
-  .result-card--share .result-media {
-    aspect-ratio: 16 / 6;
   }
 }
 
@@ -1388,17 +1193,6 @@ a.hero-load:hover {
   /* the nav's button leaves the 320 bar to the brand and the menu: every piece fits */
   .nav__actions .btn {
     display: none;
-  }
-
-  /* the console keeps its quarter of the section on the narrowest phone */
-  #collaboration .collaboration-media {
-    margin-inline: -24px;
-  }
-
-  #collaboration .collaboration-media img {
-    width: 100%;
-    height: 260px;
-    object-fit: cover;
   }
 }
 

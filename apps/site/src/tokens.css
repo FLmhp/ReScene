@@ -193,6 +193,16 @@ html:not([data-motion="off"]) :is(.theme-switch, .nav__toggle, .nav__logo, .nav_
   }
 }
 
+/* The kit supplies an inline arrow; use a decorative north-east arrow on both pages. */
+.link::after {
+  content: "";
+  flex: none;
+  width: 0.75em;
+  height: 0.75em;
+  background: currentColor;
+  clip-path: polygon(28% 8%, 92% 8%, 92% 72%, 80% 72%, 80% 29%, 16% 93%, 7% 84%, 71% 20%, 28% 20%);
+}
+
 ::selection {
   background: var(--accent-soft);
   color: var(--fg);
@@ -246,8 +256,7 @@ html:not([data-motion="off"]) :is(.theme-switch, .nav__toggle, .nav__logo, .nav_
 
   /* the dealt moments hold their finished frame */
   .ly-live::before { animation: none; }
-  .mo-la .mo-i,
-  .routes-moment .mo-i { transform: none !important; opacity: 1 !important; }
+  .mo-la .mo-i { transform: none !important; opacity: 1 !important; }
   [data-m-loop] * {
     animation-duration: var(--m-cycle) !important;
     animation-iteration-count: infinite !important;
