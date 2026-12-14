@@ -92,9 +92,9 @@ Web 工作台、Tauri 桌面、Android 和微信小程序在首次启动的等�
 Android 版会跟随实际窗口：手机保持两列，平板、折叠屏与分屏会为素材和项目增加列数；旋转设备不再重启应用，上传队列和填写中的表单不会因此丢失。应用还提供主屏小组件和长按快捷菜单，可直达「项目」「新建重建」和「通知」；二者只负责打开应用，不在应用外显示数量、项目名或链接，也不新增权限或网络访问，不支持长按菜单的旧桌面会忽略该入口。分享已完成的重建结果仍使用结果页的系统分享面板。
 
 <p align="center">
-  <img src="apps/site/public/media/viewer-reconstruction.webp" width="720" alt="ReScene Viewer 中的场景样张">
+  <img src="apps/site/public/media/viewer-reconstruction.webp" width="720" alt="ReScene Viewer 中重建完成的平屋顶建筑">
   <br>
-  <sub>实际 ReScene 界面中的场景样张——不是实时输出，也不是本轮基准测试结果。</sub>
+  <sub>ReScene 用 <a href="apps/site/public/flat-roof.LICENSE.txt">Matthew Guertin 的 flat-roof 航拍影像（CC BY 4.0）</a>重建，截图来自 Web Viewer，并非实时重建或本轮基准测试结果。</sub>
 </p>
 
 ## 本地开始

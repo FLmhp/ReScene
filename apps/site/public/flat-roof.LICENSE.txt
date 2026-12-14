@@ -23,6 +23,8 @@ Output
   Gaussians: 300,000, SH band 0
   SHA-256: 534001e84c50927b618a7c07c4fa4b31de4833e94ccdb676112ade5dc838937c
   Poster: /media/flat-roof-render.webp, rendered from this SPZ in the site viewer.
+  Product Viewer screenshots show this same SPZ in the ReScene Web workbench.
+  Workflow thumbnails show resized source photographs from the dataset above.
 
 The scene is cropped to the building, roof and nearby ground. No signage is added and
 no original capture coordinates are claimed. This derivative remains licensed CC BY 4.0;

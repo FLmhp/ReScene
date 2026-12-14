@@ -27,14 +27,10 @@
   <link rel="stylesheet" href="/kit/layout/layout.css">
   <link rel="stylesheet" href="/kit/icons/icon.css">
   <link rel="stylesheet" href="/src/index.css">
-  <link rel="modulepreload" href="/kit/moments/moments.js">
-  <link rel="modulepreload" href="/kit/moments/lib.js">
-  <link rel="modulepreload" href="/kit/moments/letters-assemble/moment.js">
 </head>
 <body>
 <!-- type: software
-     deal: hero collage; palette brand (ReScene #F8FAFC / #0F172A / #1D4ED8; the dealt soot-pale-lime was overridden by the shared product palette); type epilogue; nav-centre; footer-columns; close-type; rhythm surface-pairs; buttons solid (the dealt arrow was overridden: the shared system has a bordered secondary); mark stack
-     moments: letters-assemble, #routes-moment -->
+     deal: hero collage; palette brand (ReScene #F8FAFC / #0F172A / #1D4ED8; the dealt soot-pale-lime was overridden by the shared product palette); type epilogue; nav-centre; footer-columns; close-type; rhythm surface-pairs; buttons solid (the dealt arrow was overridden: the shared system has a bordered secondary); mark stack -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top" aria-label="跳到正文 Skip to content">跳到正文</a>
@@ -100,7 +96,7 @@
             <p>导入照片或视频。JPG 和 PNG 可先批量旋转、调整最长边或转换格式，在本机预览后再上传。</p>
           </div>
           <figure class="device">
-            <img src="/media/workflow-web.webp" width="390" height="844" loading="lazy" decoding="async" alt="手机网页版的项目素材列表，浅色主题">
+            <img src="/media/workflow-web.webp" width="390" height="844" loading="lazy" decoding="async" alt="手机网页版的项目素材页与上传入口">
           </figure>
         </li>
         <li class="workflow-step">
@@ -108,10 +104,10 @@
             <span class="step-index" aria-hidden="true">02</span>
             <svg class="step-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M10 9.5v5l4-2.5-4-2.5Z"/></svg>
             <h3>提交重建</h3>
-            <p>选择重建路线，提交 GPU 任务。</p>
+            <p>在手机网页版选好素材，再配置路线和提交 GPU 任务。</p>
           </div>
           <figure class="device">
-            <img src="/media/workflow-wechat.webp" width="324" height="667" loading="lazy" decoding="async" alt="微信小程序项目页的素材列表，深色主题">
+            <img src="/media/workflow-submit-web.webp" width="390" height="844" loading="lazy" decoding="async" alt="手机网页版中已选素材的预览缩略图与配置重建操作">
           </figure>
         </li>
         <li class="workflow-step">
@@ -122,7 +118,7 @@
             <p>任务完成后打开结果页。</p>
           </div>
           <figure class="device">
-            <img src="/media/workflow-android.webp" width="540" height="1200" loading="lazy" decoding="async" alt="Android Viewer 中已完成的三维重建场景与控制条">
+            <img src="/media/workflow-viewer-mobile.webp" width="390" height="844" loading="lazy" decoding="async" alt="手机网页版三维场景查看器中的独立商业建筑">
           </figure>
         </li>
       </ol>
@@ -140,95 +136,34 @@
             <p>在 Viewer 中旋转、缩放和检查重建结果。</p>
           </div>
           <figure class="result-media">
-            <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1523w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 737px, 55vw" width="1523" height="951" loading="lazy" decoding="async" alt="Viewer 中的三维场景与视角控制">
+            <img src="/media/result-viewer-800.webp" srcset="/media/result-viewer-400.webp 400w, /media/result-viewer-800.webp 800w, /media/result-viewer-1200.webp 1200w, /media/result-viewer.webp 1600w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1440px) 628px, calc((100vw - 184px) / 2)" width="1600" height="1000" loading="lazy" decoding="async" alt="Web Viewer 中的独立商业建筑三维场景与视角控制">
           </figure>
         </article>
-        <article class="result-card result-card--side result-card--delivery">
+        <article class="result-card result-card--delivery">
           <div class="result-copy">
             <h3>文件导出</h3>
             <p>下载 SPZ 或 PLY，附指标与报告。</p>
           </div>
           <figure class="result-media">
-            <img src="/media/result-delivery-400.webp" srcset="/media/result-delivery-400.webp 400w, /media/result-delivery-800.webp 800w, /media/result-delivery.webp 1066w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), 628px" width="1066" height="703" loading="lazy" decoding="async" alt="工作台交付区的 SPZ、PLY、METRICS 与 REPORT 下载列表">
+            <img src="/media/result-delivery-400.webp" srcset="/media/result-delivery-400.webp 400w, /media/result-delivery-800.webp 800w, /media/result-delivery.webp 1600w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), (min-width: 1440px) 628px, calc((100vw - 184px) / 2)" width="1600" height="605" loading="lazy" decoding="async" alt="工作台产物下载列表，含 SPZ、PLY、METRICS、REPORT 与 MANIFEST">
           </figure>
         </article>
-        <article class="result-card result-card--side result-card--share">
+        <article class="result-card result-card--share">
           <div class="result-copy">
             <h3>场景分享</h3>
             <p>生成限时链接，按权限撤销。</p>
           </div>
           <figure class="result-media">
-            <img src="/media/result-share-400.webp" srcset="/media/result-share-400.webp 400w, /media/result-share-800.webp 800w, /media/result-share.webp 868w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), 628px" width="868" height="560" loading="lazy" decoding="async" alt="工作台交付区的复制 Viewer 链接与管理分享操作">
+            <img src="/media/result-share-400.webp" srcset="/media/result-share-400.webp 400w, /media/result-share-800.webp 800w, /media/result-share.webp 1600w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc((100vw - 120px) / 2), (min-width: 1440px) 628px, calc((100vw - 184px) / 2)" width="1600" height="384" loading="lazy" decoding="async" alt="工作台分享管理页的有效期选择、创建分享与撤销操作">
           </figure>
         </article>
       </div>
     </div>
   </section>
 
-  <section class="section routes-moment mo-la statement" id="routes-moment" data-moment="letters-assemble" data-moment-opts='{"spread": 0.8}' aria-labelledby="routes-moment-title">
-    <div class="wrap">
-      <h2 class="mo-la__type" id="routes-moment-title" lang="en">3D reconstruction,<br>three ways.</h2>
-      <p class="mo-la__sub">FAST · BALANCED · QUALITY</p>
-    </div>
-  </section>
-
-  <section class="section routes-section" id="routes" aria-labelledby="routes-title">
+  <section class="section" id="routes" aria-labelledby="routes-title">
     <div class="wrap">
       <div class="section-head"><h2 id="routes-title">三条重建路线</h2></div>
-      <figure class="route-diagram" role="img" aria-label="三条重建路线的帧采样密度:FAST 稀疏、BALANCED 联合优化、QUALITY 稠密重建">
-        <svg viewBox="0 0 960 320" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <g class="rd-desktop">
-          <g class="rd-lines">
-            <path d="M64 58H896" stroke-dasharray="2 12"/>
-            <path d="M64 160H896" stroke-dasharray="2 8"/>
-            <path d="M64 252H896"/>
-          </g>
-          <g class="rd-fast">
-            <circle cx="120" cy="58" r="4"/><circle cx="228" cy="58" r="4"/><circle cx="336" cy="58" r="4"/>
-            <circle cx="444" cy="58" r="4"/><circle cx="552" cy="58" r="4"/><circle cx="660" cy="58" r="4"/>
-            <circle cx="768" cy="58" r="4"/><circle cx="876" cy="58" r="4"/>
-          </g>
-          <g class="rd-balanced">
-            <circle cx="120" cy="160" r="4"/><circle cx="168" cy="160" r="4"/><circle cx="216" cy="160" r="4"/>
-            <circle cx="264" cy="160" r="4"/><circle cx="312" cy="160" r="4"/><circle cx="360" cy="160" r="4"/>
-            <circle cx="408" cy="160" r="4"/><circle cx="456" cy="160" r="4"/><circle cx="504" cy="160" r="4"/>
-            <circle cx="552" cy="160" r="4"/><circle cx="600" cy="160" r="4"/><circle cx="648" cy="160" r="4"/>
-            <circle cx="696" cy="160" r="4"/><circle cx="744" cy="160" r="4"/><circle cx="792" cy="160" r="4"/>
-            <circle cx="840" cy="160" r="4"/><circle cx="888" cy="160" r="4"/>
-          </g>
-          <g class="rd-quality">
-            <path d="M120 244h744M120 252h744M120 260h744M120 268h744M120 276h744"/>
-            <path d="M120 244h744M132 252h720M144 260h696M156 268h672M168 276h648"/>
-            <circle cx="120" cy="252" r="3"/><circle cx="168" cy="252" r="3"/><circle cx="216" cy="252" r="3"/>
-            <circle cx="264" cy="252" r="3"/><circle cx="312" cy="252" r="3"/><circle cx="360" cy="252" r="3"/>
-            <circle cx="408" cy="252" r="3"/><circle cx="456" cy="252" r="3"/><circle cx="504" cy="252" r="3"/>
-            <circle cx="552" cy="252" r="3"/><circle cx="600" cy="252" r="3"/><circle cx="648" cy="252" r="3"/>
-            <circle cx="696" cy="252" r="3"/><circle cx="744" cy="252" r="3"/><circle cx="792" cy="252" r="3"/>
-            <circle cx="840" cy="252" r="3"/><circle cx="888" cy="252" r="3"/>
-          </g>
-          <g class="rd-accent">
-            <circle cx="876" cy="58" r="5"/>
-            <circle cx="888" cy="160" r="5"/>
-            <circle cx="888" cy="252" r="5"/>
-          </g>
-        </g>
-        <g class="rd-phone">
-          <g class="rd-bands">
-            <rect class="rd-band" x="0" y="0" width="960" height="92" rx="20"/>
-            <rect class="rd-band" x="0" y="114" width="960" height="92" rx="20"/>
-            <rect class="rd-band" x="0" y="228" width="960" height="92" rx="20"/>
-          </g>
-          <g class="rd-fast"><rect x="40" y="26" width="10" height="40" rx="4"/><rect x="260" y="26" width="10" height="40" rx="4"/><rect x="480" y="26" width="10" height="40" rx="4"/><rect x="700" y="26" width="10" height="40" rx="4"/><rect x="920" y="26" width="10" height="40" rx="4"/></g>
-          <g class="rd-balanced"><rect x="40" y="140" width="10" height="40" rx="4"/><rect x="113" y="140" width="10" height="40" rx="4"/><rect x="187" y="140" width="10" height="40" rx="4"/><rect x="260" y="140" width="10" height="40" rx="4"/><rect x="333" y="140" width="10" height="40" rx="4"/><rect x="407" y="140" width="10" height="40" rx="4"/><rect x="480" y="140" width="10" height="40" rx="4"/><rect x="553" y="140" width="10" height="40" rx="4"/><rect x="627" y="140" width="10" height="40" rx="4"/><rect x="700" y="140" width="10" height="40" rx="4"/><rect x="773" y="140" width="10" height="40" rx="4"/><rect x="847" y="140" width="10" height="40" rx="4"/><rect x="920" y="140" width="10" height="40" rx="4"/></g>
-          <g class="rd-quality"><rect x="40" y="254" width="10" height="40" rx="4"/><rect x="77" y="254" width="10" height="40" rx="4"/><rect x="113" y="254" width="10" height="40" rx="4"/><rect x="150" y="254" width="10" height="40" rx="4"/><rect x="187" y="254" width="10" height="40" rx="4"/><rect x="223" y="254" width="10" height="40" rx="4"/><rect x="260" y="254" width="10" height="40" rx="4"/><rect x="297" y="254" width="10" height="40" rx="4"/><rect x="333" y="254" width="10" height="40" rx="4"/><rect x="370" y="254" width="10" height="40" rx="4"/><rect x="407" y="254" width="10" height="40" rx="4"/><rect x="443" y="254" width="10" height="40" rx="4"/><rect x="480" y="254" width="10" height="40" rx="4"/><rect x="517" y="254" width="10" height="40" rx="4"/><rect x="553" y="254" width="10" height="40" rx="4"/><rect x="590" y="254" width="10" height="40" rx="4"/><rect x="627" y="254" width="10" height="40" rx="4"/><rect x="663" y="254" width="10" height="40" rx="4"/><rect x="700" y="254" width="10" height="40" rx="4"/><rect x="737" y="254" width="10" height="40" rx="4"/><rect x="773" y="254" width="10" height="40" rx="4"/><rect x="810" y="254" width="10" height="40" rx="4"/><rect x="847" y="254" width="10" height="40" rx="4"/><rect x="883" y="254" width="10" height="40" rx="4"/><rect x="920" y="254" width="10" height="40" rx="4"/></g>
-          <g class="rd-accent">
-            <rect x="902" y="18" width="16" height="56" rx="8"/>
-            <rect x="902" y="132" width="16" height="56" rx="8"/>
-            <rect x="902" y="246" width="16" height="56" rx="8"/>
-          </g>
-        </g>
-        </svg>
-      </figure>
       <div class="routes-grid">
         <article class="card route-card">
           <div class="route-head"><svg class="route-mark" viewBox="0 0 32 32" role="img" aria-label="FAST 稀疏帧路线示意"><path d="M4 24 12 8l8 16 8-16"/><circle cx="12" cy="8" r="2"/><circle cx="20" cy="24" r="2"/></svg><h3>FAST</h3></div>
@@ -385,7 +320,7 @@
           <article><h3>文件管理</h3><p>按项目归档，查看任务产物。</p></article>
         </div>
         <figure class="collaboration-media span-6 start-7">
-          <img src="/media/admin-console-928.webp" srcset="/media/admin-console-704.webp 704w, /media/admin-console-928.webp 928w, /media/admin-console-1408.webp 1408w, /media/admin-console.webp 1440w" sizes="(max-width: 639px) calc(100vw - 48px), (max-width: 1023px) calc(100vw - 96px), (min-width: 1280px) 628px, 42vw" width="1440" height="900" loading="lazy" decoding="async" alt="ReScene 系统总管理员的用户管理页">
+          <img src="/media/project-members.webp" width="1600" height="619" loading="lazy" decoding="async" alt="工作台项目成员页的所有者、成员、只读角色与邀请表单">
         </figure>
       </div>
     </div>
@@ -405,36 +340,32 @@
             <div class="platform-row"><dt>命令行与终端</dt><dd><a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#12-命令行与交互终端">从源码安装</a></dd></div>
           </dl>
         </div>
-        <div class="span-6 start-7 platform-aside">
-          <figure class="platform-visual" role="img" aria-label="一个项目的产物进入 Web、桌面、Android 与微信小程序">
-            <svg viewBox="0 0 560 220" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true" focusable="false">
-              <rect x="20" y="70" width="140" height="80" rx="10"/>
-              <path d="M160 110h52m0 0V39h52m-52 71v71h52"/>
-              <rect x="264" y="18" width="124" height="42" rx="8"/>
-              <rect x="264" y="110" width="124" height="42" rx="8"/>
-              <rect x="440" y="18" width="100" height="42" rx="8"/>
-              <rect x="440" y="110" width="100" height="42" rx="8"/>
-              <path d="M292 39h68M292 131h68M468 39h44M468 131h44" stroke-dasharray="3 5"/>
-            </svg>
-          </figure>
-          <div class="faq">
-            <details>
-              <summary>素材有什么要求？</summary>
-              <p>图片建议 20–80 张，视频按帧计；详见<a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#4-上传排队与取消">用户手册的上传说明</a>。</p>
-            </details>
-            <details>
-              <summary>编辑会修改原图吗？</summary>
-              <p>不会。确认后只上传处理好的副本；取消不会新增素材。重新编码会移除 EXIF，JPG 不保留透明度。</p>
-            </details>
-            <details>
-              <summary>为什么任务会排队？</summary>
-              <p>节点离线或槽位已满时，任务会排队。开启 5090 并行配置后，两个任务可以在不同阶段重叠运行，两段几何不会同时占用显卡。</p>
-            </details>
-            <details>
-              <summary>如何下载结果？</summary>
-              <p>登录后打开任务详情，在交付区下载。</p>
-            </details>
-          </div>
+        <figure class="span-6 start-7 platform-visual">
+          <figcaption>同一项目与场景</figcaption>
+          <ul class="platform-branches" role="list">
+            <li lang="en">Web</li>
+            <li>桌面</li>
+            <li lang="en">Android</li>
+            <li>微信小程序</li>
+          </ul>
+        </figure>
+        <div class="faq">
+          <details>
+            <summary>素材有什么要求？</summary>
+            <p>图片建议 20–80 张，视频按帧计；详见<a class="link" href="https://github.com/FLmhp/ReScene/blob/main/docs/用户手册.md#4-上传排队与取消">用户手册的上传说明</a>。</p>
+          </details>
+          <details>
+            <summary>编辑会修改原图吗？</summary>
+            <p>不会。确认后只上传处理好的副本；取消不会新增素材。重新编码会移除 EXIF，JPG 不保留透明度。</p>
+          </details>
+          <details>
+            <summary>为什么任务会排队？</summary>
+            <p>节点离线或槽位已满时，任务会排队。开启 5090 并行配置后，两个任务可以在不同阶段重叠运行，两段几何不会同时占用显卡。</p>
+          </details>
+          <details>
+            <summary>如何下载结果？</summary>
+            <p>登录后打开任务详情，在交付区下载。</p>
+          </details>
         </div>
       </div>
     </div>
@@ -447,7 +378,7 @@
       <div class="section-head">
         <h2 id="close-title">把下一处空间，变成可检查的场景。</h2>
       </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="https://app.rescene.xyz/">开始重建<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+      <a class="btn btn--primary btn--xl btn--wide" href="https://app.rescene.xyz/">开始重建<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M2 10 10 2M4 2h6v6"/></svg></a>
     </div>
     <div class="closing__links">
       <div class="grid">

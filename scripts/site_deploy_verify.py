@@ -73,7 +73,7 @@ def check_existing(path):
 
 
 class SiteHTML(HTMLParser):
-    """Extract the page heading and its stylesheet and script references."""
+    """Extract the heading and the page's script, stylesheet and image references."""
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -81,6 +81,7 @@ class SiteHTML(HTMLParser):
         self.heading = []
         self.stylesheets = []
         self.scripts = []
+        self.images = set()
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
@@ -90,6 +91,11 @@ class SiteHTML(HTMLParser):
             self.stylesheets.append(attributes.get("href", ""))
         elif tag == "script" and attributes.get("src"):
             self.scripts.append(attributes["src"])
+        elif tag == "img":
+            self.images.add(attributes.get("src", ""))
+            for candidate in attributes.get("srcset", "").split(","):
+                if parts := candidate.split():
+                    self.images.add(parts[0])
 
     def handle_endtag(self, tag):
         if tag == "h1":
@@ -185,6 +191,14 @@ def check_demo():
     require(first_byte == model_body[:1], "Demo model range must return exactly the first byte")
 
 
+def check_gallery(page):
+    """Check every responsive capture listed by the published homepage."""
+    require(page.images, "Homepage must reference gallery images")
+    for path in sorted(page.images):
+        require(path.startswith("/media/") and path.endswith(".webp"), f"Unexpected gallery asset: {path!r}")
+        check_response(SITE + path, 200, {"image/webp"})
+
+
 def check_site():
     headers, body = check_response(SITE + "/", 200, {"text/html"})
     require("no-cache" in headers.get("Cache-Control", "").lower(), "Homepage must use Cache-Control: no-cache")
@@ -203,6 +217,7 @@ def check_site():
     require("".join(page.heading).strip() == HOME_HEADING, "Homepage H1 differs from expected text")
     require(page.stylesheets and page.scripts, "Homepage must reference both CSS and JavaScript assets")
     check_fingerprinted_assets(page)
+    check_gallery(page)
 
     for path, content_type in (
         ("/favicon.svg", "image/svg+xml"),
@@ -210,11 +225,6 @@ def check_site():
         ("/social-card.svg", "image/svg+xml"),
         ("/share.jpg", "image/jpeg"),
         ("/flat-roof.LICENSE.txt", "text/plain"),
-        ("/media/admin-console.webp", "image/webp"),
-        ("/media/workflow-web.webp", "image/webp"),
-        ("/media/workflow-android.webp", "image/webp"),
-        ("/media/workflow-wechat.webp", "image/webp"),
-        ("/media/flat-roof-render.webp", "image/webp"),
         ("/media/viewer-reconstruction.webp", "image/webp"),
         ("/robots.txt", "text/plain"),
         ("/sitemap.xml", "application/xml"),
