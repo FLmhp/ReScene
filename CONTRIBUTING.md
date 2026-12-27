@@ -95,8 +95,6 @@ API 的后台任务从数据库发件箱领取投递。`已接受`只表示 SMTP
 
 品牌图形以 [共享 SVG 母版](packages/design-tokens/assets/rescene-mark.svg) 为准。改图时同步检查 Web 与桌面、Android 启动器、小程序、官网 favicon、分享卡片与文档。
 
-更新 [Word 参考文档](docs/reference/README.md) 时先另存。Windows 上 OfficeCLI 1.0.162 已验证可创建、插图、重开与渲染 DOCX，原件的表格校验结果可用于比对更新前后是否引入新问题。
-
 #### Android 开发环境
 
 `apps/mobile` 在打包时读取 `EXPO_PUBLIC_API_URL` 和 `EXPO_PUBLIC_WEB_URL` 并内联到 bundle。两者未设置时会回退到生产 `https://api.rescene.xyz` 与 `https://app.rescene.xyz`，开发构建也一样；本地调试必须先设置，否则登录、上传和重建任务都会进入生产。
